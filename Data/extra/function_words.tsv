@@ -1,0 +1,180 @@
+# 虛詞表：每個虛詞以讀音標記 {tag} 識別（例如 扗許、勒海、垃壗 都是 {leq he}）。
+#   tag          規範讀音標記；同一 tag 的所有寫法互爲異寫，用戶可選首選寫法
+#   category     意義類別（設定頁分組；留空表示僅作爲複合詞合成與連動標記，不在設定頁重複列出）
+#   text         寫法（繁體規範字形；簡體由 t2s / NaviI18n 映射，如 垃壗 -> 垃𡋤）；rank 0 爲默認首選
+#   alt_readings 除 tag 以外也能打出此虛詞的讀音（| 分隔）
+#   source       attested = 詞庫中出現過；siaukasan = translate.js/build_dict.py；ai = 依語言知識補充；user = 用戶指定
+tag	category	text	rank	alt_readings	source
+{leq/laq}	在（處所／進行）	在	0	le|la	attested
+{leq/laq}	在（處所／進行）	扗	1	le|la	attested
+{leq/laq}	在（處所／進行）	勒	2	le|la	attested
+{leq/laq}	在（處所／進行）	垃	3	le|la	attested
+{leq/laq}	在（處所／進行）	辣	4	le|la	user
+{leq he}	在（處所／進行）	扗許	0	laq he|le he	attested
+{leq he}	在（處所／進行）	勒海	1	laq he|le he	attested
+{leq he}	在（處所／進行）	垃壗	2	laq he|le he	siaukasan
+{leq he}	在（處所／進行）	勒壗	3	laq he|le he	ai
+{leq he}	在（處所／進行）	在許	4	laq he|le he	attested
+{leq he}	在（處所／進行）	來海	5	laq he|le he	attested
+{leq he}	在（處所／進行）	辣海	6	laq he|le he	user
+{leq ke}	在（處所／進行）	扗居	0	laq ke|le ke	attested
+{leq ke}	在（處所／進行）	勒該	1	laq ke|le ke	attested
+{leq ke}	在（處所／進行）	垃垓	2	laq ke|le ke	siaukasan
+{leq ke}	在（處所／進行）	垃該	3	laq ke|le ke	attested
+{leq ke}	在（處所／進行）	在居	4	laq ke|le ke	attested
+{leq ke}	在（處所／進行）	扗該	5	laq ke|le ke	attested
+{leq ke}	在（處所／進行）	來該	6	laq ke|le ke	attested
+{leq ke}	在（處所／進行）	辣蓋	7	laq ke|le ke	user
+{leq laq}	在（處所／進行）	垃拉	0	laq laq|laq la|leq la	attested
+{leq laq}	在（處所／進行）	勒拉	1	laq laq|laq la|leq la	ai
+{leq laq}	在（處所／進行）	在扗	2	laq laq|laq la|leq la	attested
+{leq laq}	在（處所／進行）	辣辣	3	laq laq|laq la|leq la	user
+{leq laon}	在（處所／進行）	扗丄	0	laq laon|le laon	user
+{leq laon}	在（處所／進行）	勒浪	1	laq laon|le laon	attested
+{leq laon}	在（處所／進行）	拉浪	2	laq laon|le laon	attested
+{leq laon}	在（處所／進行）	來浪	3	laq laon|le laon	attested
+{leq laon}	在（處所／進行）	辣浪	4	laq laon|le laon	user
+{leq laon}	在（處所／進行）	垃埌	5	laq laon|le laon	user
+{geq}	這（近指）	箇	0		attested
+{geq}	這（近指）	搿	1		siaukasan
+{geq}	這（近指）	嗰	2		attested
+{geq}	這（近指）	格	3		attested
+{e}	那（遠指）	埃	0		siaukasan
+{e}	那（遠指）	哀	1		attested
+{gha li}	疑問代詞	何裏	0	a li	attested
+{gha li}	疑問代詞	阿里	1	a li	attested
+{gha li}	疑問代詞	嚡裏	2	a li	attested
+{taeq}	位置	𡍲	0		attested
+{taeq}	位置	搭	1		attested
+{taeq}	位置	墶	2		user
+{laon}（上面）	位置	丄	0		attested
+{laon}（上面）	位置	浪	1		attested
+{laon}（上面）	位置	埌	2		user
+{gheq}（量詞）	量詞	個	0		attested
+{gheq}（量詞）	量詞	个	1		attested
+{gheq}（量詞）	量詞	嗰	2		ai
+{gheq}（所屬）	助詞	个	0		attested
+{gheq}（所屬）	助詞	個	1		attested
+{gheq}（所屬）	助詞	嗰	2		ai
+{va}	助詞	伐	0		siaukasan
+{va}	助詞	𠲎	1		attested
+{va}	助詞	否	2		user
+{lau}	助詞	咾	0		ai
+{lau}	助詞	嘮	1		ai
+{meq}	助詞	末	0		ai
+{meq}	助詞	麼	1		ai
+{veq}	否定	弗	0		siaukasan
+{veq}	否定	勿	1		attested
+{viau}	否定	覅	0		attested
+{viau}	否定	嫑	1		ai
+{m meq}	否定	嘸沒	0		attested
+{m meq}	否定	嘸末	1		ai
+{non}	人稱代詞	儂	0		attested
+{non}	人稱代詞	𡢿	1		attested
+{aq la}	人稱代詞	阿拉	0	a la|aq laq	attested
+{aq la}	人稱代詞	我拉	1	a la|aq laq	attested
+{na}	人稱代詞	㑚	0		attested
+{na}	人稱代詞	倷	1		ai
+{yi}	人稱代詞	伊	0		attested
+{yi}	人稱代詞	佢	1		attested
+{yi}	人稱代詞	渠	2		attested
+{peq}	給予	撥	0		attested
+{peq}	給予	畀	1		attested
+# 以下爲複合虛詞（由上方 {geq}、{e}、{taeq}、{laon}、{gheq}、{yi}、{peq} 自動連動，不在設定頁重複列出）
+{laon shian}		丄向	0		attested
+{laon shian}		浪向	1		attested
+{laon shian}		埌向	2		user
+{geq gheq}		箇個	0		attested
+{geq gheq}		搿個	1		attested
+{geq gheq}		嗰個	2		attested
+{geq gheq}		格個	3		attested
+{geq gheq}		箇个	4		attested
+{geq gheq}		搿个	5		attested
+{geq taeq}		箇𡍲	0		attested
+{geq taeq}		搿𡍲	1		attested
+{geq taeq}		箇搭	2		attested
+{geq taeq}		搿搭	3		attested
+{geq taeq}		嗰搭	4		attested
+{geq taeq}		格搭	5		attested
+{geq taeq}		箇墶	6		attested
+{geq taeq}		搿墶	7		user
+{geq shiq}		箇歇	0		attested
+{geq shiq}		搿歇	1		attested
+{geq shiq}		嗰歇	2		attested
+{geq nen}		箇能	0		attested
+{geq nen}		搿能	1		attested
+{geq nen}		個能	2		attested
+{geq mi}		箇面	0		attested
+{geq mi}		搿面	1		attested
+{geq mi}		嗰面	2		attested
+{geq mi}		格面	3		attested
+{geq ti}		箇點	0		attested
+{geq ti}		搿點	1		attested
+{geq ti}		嗰點	2		attested
+{geq tson}		箇種	0		attested
+{geq tson}		搿種	1		attested
+{geq tson}		嗰種	2		attested
+{geq tson}		格種	3		attested
+{geq nge}		箇眼	0		attested
+{geq nge}		搿眼	1		ai
+{diq}		迭	0		attested
+{diq gheq}		迭個	0		attested
+{diq gheq}		迭个	1		attested
+{diq taeq}		迭𡍲	0		attested
+{diq taeq}		迭搭	1		attested
+{diq taeq}		迭墶	2		user
+{diq shiq}		迭歇	0		attested
+{diq nen}		迭能	0		attested
+{diq mi}		迭面	0		attested
+{diq nge}		迭眼	0		attested
+{diq tson}		迭種	0		attested
+{e gheq}		埃個	0		siaukasan
+{e gheq}		哀個	1		attested
+{e gheq}		埃个	2		attested
+{e gheq}		哀个	3		attested
+{e taeq}		埃𡍲	0		attested
+{e taeq}		哀𡍲	1		attested
+{e taeq}		埃搭	2		siaukasan
+{e taeq}		哀搭	3		attested
+{e taeq}		埃墶	4		user
+{e taeq}		哀墶	5		user
+{e nen}		埃能	0		siaukasan
+{e nen}		哀能	1		attested
+{e mi}		埃面	0		ai
+{e mi}		哀面	1		attested
+{e ti}		埃點	0		ai
+{e ti}		哀點	1		attested
+{gha li gheq}		何裏個	0	a li gheq	attested
+{gha li gheq}		阿里個	1	a li gheq	ai
+{gha li gheq}		嚡裏個	2	a li gheq	attested
+{gha li gheq}		何裏个	3	a li gheq	ai
+{gha li gheq}		阿里个	4	a li gheq	ai
+{gha li gheq}		嚡裏个	5	a li gheq	ai
+{gha li taeq}		何裏𡍲	0	a li taeq	attested
+{gha li taeq}		阿里𡍲	1	a li taeq	attested
+{gha li taeq}		嚡裏𡍲	2	a li taeq	attested
+{gha li taeq}		何裏搭	3	a li taeq	attested
+{gha li taeq}		阿里搭	4	a li taeq	attested
+{gha li taeq}		嚡裏搭	5	a li taeq	attested
+{gha li taeq}		何裏墶	6	a li taeq	user
+{gha li taeq}		阿里墶	7	a li taeq	user
+{gha li taeq}		嚡裏墶	8	a li taeq	user
+{yi gheq}		伊個	0		attested
+{yi gheq}		伊个	1		attested
+{yi taeq}		伊𡍲	0		attested
+{yi taeq}		伊搭	1		attested
+{yi taeq}		伊墶	2		user
+{yi mi}		伊面	0		attested
+{yi la}		伊拉	0		attested
+{yi la}		佢拉	1		ai
+{yi la}		渠拉	2		attested
+{peq la}		撥拉	0		attested
+{peq la}		畀拉	1		attested
+{peq ngu}		撥我	0		attested
+{peq ngu}		畀我	1		attested
+{peq non}		撥儂	0		attested
+{peq non}		畀儂	1		attested
+{peq yi}		撥伊	0		attested
+{peq yi}		畀伊	1		attested
+{fen}		朆	0		ai
+{tse}		哉	0		ai

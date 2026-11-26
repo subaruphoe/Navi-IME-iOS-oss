@@ -1,0 +1,38 @@
+Navi IME Lexicon Data Licensing Notice
+======================================
+
+The lexicon source files under `Data/` and the compiled SQLite database `navi.sqlite`
+are standalone linguistic data tables queried at runtime via standard SQLite interfaces.
+They are distinct from the Navi IME engine and UI source code (which are licensed under
+Apache License 2.0; see `../LICENSE`).
+
+Upstream datasets and their respective licenses:
+
+1. Shanghai Wu & Rime Wu Lexicons:
+   - NGLI/rime-wugniu_zaonhe: https://github.com/NGLI/rime-wugniu_zaonhe
+     (Inherits rime/rime-wugniu under GPL-3.0 and Shanghainese Word Frequency v1.0 under CC0-1.0)
+   - rime/rime-wugniu: https://github.com/rime/rime-wugniu — GNU General Public License v3.0 (GPL-3.0)
+   - wugniu/rime-yahwe_zaonhe: https://github.com/wugniu/rime-yahwe_zaonhe — CC0 1.0 Universal (CC0-1.0)
+   - Shanghainese Word Frequency v1.0 (Verbavia):
+     https://figshare.com/articles/dataset/Shanghainese_Word_Frequency_v1_0_a_spoken-weighted_frequency_list_with_rank_uncertainty/34001649?file=69360885
+     DOI: 10.6084/m9.figshare.34001649.v1 — CC0 1.0 Universal (CC0-1.0)
+   - SiqYin/wugniu_suwu (wuphin word/phrase/map lists) & Federico Demarco's Old Shanghainese character table:
+     https://github.com/SiqYin/wugniu_suwu
+
+2. Mandarin Mixed-Input & Frequency Corpus (`Data/sources/rime/luna_pinyin.dict.yaml`, `essay.txt`):
+   - rime/rime-luna-pinyin: https://github.com/rime/rime-luna-pinyin — GNU Lesser General Public License v3.0 (LGPL-3.0)
+   - rime/rime-essay: https://github.com/rime/rime-essay — GNU Lesser General Public License v3.0 (LGPL-3.0)
+
+3. Traditional-to-Simplified Conversion Tables (`Data/sources/opencc/`):
+   - BYVoid/OpenCC: https://github.com/BYVoid/OpenCC — Apache License 2.0
+
+4. Optional Domain Lexicons (`Data/domains/`):
+   - Derived from THUOCL (Tsinghua Open Chinese Lexicon, http://thuocl.thunlp.org/) with Wu readings
+     synthesized and curated by Navi IME. Academic and open-source attribution preserved per THUOCL terms.
+
+5. Navi IME Supplemental Curated Tables (`Data/extra/`):
+   - Copyright 2026 Noadiah. Dual-licensed under Apache License 2.0 and GPL-3.0-or-later so that
+     the combined `navi.sqlite` database satisfies all upstream copyleft Corresponding Source requirements
+     while remaining freely reusable in open-source projects.
+
+Full upstream notices and links are documented in `../THIRD_PARTY_NOTICES.md`.

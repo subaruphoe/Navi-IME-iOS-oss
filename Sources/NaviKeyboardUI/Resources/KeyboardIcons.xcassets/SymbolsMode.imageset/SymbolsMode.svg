@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 186 100" width="100%" height="100%">
+  <path fill="#000000" fill-rule="nonzero" d="
+    M 25,27 H 33 V 37 H 44 V 27 H 52 V 37 H 60 V 45 H 52 V 56 H 60 V 64 H 52 V 74 H 44 V 64 H 33 V 74 H 25 V 64 H 16 V 56 H 25 V 45 H 16 V 37 H 25 Z
+    M 33,45 V 56 H 44 V 45 Z
+    M 90,26 H 98 V 47 H 118 V 55 H 98 V 76 H 90 V 55 H 71 V 47 H 90 Z
+    M 128,36 H 169 V 44 H 128 Z
+    M 128,55 H 169 V 63 H 128 Z
+  " />
+</svg>

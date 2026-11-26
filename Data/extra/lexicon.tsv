@@ -1,0 +1,498 @@
+# Navi 補充詞庫與普通話釋義。reading 用 Wugniu（底層嚴格分尖團），weight 爲該詞內讀音百分比。
+# boost：額外排序加分（對數尺度，1.0 ≈ 頻次 ×2.7）。add_reading=1：保留已有字詞並追加這條讀音。
+text	reading	weight	era	register	gloss	boost	add_reading
+儂好	non hau	100		口語	你好	2.0
+謝謝	zia zia	100		口語	謝謝	2.0
+謝謝儂	zia zia non	100		口語	謝謝你	2.0
+再會	tse we	100		口語	再見	1.8
+對弗起	te veq chi	100		口語	對不起	1.5
+嘸沒關係	m meq kue shi	100		口語	沒關係	1.5
+弗客氣	veq khaq chi	100		口語	不客氣	1.5
+早安	tsau oe	100		口語	早安	1.0
+慢走	me tseu	100		口語	慢走	1.0
+請坐	tshin zu	100		口語	請坐	1.0
+儂	non	100		口語	你	2.5
+𡢿	non	100		口語	你	1.5
+我	ngu	100		口語	我	2.5
+阿拉	aq la	100		口語	我們／我	2.5
+我拉	ngu la	100		口語	我們	1.5
+㑚	na	100		口語	你們	2.0
+倷	na	100		口語	你們	1.5
+伊	yi	100		口語	他／她／它	2.5
+佢	yi	100		口語	他／她	1.2
+渠	yi	100		口語	他／她	1.2
+伊拉	yi la	100		口語	他們／她們	2.2
+佢拉	yi la	100		口語	他們	1.2
+渠拉	yi la	100		口語	他們	1.2
+自家	zy ka	100		口語	自己	1.8
+大家	da ka	100		口語	大家	1.5
+人家	gnin ka	100		口語	別人／人家	1.5
+別人	biq gnin	100		口語	別人	1.2
+旁人	baon gnin	100		口語	別人／旁人	1.2
+啥	sa	100		口語	什麼	2.2
+啥人	sa gnin	100		口語	誰／什麼人	2.0
+啥物事	sa meq zy	100		口語	什麼東西	2.0
+啥辰光	sa zen kuaon	100		口語	什麼時候	2.0
+啥地方	sa di faon	100		口語	什麼地方／哪裏	1.8
+何裏	gha li	100		口語	哪裏／哪個	1.8
+阿里	a li	100		口語	哪裏／哪個	1.8
+嚡裏	gha li	100		口語	哪裏／哪個	1.5
+何裏𡍲	gha li taq	100		口語	哪裏	1.8
+阿里𡍲	a li taq	100		口語	哪裏	1.8
+哪能	na nen	100		口語	怎麼／怎樣	2.2
+幾化	ci ho	100		口語	多少	2.0
+幾時	ci zy	100		口語	什麼時候	1.6
+爲啥	we sa	100		口語	爲什麼	2.0
+做啥	tsu sa	100		口語	幹什麼／爲什麼	2.0
+箇	geq	100		口語	這（近指）	2.0
+搿	geq	100		口語	這（近指）	2.0
+嗰	geq	100		口語	這（近指）	1.2
+格	geq	100		口語	這（近指）	1.2
+迭	diq	100		口語	這（近指）	1.8
+埃	e	100		口語	那（遠指）	1.8
+哀	e	100		口語	那（遠指）	1.5
+𡍲	taq	100		口語	處／地方（位置詞尾）	1.8
+搭	taq	100		口語	處／地方（位置詞尾）	1.8
+箇個	geq gheq	100		口語	這個	2.5
+搿個	geq gheq	100		口語	這個	2.4
+箇个	geq gheq	100		口語	這個	2.0
+搿个	geq gheq	100		口語	這個	2.0
+迭個	diq gheq	100		口語	這個	2.0
+埃個	e gheq	100		口語	那個	2.0
+哀個	e gheq	100		口語	那個	1.6
+伊個	yi gheq	100		口語	那個	1.8
+箇𡍲	geq taq	100		口語	這裏	2.2
+搿𡍲	geq taq	100		口語	這裏	2.2
+箇搭	geq taq	100		口語	這裏	2.2
+搿搭	geq taq	100		口語	這裏	2.2
+迭𡍲	diq taq	100		口語	這裏	1.8
+迭搭	diq taq	100		口語	這裏	1.8
+埃𡍲	e taq	100		口語	那裏	2.0
+埃搭	e taq	100		口語	那裏	2.0
+哀搭	e taq	100		口語	那裏	1.5
+伊𡍲	yi taq	100		口語	那裏	1.8
+伊搭	yi taq	100		口語	那裏	1.8
+箇歇	geq shiq	100		口語	現在／這會兒	2.0
+搿歇	geq shiq	100		口語	現在／這會兒	2.0
+迭歇	diq shiq	100		口語	現在／這會兒	1.8
+箇能	geq nen	100		口語	這樣／這麼	2.0
+搿能	geq nen	100		口語	這樣／這麼	2.0
+迭能	diq nen	100		口語	這樣／這麼	1.8
+埃能	e nen	100		口語	那樣／那麼	1.8
+箇面	geq mie	100		口語	這邊	1.8
+搿面	geq mie	100		口語	這邊	1.8
+迭面	diq mie	100		口語	這邊	1.6
+埃面	e mie	100		口語	那邊	1.8
+伊面	i mie	100		口語	那邊	1.8
+箇點	geq tie	100		口語	這些／這點	1.8
+搿點	geq tie	100		口語	這些／這點	1.8
+箇眼	geq nge	100		口語	這些／這點	1.8
+搿眼	geq nge	100		口語	這些／這點	1.8
+迭眼	diq nge	100		口語	這些／這點	1.6
+箇種	geq tson	100		口語	這種	1.8
+搿種	geq tson	100		口語	這種	1.8
+迭種	diq tson	100		口語	這種	1.6
+扗許	leq he	100		口語	在／正在	2.2
+勒海	leq he	100		口語	在／正在	2.2
+垃壗	laq he	100		口語	在／正在	2.0
+勒壗	leq he	100		口語	在／正在	1.8
+在許	ze he	100		口語	在／正在	1.6
+來海	le he	100		口語	在／正在	1.6
+扗居	leq ke	100		口語	在／正在	2.0
+勒該	leq ke	100		口語	在／正在	2.0
+垃垓	laq ke	100		口語	在／正在	2.0
+垃該	laq ke	100		口語	在／正在	1.8
+垃拉	laq laq	100		口語	在／正在	2.2
+勒拉	leq laq	100		口語	在／正在	2.0
+勒浪	leq laon	100		口語	在／正在	2.0
+拉浪	la laon	100		口語	在／正在	1.8
+來浪	le laon	100		口語	在／正在	1.8
+弗	veq	100		口語	不	2.5
+勿	veq	100		口語	不	2.4
+覅	viau	100		口語	不要／別	2.2
+嫑	viau	100		口語	不要／別	1.5
+嘸沒	m meq	100		口語	沒有	2.4
+嘸末	m meq	100		口語	沒有	1.6
+朆	fen	100		口語	不曾／還沒有	2.0
+弗曾	veq zen	100		口語	不曾／沒	1.8
+个	gheq	100		口語	的（所屬助詞）	2.4
+個	gheq	100		口語	個（量詞）／的	2.4
+伐	vaq	100		口語	嗎（疑問助詞）	2.2
+𠲎	vaq	100		口語	嗎（疑問助詞）	1.8
+哇	vaq	100		口語	嗎／吧	1.5	1
+咾	lau	100		口語	而／並且（順接助詞）	1.8
+嘮	lau	100		口語	而／並且（順接助詞）	1.5
+哉	tse	100		口語	了（語氣助詞）	2.0
+末	meq	100		口語	呢／的話（話題助詞）	1.8
+麼	meq	100		口語	呢／的話（話題助詞）	1.6
+撥	peq	100		口語	給／被	2.0
+搭仔	taq tsy	100		口語	和／以及	1.8
+上海閒話	zaon he ghe gho	100		口語	上海話	2.5
+上海話	zaon he gho	100		口語	上海話	2.0
+閒話	ghe gho	100		口語	話／語言	2.2
+講閒話	kaon ghe gho	100		口語	說話／聊天	2.2
+講	kaon	100		口語	說／講	2.2
+搿山河	gaeq se wu	100		口語	聊天／侃大山	2.2
+軋山河	gaeq se wu	100		口語	聊天／侃大山	2.2
+嘎山胡	gaeq se wu	100		口語	聊天／閒聊	2.2
+吹牛皮	tshy gnieu bi	100		口語	吹牛／聊天	1.6
+老茄	lau ga	100		口語	貧嘴／愛開玩笑	1.6
+講張	kaon tsan	100		口語	交談／聊天	1.6
+相罵	sian mo	100		口語	吵架	1.8
+打相打	tan sian tan	100		口語	打架	1.8
+尋相罵	zin sian mo	100		口語	找茬吵架	1.6
+白相	baq sian	100		口語	玩／遊玩	2.5
+白相幹	baq sian koe	100		口語	玩具	2.0
+歡喜	huoe shi	100		口語	喜歡	2.4
+曉得	shiau teq	100		口語	知道	2.4
+認得	gnin teq	100		口語	認識	2.0
+記牢	ci lau	100		口語	記住	1.8
+忘記	maon ci	100		口語	忘記	1.8
+相信	sian sin	100		口語	相信	1.8
+尋	zin	100		口語	找／尋找	2.2
+囥	khaon	100		口語	藏／放	2.2
+擺	pa	100		口語	放／擺放	1.8
+拎	lin	100		口語	提／拿	1.8
+拿	nhau	80		口語	拿／把	1.5
+丄向	laon shian	100		口語	上面	2.2
+浪向	laon shian	100		口語	上面	2.2
+搿	geq	100		口語	捏／握	1.5
+篤	toq	100		口語	扔／擲	1.8
+扠	tsho	100		口語	抓／拿	1.5
+睏覺	khuen kau	100		口語	睡覺	2.4
+睏	khuen	100		口語	睡	2.2
+爬起來	bo chi le	100		口語	起床／站起來	1.8
+喫	chiq	100		口語	吃／喝	2.2
+喫飯	chiq ve	100		口語	吃飯	2.2
+喫茶	chiq zo	100		口語	喝茶	2.0
+喫酒	chiq tsieu	100		口語	喝酒	2.0
+喫生活	chiq san weq	100		口語	挨揍／吃苦頭	2.0
+燒飯	sau ve	100		口語	做飯	2.0
+燒菜	sau tshe	100		口語	做菜	1.8
+買汏燒	ma da sau	100		口語	買菜洗菜做飯（家務）	2.0
+汰	da	100		口語	洗	2.0
+汏	da	100		口語	洗	2.0
+汰衣裳	da i zaon	100		口語	洗衣服	1.8
+汰浴	da yoq	100		口語	洗澡	2.0
+汏浴	da yoq	100		口語	洗澡	2.0
+揩	kha	100		口語	擦／抹	2.0
+揩面	kha mie	100		口語	洗臉／擦臉	1.8
+揩脫	kha theq	100		口語	擦掉／刪掉	2.0
+著	tsaq	100		口語	穿（衣服）	1.8
+著衣裳	tsaq i zaon	100		口語	穿衣服	1.8
+揀	ke	100		口語	挑／選	2.0
+張	tsan	100		口語	看／望	1.6
+望	maon	100		口語	看／探望	1.8
+轉去	tsoe chi	100		口語	回去	2.0
+轉來	tsoe le	100		口語	回來	2.0
+相幫	sian paon	100		口語	幫忙	1.8
+幫忙	paon maon	100		口語	幫忙	1.8
+動腦筋	don nau cin	100		口語	思考／想辦法	1.8
+巴結	pa ciq	100		口語	討好／努力	1.6
+軋朋友	gaeq ban yeu	100		口語	談戀愛／交朋友	2.0
+軋鬧猛	gaeq nau man	100		口語	湊熱鬧	2.0
+軋苗頭	gaeq miau deu	100		口語	察言觀色／看風向	1.8
+撬邊	chiau pie	100		口語	拆台／搶生意	1.8
+接翎子	tsiq lin tsy	100		口語	接話茬／領會暗示	1.8
+擺噱頭	pa shiuq deu	100		口語	耍花招／故弄玄虛	1.8
+出洋相	tsheq yan sian	100		口語	出醜／鬧笑話	2.0
+坍臺	the de	100		口語	丟臉／下不了台	2.0
+觸霉頭	tshoq me deu	100		口語	倒霉／碰釘子	2.0
+搗漿糊	tau tsian wu	100		口語	混事／打馬虎眼	2.0
+拎弗清	lin veq tshin	100		口語	搞不清狀況／不懂事	2.0
+拎得清	lin teq tshin	100		口語	識大體／懂分寸	2.0
+起蓬頭	chi bon deu	100		口語	起哄／大驚小怪	1.8
+敲竹槓	khau tsoq kaon	100		口語	勒索／宰客	1.8
+放白鴿	faon baq keq	100		口語	爽約／放鴿子	1.8
+光火	kuaon hu	100		口語	生氣／發火	2.2
+生氣	san chi	100		口語	生氣	1.8
+適意	seq i	100		口語	舒服／愜意	2.2
+寫意	sia i	100		口語	舒服／自在	2.0
+開心	khe sin	100		口語	高興／開心	2.0
+快活	khua weq	100		口語	快樂	1.8
+難爲情	ne we zin	100		口語	害羞／不好意思	2.0
+厭氣	ie chi	100		口語	無聊／寂寞	1.8
+結棍	ciq kuen	100		口語	厲害	2.4
+嗲	tia	100		口語	好／棒／撒嬌	2.2
+靈	lin	100		口語	好／棒／靈驗	2.0
+靈光	lin kuaon	100		口語	聰明／好使／棒	2.2
+刮刮叫	kuaeq kuaeq ciau	100		口語	極好／頂呱呱	2.0
+頂刮刮	tin kuaeq kuaeq	100		口語	最好／頂尖	2.0
+斬	tse	100		口語	棒／利落／痛快	1.8
+推板	the pe	100		口語	差／糟糕／相差	2.0
+蹩腳	biq ciaq	100		口語	差勁／劣質	2.0
+恘	chieu	100		口語	壞／品行差／小氣	1.8
+齷齪	oq tshoq	100		口語	髒／心煩	2.0
+邋遢	laeq thaeq	100		口語	不乾淨／邋遢	1.8
+清爽	tshin saon	100		口語	乾淨／清楚	2.0
+齊整	zi tsen	100		口語	整齊	1.8
+勤力	jin liq	100		口語	勤快／勤奮	1.8
+懶樸	le phoq	100		口語	懶惰	1.6
+戇	gaon	100		口語	傻／呆	1.8
+戇大	gaon du	100		口語	傻瓜／冤大頭	1.8
+十三點	zeq se tie	100		口語	拎不清／瘋瘋癲癲	2.0
+洋盤	yan boe	100		口語	外行／冤大頭	2.0
+精明	tsin min	100		口語	精明／能幹	1.8
+門檻精	men khe tsin	100		口語	精於算計／猴精	2.0
+門檻精	men le tsin	100		口語	精於算計／猴精	2.0
+小氣	siau chi	100		口語	吝嗇／小氣	1.8
+大方	da faon	100		口語	慷慨／大方	1.8
+客氣	khaq chi	100		口語	客氣／禮貌	1.8
+熱鬧	gniq nau	100		口語	熱鬧	1.8
+鬧熱	nau gniq	100		口語	熱鬧	2.0
+鬧猛	nau man	100		口語	熱鬧／興旺	2.0
+晏	e	100		口語	晚／遲	2.0
+交關	ciau kue	100		口語	非常／很多	2.4
+邪氣	zia chi	100		口語	非常／十分	2.4
+老	lau	100		口語	很／非常	2.2
+蠻	me	100		口語	挺／相當	2.0
+忒	theq	100		口語	太／過於	2.0
+頂	tin	100		口語	最	2.0
+一道	iq dau	100		口語	一起	2.2
+一淘	iq dau	100		口語	一起	2.2
+一塌刮子	iq thaeq kuaeq tsy	100		口語	一共／總共	2.0
+攏總	lon tson	100		口語	總共／全部	2.0
+統統	thon thon	100		口語	全部／統統	1.8
+一眼眼	iq nge nge	100		口語	一點點	2.0
+一點點	iq tie tie	100		口語	一點點	1.8
+有眼	yeu nge	100		口語	有些／有一點	1.8
+有點	yeu tie	100		口語	有些／有一點	1.8
+毛估估	mau ku ku	100		口語	大概／約莫	1.8
+差弗多	tsha veq tu	100		口語	差不多	1.8
+作興	tsoq shin	100		口語	也許／說不定	1.8
+索性	soq sin	100		口語	乾脆	1.8
+橫豎	wan zy	100		口語	反正／橫豎	1.8
+好得	hau teq	100		口語	幸虧／多虧	1.8
+虧得	chiu teq	100		口語	幸虧／多虧	1.8
+怪弗得	kua veq teq	100		口語	怪不得／難怪	1.8
+剛巧	kaon chiau	100		口語	剛好／湊巧	1.8
+將將	tsian tsian	100		口語	剛才／剛剛	1.8
+頭先	deu sie	100		口語	剛才／起先	1.8
+辰光	zen kuaon	100		口語	時候／時間	2.4
+今朝	cin tsau	100		口語	今天	2.4
+今天	cin thie	100		通用	今天	1.2
+明朝	min tsau	100		口語	明天	2.4
+明天	min thie	100		通用	明天	1.2
+昨日	zoq gniq	100		口語	昨天	2.4
+昨天	zoq thie	100		通用	昨天	1.2
+昨日子	zoq gniq tsy	100		口語	昨天	2.0
+前日	zie gniq	100		口語	前天	2.0
+後日	gheu gniq	100		口語	後天	2.0
+大後日	du gheu gniq	100		口語	大後天	1.8
+上晝	zaon tseu	100		口語	上午	2.0
+下晝	gho tseu	100		口語	下午	2.0
+早丄	tsau laon	100		口語	早上	2.0
+早丄向	tsau laon shian	100		口語	早上	2.2
+中丄	tson laon	100		口語	中午	2.0
+中丄向	tson laon shian	100		口語	中午	2.0
+夜裏	ya li	100		口語	晚上／夜裏	2.0
+夜裏向	ya li shian	100		口語	晚上／夜裏	2.2
+夜快	ya khua	100		口語	傍晚	2.0
+夜快頭	ya khua deu	100		口語	傍晚／黃昏	2.0
+半夜	poe ya	100		口語	半夜	1.8
+天亮	thie lian	100		口語	天亮	1.8
+舊年	jieu gnie	100		口語	去年	2.0
+舊年子	jieu gnie tsy	100		口語	去年	1.8
+今年	cin gnie	100		口語	今年	2.0
+明年	min gnie	100		口語	明年	2.0
+開年	khe gnie	100		口語	明年／開春	1.8
+老底子	lau ti tsy	100		口語	從前／以前	2.2
+老法頭	lau faeq deu	100		口語	以前／老辦法	2.0
+頭裏	deu li	100		口語	剛才／之前	1.8
+後首	gheu seu	100		口語	以後／後來	1.8
+後首來	gheu seu le	100		口語	後來	1.8
+日頭	gniq deu	100		口語	太陽	2.2
+月光	yuq kuaon	100		口語	月亮／月光	2.0
+落雨	loq yu	100		口語	下雨	2.2
+落雪	loq siq	100		口語	下雪	2.0
+霍閃	hoq sie	100		口語	閃電	2.0
+陣頭雨	zen deu yu	100		口語	陣雨／雷陣雨	1.8
+黃梅天	waon me thie	100		口語	梅雨季	1.8
+小囡	siau noe	100		口語	小孩／孩子	2.4
+囡囡	noe noe	100		口語	小女孩／寶貝	2.2
+小人	siau gnin	100		口語	小孩	2.0
+大人	du gnin	100		口語	大人／長輩	1.8
+老頭子	lau deu tsy	100		口語	老頭／父親	1.8
+老太婆	lau tha bu	100		口語	老太太	1.8
+家主婆	ka tsy bu	100		口語	老婆／妻子	2.0
+老公	lau kon	100		口語	丈夫／老公	1.8
+老婆	lau bu	100		口語	妻子／老婆	1.8
+新婦	sin vu	100		口語	兒媳婦	2.0
+新娘子	sin gnian tsy	100		口語	新娘	1.8
+新郎官	sin laon kuoe	100		口語	新郎	1.8
+爺	ya	100		口語	父親／爸	1.8
+娘	gnian	100		口語	母親／媽	1.8
+爺娘	ya gnian	100		口語	父母／爹娘	2.0
+阿爸	aeq paeq	100		口語	爸爸	2.0
+姆媽	m ma	100		口語	媽媽	2.0
+爹爹	tia tia	100		口語	爺爺	2.0
+奶奶	na na	100		口語	奶奶	2.0
+外公	nga kon	100		口語	外公／姥爺	2.0
+外婆	nga bu	100		口語	外婆／姥姥	2.0
+阿哥	a ku	100		口語	哥哥	2.0
+阿姐	aeq tsia	100		口語	姐姐	2.0
+阿弟	a di	100		口語	弟弟	2.0
+阿妹	aeq me	100		口語	妹妹	2.0
+阿叔	a soq	100		口語	叔叔	1.8
+阿娘	a gnian	100		口語	伯母／姑媽	1.8
+娘舅	gnian jieu	100		口語	舅舅	2.0
+舅媽	jieu ma	100		口語	舅媽	1.8
+阿姨	a yi	100		口語	阿姨／姨媽	2.0
+親眷	tshin cioe	100		口語	親戚	2.0
+人客	gnin khaq	100		口語	客人	2.2
+鄰舍	lin so	100		口語	鄰居	2.0
+隔壁鄰舍	kaq piq lin so	100		口語	街坊鄰居	2.0
+先生	sie san	100		口語	先生／老師／醫生	2.2
+師傅	sy vu	100		口語	師傅	1.8
+老克勒	lau kheq leq	100		口語	老派海派紳士／懂行的老上海	2.2
+模子	mu tsy	100		口語	漢子／講義氣的人	2.0
+阿木林	a moq lin	100		口語	傻瓜／呆子	2.0
+壽頭	zeu deu	100		口語	傻瓜／冤大頭	2.0
+壽頭碼子	zeu deu mo tsy	100		口語	大傻瓜／冤大頭	2.0
+赤佬	tsheq lau	100		口語	鬼／傢伙	2.0
+小赤佬	siau tsheq lau	100		口語	小鬼／臭小子	2.0
+外國赤佬	nga koq tsheq lau	100		口語	老外（俗稱）	1.5
+物事	meq zy	100		口語	東西	2.4
+生活	san weq	100		口語	活兒／工作／揍	2.0
+花頭	ho deu	100		口語	花樣／名堂／主意	2.0
+名堂	min daon	100		口語	花樣／道理／成果	1.8
+苗頭	miau deu	100		口語	跡象／風向	1.8
+噱頭	shiuq deu	100		口語	看點／笑料／花招	2.0
+派頭	pha deu	100		口語	氣派／架勢	2.0
+腔調	chian diau	100		口語	氣質／做派／樣子	2.0
+臺型	de yin	100		口語	體面／風度	2.0
+面子	mie tsy	100		口語	面子／體面	1.8
+路道	lu dau	100		口語	門路／來頭	2.0
+記性	ci sin	100		口語	記憶力	1.8
+運道	yun dau	100		口語	運氣	2.0
+身胚	sen phe	100		口語	身材／體格	2.0
+面孔	mie khon	100		口語	臉／臉龐	2.0
+額角頭	ngaq koq deu	100		口語	額頭	2.0
+眼睛	nge tsin	100		口語	眼睛	2.0
+耳朵	gni tu	100		口語	耳朵	2.0
+鼻頭	biq deu	100		口語	鼻子	2.0
+嘴巴	tsy po	100		口語	嘴巴	2.0
+牙齒	nga tshy	100		口語	牙齒	1.8
+舌頭	zeq deu	100		口語	舌頭	1.8
+頭頸	deu cin	100		口語	脖子	2.0
+肩膀	cie paon	100		口語	肩膀	1.8
+手骨	seu kueq	100		口語	手臂／胳膊	2.0
+腳骨	ciaq kueq	100		口語	腿	2.0
+腳饅頭	ciaq moe deu	100		口語	膝蓋	2.0
+肚皮	du bi	100		口語	肚子	2.0
+銅鈿	don die	100		口語	錢／金錢	2.4
+鈔票	tshau phiau	100		口語	錢／紙幣	2.4
+洋鈿	yan die	100		口語	錢／銀元	1.8
+零用錢	lin yon zie	100		口語	零花錢	1.8
+衣裳	i zaon	100		口語	衣服	2.2
+領頭	lin deu	100		口語	衣領	1.8
+袋袋	de de	100		口語	口袋／袋子	1.8
+自鳴鐘	zy min tson	100		口語	鐘／時鐘	2.0
+手錶	seu piau	100		口語	手錶	1.8
+洋火	yan hu	100		口語	火柴	2.0
+番斯	fe sy	100		口語	肥皂	2.0
+肥皂	bi zau	100		口語	肥皂	1.8
+洋傘	yan se	100		口語	雨傘	1.8
+家生	ka san	100		口語	家具／工具／傢伙	2.0
+屋裏	oq li	100		口語	家／家裏	2.4
+屋裏向	oq li shian	100		口語	家裏	2.4
+弄堂	lon daon	100		口語	里弄／巷子	2.4
+石庫門	zaq khu men	100		口語	上海傳統里弄住宅	2.2
+客堂間	khaq daon ke	100		口語	客廳／堂屋	2.0
+灶披間	tsau phi ke	100		口語	廚房	2.2
+亭子間	din tsy ke	100		口語	樓梯間朝北小房	2.0
+閣樓	koq leu	100		口語	閣樓	1.8
+天井	thie tsin	100		口語	院子／天井	2.0
+馬路	mo lu	100		口語	馬路／街道	2.0
+腳踏車	ciaq daeq tsho	100		口語	自行車	2.2
+電車	die tsho	100		口語	電車	1.8
+菜場	tshe zan	100		口語	菜市場	2.0
+茶館	zo kuoe	100		口語	茶館	1.8
+點心	tie sin	100		口語	糕點／小吃／早點	2.2
+生煎	san tsie	100		口語	生煎饅頭	2.2
+生煎饅頭	san tsie moe deu	100		口語	上海特色生煎包	2.2
+小籠饅頭	siau lon moe deu	100		口語	小籠包	2.2
+饅頭	moe deu	100		口語	包子／饅頭	2.0
+大餅	da pin	100		口語	燒餅	2.0
+油條	yeu diau	100		口語	油條	2.0
+粢飯	tsy ve	100		口語	糯米飯團	2.0
+粢飯糕	tsy ve kau	100		口語	油炸糯米糕	2.0
+泡飯	phau ve	100		口語	水泡飯／粥飯	2.0
+小菜	siau tshe	100		口語	菜餚／配菜	2.2
+白開水	baq khe sy	100		口語	白開水	1.8
+開水	khe sy	100		口語	熱水／開水	1.8
+羅宋	lu son	100		口語	俄羅斯／俄式	2.2
+羅宋湯	lu son thaon	100		口語	海派俄式濃湯	2.2
+花旗	ho ji	100		口語	美國／花旗	2.4
+臺灣	de ue	100		書面	臺灣	2.2
+紐西蘭	gnieu si le	100		書面	新西蘭	2.0
+義大利	i da li	100		書面	意大利	2.0
+梵蒂岡	ve ti kaon	100		書面	梵蒂岡	2.0
+玉佛寺	gnioq veq zy	100		口語	上海玉佛禪寺	2.0
+做禮拜	tsu li pa	100		口語	基督教禮拜聚會	2.0
+天主堂	thie tsy daon	100		口語	天主教堂	2.0
+猶太會堂	yeu tha ghue daon	100		書面	猶太教會堂	1.8
+神道教	zen dau ciau	100		書面	日本神道教	1.8
+古蘭經	ku le cin	100		書面	伊斯蘭教經典	2.0
+法輪	faeq len	100		書面	佛教法輪	1.8
+受洗	zeu si	100		書面	基督教洗禮	1.8
+哈利路亞	ha li lu ia	100		書面	讚美神	1.8
+冊那	tshaq na	100		口語	靠／該死（感嘆或發洩語氣）	2.2
+冊那	tshoq na	90		口語	靠／該死（感嘆或發洩語氣）	2.0
+戳㑚	tshoq na	100		口語	靠／該死（感嘆或發洩語氣）	2.2
+戳㑚	tshaq na	90		口語	靠／該死（感嘆或發洩語氣）	2.0
+戳那	tshoq na	100		口語	靠／該死（感嘆或發洩語氣）	2.0
+戳那	tshaq na	90		口語	靠／該死（感嘆或發洩語氣）	1.8
+戳㑚娘	tshoq na gnian	100		口語	罵人感嘆語	1.8
+冊那娘	tshaq na gnian	100		口語	罵人感嘆語	1.8
+老卵	lau loe	100		口語	牛逼／厲害／得意囂張	2.4
+老𡳞	lau loe	100		口語	牛逼／厲害／得意囂張	2.0
+戇卵	gaon loe	100		口語	傻瓜／呆子	2.0
+戇督	gaon toq	100		口語	傻頭傻腦／呆子	1.8
+老結棍	lau ciq kuen	100		口語	非常厲害	2.2
+老靈	lau lin	100		口語	非常棒／很靈	2.2
+老嗲	lau tia	100		口語	非常棒／很嗲	2.0
+發嗲	faeq tia	100		口語	撒嬌／發嗲	2.0
+辣手	laeq seu	100		口語	棘手／厲害／手段狠	2.2
+老法師	lau faeq sy	100		口語	老行家／經驗豐富的老手	2.2
+老鬼	lau ciu	100		口語	老傢伙／親暱戲稱	1.8
+老鬼	lau kue	100		口語	老傢伙／親暱戲稱	1.8
+老油條	lau yeu diau	100		口語	世故老練的人	1.8
+紮臺型	tsaeq de yin	100		口語	有面子／出風頭／講排場	2.2
+有腔調	yeu chian diau	100		口語	有氣質／有做派	2.0
+有派頭	yeu pha deu	100		口語	有氣派／有架勢	2.0
+癟三	piq se	100		口語	無賴／小混混／不成器的人	2.0
+小癟三	siau piq se	100		口語	小混混／小赤佬	2.0
+搞七念三	gau tshiq gnie se	100		口語	胡搞／亂七八糟	2.0
+搞七廿三	gau tshiq gnie se	100		口語	胡搞／亂七八糟	1.8
+瞎三話四	haeq se gho sy	100		口語	胡說八道	2.0
+瞎七搭八	haeq tshiq taeq paeq	100		口語	亂七八糟／胡扯	2.0
+瞎講八講	haeq kaon paeq kaon	100		口語	胡說八道	1.8
+作死	tsoq sy	100		口語	找死／瞎折騰	2.0
+作死	tsoq si	100		口語	找死／瞎折騰	2.0
+尋死	zin sy	100		口語	找死／自討苦吃	1.8
+尋死	zin si	100		口語	找死／自討苦吃	1.8
+瘟生	uen san	100		口語	倒霉鬼／討厭鬼	1.8
+瘟生	uen sen	100		口語	倒霉鬼／討厭鬼	1.8
+瘟牲	uen sen	100		口語	倒霉鬼／討厭鬼	1.8
+豬頭三	tsy deu se	100		口語	蠢貨／不懂規矩的人	1.8
+翹辮子	chiau bie tsy	100		口語	完蛋／死掉	1.8
+死蟹一隻	si ha iq tsaq	100		口語	束手無策／徹底完蛋	1.8
+死蟹一隻	sy ha iq tsaq	100		口語	束手無策／徹底完蛋	1.8
+觸氣	tshoq chi	100		口語	討厭／令人窩火	2.0
+促狹	tshoq ghaeq	100		口語	刁鑽／愛捉弄人	2.0
+作孽	tsoq gniq	100		口語	可憐／造孽	2.0
+罪過	ze ku	100		口語	可憐／罪過	1.8
+罪過	zoe ku	100		口語	可憐／罪過	1.8
+滑稽	waeq ci	100		口語	搞笑／滑稽	2.0
+馬大嫂	mo da sau	100		口語	買汏燒／包攬家務	1.8
+馬大嫂	mo du sau	100		口語	買汏燒／包攬家務	1.8
+鱟	heu	100		口語	彩虹	2.4
+日鱟	zeq heu	100		口語	彩虹	2.4
+日鱟	gniq heu	90		口語	彩虹	2.2
+出鱟	tshuq heu	100		口語	出彩虹	2.0
+白鱟	baq heu	100		口語	白虹／霧虹	1.6
+雙鱟	saon heu	100		口語	雙彩虹／霓虹	1.6
+問題	ven di	100			問題	1.2
+儘管	zin kuoe	100			儘管	1.2
+娘舅	gnian jieu	100		口語	舅舅	1.8

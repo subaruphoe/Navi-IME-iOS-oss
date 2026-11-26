@@ -1,0 +1,5 @@
+# 單字讀音的文白層標記（人工確認）。只是記錄，不影響候選排序；供 mine_reading_strata.py 判斷多字詞讀音。
+#   stratum：白／文；source：user（用戶確認）、literary_table（build_navi.py 的 LITERARY_CHAR_PRIMARY）等
+text	reading	stratum	source	note
+拖	tha	白	user	用戶：tha 爲拖的白讀
+拖	thu	文	user	

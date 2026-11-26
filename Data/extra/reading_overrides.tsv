@@ -1,0 +1,112 @@
+# 讀音修正（人工審核）。建庫時在其他步驟之後套用。
+#   action=drop    刪除該詞的這個讀音
+#   action=demote  保留讀音但降權到 weight（仍可打出，排在後面）
+#   action=prefer  把該讀音設爲首選（weight 100），其他讀音保持
+# 由 mine_reading_strata.py 產生候選，review_suggestions.py --readings 審核後寫入本檔。
+text	reading	action	weight	note
+貴	ciu	prefer		白讀「老貴」爲口語常用讀音，上游未標比例被校準成 20%
+大	de	drop		上游 zaonhe_dic 僅為北京借詞「大夫」單列之罕見音，wugniu 正源無此音
+大	du	prefer		單字與自由修飾結構（如「大問題 du ven di」「大人」）口語白讀 du 為首選；專名文讀由 LITERARY_CHAR_PRIMARY 保底
+昨日	zoq zeq	drop		審核：保留 zoq gniq
+日頭	zeq deu	drop		審核：保留 gniq deu
+物事	veq zy	drop		審核：保留 meq zy
+交關	kau kue	drop		審核：保留 ciau kue
+睏覺	khuen cioq	drop		審核：保留 khuen kau
+睏覺	khuen ciuq	drop		審核：保留 khuen kau
+啥物事	sa veq zy	drop		審核：保留 sa meq zy
+人家	gnin cia	drop		審核：保留 gnin ka
+耳朵	er tu	drop		審核：保留 gni tu
+空間	khon ke	drop		審核：保留 khon cie
+銀行	gnin yin	drop		審核：保留 gnin ghaon
+行爲	ghan we	drop		審核：保留 yin we
+行爲	ghaon we	drop		審核：保留 yin we
+閒話	ye gho	drop		審核：保留 ghe gho
+大後日	du gheu zeq	drop		審核：保留 du gheu gniq
+前日	zie zeq	drop		審核：保留 zie gniq
+馬甲	mo ciaeq	drop		審核：保留 mo kaeq
+味道	vi dau	drop		審核：保留 mi dau
+生日	san zeq	drop		審核：保留 san gniq
+後日	gheu zeq	drop		審核：保留 gheu gniq
+發行	faeq ghaon	drop		審核：保留 faeq yin
+講閒話	kaon ye gho	drop		審核：保留 kaon ghe gho
+行情	yin zin	drop		審核：保留 ghaon zin
+我家	ngu cia	drop		審核：保留 ngu ka
+家生	cia san	drop		審核：保留 ka san
+作家	tsoq ka	drop		審核：保留 tsoq cia
+好日	hau zeq	drop		審核：保留 hau gniq
+亭子間	din tsy cie	drop		審核：保留 din tsy ke
+敲竹槓	chiau tsoq kaon	drop		審核：保留 khau tsoq kaon
+行李	yin li	drop		審核：保留 ghan li
+出行	tsheq ghan	drop		審核：保留 tsheq yin
+出行	tsheq ghaon	drop		審核：保留 tsheq yin
+一家一當	iq cia iq taon	drop		審核：保留 iq ka iq taon
+家主婆	cia tsyu bu	drop		審核：保留 ka tsyu bu
+改日會	ke zeq we	drop		審核：保留 ke gniq we
+日中心	zeq tson sin	drop		審核：保留 gniq tson sin
+大前日	du zie zeq	drop		審核：保留 du zie gniq
+上半日	zaon poe zeq	drop		審核：保留 zaon poe gniq
+一日到夜	iq zeq tau ya	drop		審核：保留 iq gniq tau ya
+男人家	noe gnin cia	drop		審核：保留 noe gnin ka
+閔行	min yin	drop		審核：保留 min ghaon
+日天	zeq thie	drop		審核：保留 gniq thie
+結交	ciq kau	drop		審核：保留 ciq ciau
+爲自家	we zy cia	drop		審核：保留 we zy ka
+日裏向	zeq li shian	drop		審核：保留 gniq li shian
+下半日	gho poe zeq	drop		審核：保留 gho poe gniq
+後生家	gheu san cia	drop		審核：保留 gheu san ka
+打中覺	tan tson cioq	drop		審核：保留 tan tson kau
+打中覺	tan tson ciuq	drop		審核：保留 tan tson kau
+覺着	cioq zaq	drop		審核：保留 kau zaq
+覺着	ciuq zaq	drop		審核：保留 kau zaq
+兩日	lian zeq	drop		審核：保留 lian gniq
+一家門	iq cia men	drop		審核：保留 iq ka men
+東家	ton cia	drop		審核：保留 ton ka
+李家	li cia	drop		審核：保留 li ka
+枸杞	ciu chi	drop		審核：保留 keu chi
+獨行	doq ghan	drop		審核：保留 doq yin
+獨行	doq ghaon	drop		審核：保留 doq yin
+客堂間	khaq daon cie	drop		審核：保留 khaq daon ke
+行當	yin taon	drop		審核：保留 ghaon taon
+甲魚	khaeq ng	drop		審核：保留 ciaeq ng
+下家	gho cia	drop		審核：保留 gho ka
+對家	te cia	drop		審核：保留 te ka
+日中	zeq tson	drop		審核：保留 gniq tson
+住家	zyu cia	drop		審核：保留 zyu ka
+行頭	yin deu	drop		審核：保留 ghan deu
+傳教	zoe kau	drop		審核：保留 zoe ciau
+半日天	poe zeq thie	drop		審核：保留 poe gniq thie
+灶披間	tsau phi cie	drop		審核：保留 tsau phi ke
+寫字間	sia zy cie	drop		審核：保留 sia zy ke
+度死日	du si zeq	drop		審核：保留 du si gniq
+開間	khe cie	drop		審核：保留 khe ke
+日光頭裏	zeq kuaon deu li	drop		審核：保留 gniq kuaon deu li
+喫飯家生	chiq vae cia san	drop		審核：保留 chiq vae ka san
+喫飯家生	chiq vae cia sen	drop		審核：保留 chiq vae ka san
+本家	pen cia	drop		審核：保留 pen ka
+隔日	kaq zeq	drop		審核：保留 kaq gniq
+鬼節	ciu tsiq	drop		審核：保留 kue tsiq
+自家人	zy cia gnin	drop		審核：保留 zy ka gnin
+鱖魚	cioq ng	drop		審核：保留 kue ng
+鱖魚	ciuq ng	drop		審核：保留 kue ng
+上日	zaon zeq	drop		審核：保留 zaon gniq
+輕敲	chin chiau	drop		審核：保留 chin khau
+兩家頭	lian cia deu	drop		審核：保留 lian ka deu
+鋸子	ciu tsy	drop		審核：保留 ga tsy
+家母	cia mu	drop		審核：保留 ka mu
+日朝	zeq tsau	drop		審核：保留 gniq tsau
+咬耳朵	ngau er tu	drop		審核：保留 ngau gni tu
+做人家	tsu gnin cia	drop		審核：保留 tsu gnin ka
+頭家	deu cia	drop		審核：保留 deu ka
+間架	cie cia	drop		審核：保留 kae ka
+間架	cie ka	drop		審核：保留 kae ka
+禮拜日	li pa zeq	drop		審核：保留 li pa gniq
+過房兒子	ku vaon er tsy	drop		審核：保留 ku vaon gni tsy
+親家母	tshin cia mu	drop		審核：保留 tshin ka mu
+前日仔	zie zeq tsy	drop		審核：保留 zie gniq tsy
+竈間	tsau cie	drop		審核：保留 tsau ke
+大菜間	da tshe cie	drop		審核：保留 da tshe ke
+討債鬼	thau tsa kue	drop		審核：保留 thau tsa ciu
+毒日頭	doq zeq deu	drop		審核：保留 doq gniq deu
+徐家匯	zi cia we	drop		審核：保留 zi ka we
+徐家彙	zi cia we	drop		審核：保留 zi ka we
+軟耳朵	gnioe er tu	drop		審核：保留 gnioe gni tu

@@ -1,0 +1,4672 @@
+[
+{
+"in": "a",
+"index": "a",
+"fuzzy": "a"
+},
+{
+"in": "ae",
+"index": "ae",
+"fuzzy": "e"
+},
+{
+"in": "aeq",
+"index": "aeq",
+"fuzzy": "aq"
+},
+{
+"in": "an",
+"index": "an",
+"fuzzy": "an"
+},
+{
+"in": "aon",
+"index": "aon",
+"fuzzy": "an"
+},
+{
+"in": "aq",
+"index": "aq",
+"fuzzy": "aq"
+},
+{
+"in": "au",
+"index": "au",
+"fuzzy": "au"
+},
+{
+"in": "ba",
+"index": "ba",
+"fuzzy": "ba"
+},
+{
+"in": "bae",
+"index": "bae",
+"fuzzy": "be"
+},
+{
+"in": "baeq",
+"index": "baeq",
+"fuzzy": "baq"
+},
+{
+"in": "ban",
+"index": "ban",
+"fuzzy": "ban"
+},
+{
+"in": "baon",
+"index": "baon",
+"fuzzy": "ban"
+},
+{
+"in": "baon1",
+"index": "baon",
+"fuzzy": "ban"
+},
+{
+"in": "baq",
+"index": "baq",
+"fuzzy": "baq"
+},
+{
+"in": "bau",
+"index": "bau",
+"fuzzy": "bau"
+},
+{
+"in": "be",
+"index": "be",
+"fuzzy": "be"
+},
+{
+"in": "ben",
+"index": "ben",
+"fuzzy": "ben"
+},
+{
+"in": "beq",
+"index": "beq",
+"fuzzy": "baq"
+},
+{
+"in": "beu",
+"index": "beu",
+"fuzzy": "beu"
+},
+{
+"in": "bi",
+"index": "bi",
+"fuzzy": "bi"
+},
+{
+"in": "bi1",
+"index": "bi",
+"fuzzy": "bi"
+},
+{
+"in": "biaon",
+"index": "biaon",
+"fuzzy": "bian"
+},
+{
+"in": "biau",
+"index": "biau",
+"fuzzy": "biau"
+},
+{
+"in": "bie",
+"index": "bie",
+"fuzzy": "bi"
+},
+{
+"in": "bin",
+"index": "bin",
+"fuzzy": "bin"
+},
+{
+"in": "bin1",
+"index": "bin",
+"fuzzy": "bin"
+},
+{
+"in": "biq",
+"index": "biq",
+"fuzzy": "biq"
+},
+{
+"in": "bo",
+"index": "bo",
+"fuzzy": "bo"
+},
+{
+"in": "bo1",
+"index": "bo",
+"fuzzy": "bo"
+},
+{
+"in": "boe",
+"index": "boe",
+"fuzzy": "boe"
+},
+{
+"in": "bon",
+"index": "bon",
+"fuzzy": "bon"
+},
+{
+"in": "boq",
+"index": "boq",
+"fuzzy": "boq"
+},
+{
+"in": "bu",
+"index": "bu",
+"fuzzy": "bu"
+},
+{
+"in": "chi",
+"index": "chi",
+"fuzzy": "chi"
+},
+{
+"in": "chia",
+"index": "chia",
+"fuzzy": "chia"
+},
+{
+"in": "chiaeq",
+"index": "chiaeq",
+"fuzzy": "chiaq"
+},
+{
+"in": "chian",
+"index": "chian",
+"fuzzy": "chian"
+},
+{
+"in": "chiaq",
+"index": "chiaq",
+"fuzzy": "chiaq"
+},
+{
+"in": "chiau",
+"index": "chiau",
+"fuzzy": "chiau"
+},
+{
+"in": "chie",
+"index": "chie",
+"fuzzy": "chi"
+},
+{
+"in": "chieu",
+"index": "chieu",
+"fuzzy": "cheu"
+},
+{
+"in": "chin",
+"index": "chin",
+"fuzzy": "chin"
+},
+{
+"in": "chio",
+"index": "chio",
+"fuzzy": "chio"
+},
+{
+"in": "chioe",
+"index": "chioe",
+"fuzzy": "chioe"
+},
+{
+"in": "chion",
+"index": "chion",
+"fuzzy": "chion"
+},
+{
+"in": "chioq",
+"index": "chioq",
+"fuzzy": "chiuq"
+},
+{
+"in": "chiq",
+"index": "chiq",
+"fuzzy": "chiq"
+},
+{
+"in": "chiu",
+"index": "chiu",
+"fuzzy": "chiu"
+},
+{
+"in": "chiun",
+"index": "chiun",
+"fuzzy": "chiun"
+},
+{
+"in": "chiuq",
+"index": "chiuq",
+"fuzzy": "chiuq"
+},
+{
+"in": "chián",
+"index": "chian",
+"fuzzy": "chian"
+},
+{
+"in": "chiáu",
+"index": "chiau",
+"fuzzy": "chiau"
+},
+{
+"in": "chié",
+"index": "chie",
+"fuzzy": "chi"
+},
+{
+"in": "chiéu",
+"index": "chieu",
+"fuzzy": "cheu"
+},
+{
+"in": "chióe",
+"index": "chioe",
+"fuzzy": "chioe"
+},
+{
+"in": "chión",
+"index": "chion",
+"fuzzy": "chion"
+},
+{
+"in": "chiú",
+"index": "chiu",
+"fuzzy": "chiu"
+},
+{
+"in": "chí",
+"index": "chi",
+"fuzzy": "chi"
+},
+{
+"in": "chín",
+"index": "chin",
+"fuzzy": "chin"
+},
+{
+"in": "ci",
+"index": "ci",
+"fuzzy": "ci"
+},
+{
+"in": "cia",
+"index": "cia",
+"fuzzy": "cia"
+},
+{
+"in": "ciae",
+"index": "ciae",
+"fuzzy": "ci"
+},
+{
+"in": "ciaeq",
+"index": "ciaeq",
+"fuzzy": "ciaq"
+},
+{
+"in": "cian",
+"index": "cian",
+"fuzzy": "cian"
+},
+{
+"in": "ciaq",
+"index": "ciaq",
+"fuzzy": "ciaq"
+},
+{
+"in": "ciau",
+"index": "ciau",
+"fuzzy": "ciau"
+},
+{
+"in": "cie",
+"index": "cie",
+"fuzzy": "ci"
+},
+{
+"in": "cieu",
+"index": "cieu",
+"fuzzy": "ceu"
+},
+{
+"in": "cin",
+"index": "cin",
+"fuzzy": "cin"
+},
+{
+"in": "cioe",
+"index": "cioe",
+"fuzzy": "cioe"
+},
+{
+"in": "cion",
+"index": "cion",
+"fuzzy": "cion"
+},
+{
+"in": "cioq",
+"index": "cioq",
+"fuzzy": "ciuq"
+},
+{
+"in": "ciq",
+"index": "ciq",
+"fuzzy": "ciq"
+},
+{
+"in": "ciu",
+"index": "ciu",
+"fuzzy": "ciu"
+},
+{
+"in": "ciun",
+"index": "ciun",
+"fuzzy": "ciun"
+},
+{
+"in": "ciuq",
+"index": "ciuq",
+"fuzzy": "ciuq"
+},
+{
+"in": "ciá",
+"index": "cia",
+"fuzzy": "cia"
+},
+{
+"in": "ciáe",
+"index": "ciae",
+"fuzzy": "ci"
+},
+{
+"in": "cián",
+"index": "cian",
+"fuzzy": "cian"
+},
+{
+"in": "ciáu",
+"index": "ciau",
+"fuzzy": "ciau"
+},
+{
+"in": "cié",
+"index": "cie",
+"fuzzy": "ci"
+},
+{
+"in": "ciéu",
+"index": "cieu",
+"fuzzy": "ceu"
+},
+{
+"in": "cióe",
+"index": "cioe",
+"fuzzy": "cioe"
+},
+{
+"in": "ción",
+"index": "cion",
+"fuzzy": "cion"
+},
+{
+"in": "ciú",
+"index": "ciu",
+"fuzzy": "ciu"
+},
+{
+"in": "ciún",
+"index": "ciun",
+"fuzzy": "ciun"
+},
+{
+"in": "cí",
+"index": "ci",
+"fuzzy": "ci"
+},
+{
+"in": "cín",
+"index": "cin",
+"fuzzy": "cin"
+},
+{
+"in": "da",
+"index": "da",
+"fuzzy": "da"
+},
+{
+"in": "dae",
+"index": "dae",
+"fuzzy": "de"
+},
+{
+"in": "daeq",
+"index": "daeq",
+"fuzzy": "daq"
+},
+{
+"in": "daon",
+"index": "daon",
+"fuzzy": "dan"
+},
+{
+"in": "dau",
+"index": "dau",
+"fuzzy": "dau"
+},
+{
+"in": "de",
+"index": "de",
+"fuzzy": "de"
+},
+{
+"in": "den",
+"index": "den",
+"fuzzy": "den"
+},
+{
+"in": "den1",
+"index": "den",
+"fuzzy": "den"
+},
+{
+"in": "deq",
+"index": "deq",
+"fuzzy": "daq"
+},
+{
+"in": "deu",
+"index": "deu",
+"fuzzy": "deu"
+},
+{
+"in": "di",
+"index": "di",
+"fuzzy": "di"
+},
+{
+"in": "diau",
+"index": "diau",
+"fuzzy": "diau"
+},
+{
+"in": "die",
+"index": "die",
+"fuzzy": "di"
+},
+{
+"in": "din",
+"index": "din",
+"fuzzy": "din"
+},
+{
+"in": "diq",
+"index": "diq",
+"fuzzy": "diq"
+},
+{
+"in": "doe",
+"index": "doe",
+"fuzzy": "doe"
+},
+{
+"in": "don",
+"index": "don",
+"fuzzy": "don"
+},
+{
+"in": "doq",
+"index": "doq",
+"fuzzy": "doq"
+},
+{
+"in": "du",
+"index": "du",
+"fuzzy": "du"
+},
+{
+"in": "e",
+"index": "e",
+"fuzzy": "e"
+},
+{
+"in": "en",
+"index": "en",
+"fuzzy": "en"
+},
+{
+"in": "eq",
+"index": "eq",
+"fuzzy": "aq"
+},
+{
+"in": "er",
+"index": "er",
+"fuzzy": "er"
+},
+{
+"in": "eu",
+"index": "eu",
+"fuzzy": "eu"
+},
+{
+"in": "fae",
+"index": "fae",
+"fuzzy": "fe"
+},
+{
+"in": "faeq",
+"index": "faeq",
+"fuzzy": "faq"
+},
+{
+"in": "faon",
+"index": "faon",
+"fuzzy": "fan"
+},
+{
+"in": "faq",
+"index": "faq",
+"fuzzy": "faq"
+},
+{
+"in": "fe",
+"index": "fe",
+"fuzzy": "fe"
+},
+{
+"in": "fen",
+"index": "fen",
+"fuzzy": "fen"
+},
+{
+"in": "feq",
+"index": "feq",
+"fuzzy": "faq"
+},
+{
+"in": "feu",
+"index": "feu",
+"fuzzy": "feu"
+},
+{
+"in": "fi",
+"index": "fi",
+"fuzzy": "fi"
+},
+{
+"in": "fiau",
+"index": "fiau",
+"fuzzy": "fiau"
+},
+{
+"in": "fie",
+"index": "fie",
+"fuzzy": "fi"
+},
+{
+"in": "fion",
+"index": "fion",
+"fuzzy": "fion"
+},
+{
+"in": "fon",
+"index": "fon",
+"fuzzy": "fon"
+},
+{
+"in": "foq",
+"index": "foq",
+"fuzzy": "foq"
+},
+{
+"in": "fu",
+"index": "fu",
+"fuzzy": "fu"
+},
+{
+"in": "fáe",
+"index": "fae",
+"fuzzy": "fe"
+},
+{
+"in": "fáon",
+"index": "faon",
+"fuzzy": "fan"
+},
+{
+"in": "fé",
+"index": "fe",
+"fuzzy": "fe"
+},
+{
+"in": "fén",
+"index": "fen",
+"fuzzy": "fen"
+},
+{
+"in": "féu",
+"index": "feu",
+"fuzzy": "feu"
+},
+{
+"in": "fí",
+"index": "fi",
+"fuzzy": "fi"
+},
+{
+"in": "fón",
+"index": "fon",
+"fuzzy": "fon"
+},
+{
+"in": "fú",
+"index": "fu",
+"fuzzy": "fu"
+},
+{
+"in": "ga",
+"index": "ga",
+"fuzzy": "ga"
+},
+{
+"in": "gaeq",
+"index": "gaeq",
+"fuzzy": "gaq"
+},
+{
+"in": "gan",
+"index": "gan",
+"fuzzy": "gan"
+},
+{
+"in": "gaon",
+"index": "gaon",
+"fuzzy": "gan"
+},
+{
+"in": "gau",
+"index": "gau",
+"fuzzy": "gau"
+},
+{
+"in": "ge",
+"index": "ge",
+"fuzzy": "ge"
+},
+{
+"in": "gen",
+"index": "gen",
+"fuzzy": "gen"
+},
+{
+"in": "geq",
+"index": "geq",
+"fuzzy": "gaq"
+},
+{
+"in": "geu",
+"index": "geu",
+"fuzzy": "geu"
+},
+{
+"in": "gha",
+"index": "gha",
+"fuzzy": "gha"
+},
+{
+"in": "ghae",
+"index": "ghae",
+"fuzzy": "ghe"
+},
+{
+"in": "ghaeq",
+"index": "ghaeq",
+"fuzzy": "ghaq"
+},
+{
+"in": "ghan",
+"index": "ghan",
+"fuzzy": "ghan"
+},
+{
+"in": "ghaon",
+"index": "ghaon",
+"fuzzy": "ghan"
+},
+{
+"in": "ghaq",
+"index": "ghaq",
+"fuzzy": "ghaq"
+},
+{
+"in": "ghau",
+"index": "ghau",
+"fuzzy": "ghau"
+},
+{
+"in": "ghe",
+"index": "ghe",
+"fuzzy": "ghe"
+},
+{
+"in": "ghen",
+"index": "ghen",
+"fuzzy": "ghen"
+},
+{
+"in": "gheq",
+"index": "gheq",
+"fuzzy": "ghaq"
+},
+{
+"in": "gheu",
+"index": "gheu",
+"fuzzy": "gheu"
+},
+{
+"in": "gho",
+"index": "gho",
+"fuzzy": "gho"
+},
+{
+"in": "ghoe",
+"index": "ghoe",
+"fuzzy": "ghoe"
+},
+{
+"in": "ghon",
+"index": "ghon",
+"fuzzy": "ghon"
+},
+{
+"in": "ghoq",
+"index": "ghoq",
+"fuzzy": "ghoq"
+},
+{
+"in": "gni",
+"index": "gni",
+"fuzzy": "gni"
+},
+{
+"in": "gnia",
+"index": "gnia",
+"fuzzy": "gnia"
+},
+{
+"in": "gniae",
+"index": "gniae",
+"fuzzy": "gni"
+},
+{
+"in": "gniaeq",
+"index": "gniaeq",
+"fuzzy": "gniaq"
+},
+{
+"in": "gnian",
+"index": "gnian",
+"fuzzy": "gnian"
+},
+{
+"in": "gniaq",
+"index": "gniaq",
+"fuzzy": "gniaq"
+},
+{
+"in": "gniau",
+"index": "gniau",
+"fuzzy": "gniau"
+},
+{
+"in": "gnie",
+"index": "gnie",
+"fuzzy": "gni"
+},
+{
+"in": "gnieu",
+"index": "gnieu",
+"fuzzy": "gnieu"
+},
+{
+"in": "gnin",
+"index": "gnin",
+"fuzzy": "gnin"
+},
+{
+"in": "gnioe",
+"index": "gnioe",
+"fuzzy": "gnioe"
+},
+{
+"in": "gnion",
+"index": "gnion",
+"fuzzy": "gnion"
+},
+{
+"in": "gnioq",
+"index": "gnioq",
+"fuzzy": "gniuq"
+},
+{
+"in": "gniq",
+"index": "gniq",
+"fuzzy": "gniq"
+},
+{
+"in": "gniu",
+"index": "gniu",
+"fuzzy": "gniu"
+},
+{
+"in": "gniun",
+"index": "gniun",
+"fuzzy": "gniun"
+},
+{
+"in": "gniuq",
+"index": "gniuq",
+"fuzzy": "gniuq"
+},
+{
+"in": "gon",
+"index": "gon",
+"fuzzy": "gon"
+},
+{
+"in": "goq",
+"index": "goq",
+"fuzzy": "goq"
+},
+{
+"in": "gu",
+"index": "gu",
+"fuzzy": "gu"
+},
+{
+"in": "gu1",
+"index": "gu",
+"fuzzy": "gu"
+},
+{
+"in": "gua",
+"index": "gua",
+"fuzzy": "gua"
+},
+{
+"in": "guae",
+"index": "guae",
+"fuzzy": "gue"
+},
+{
+"in": "guaon",
+"index": "guaon",
+"fuzzy": "guan"
+},
+{
+"in": "gue",
+"index": "gue",
+"fuzzy": "gue"
+},
+{
+"in": "ha",
+"index": "ha",
+"fuzzy": "ha"
+},
+{
+"in": "hae",
+"index": "hae",
+"fuzzy": "he"
+},
+{
+"in": "haeq",
+"index": "haeq",
+"fuzzy": "haq"
+},
+{
+"in": "han",
+"index": "han",
+"fuzzy": "han"
+},
+{
+"in": "haon",
+"index": "haon",
+"fuzzy": "han"
+},
+{
+"in": "haq",
+"index": "haq",
+"fuzzy": "haq"
+},
+{
+"in": "hau",
+"index": "hau",
+"fuzzy": "hau"
+},
+{
+"in": "he",
+"index": "he",
+"fuzzy": "he"
+},
+{
+"in": "hen",
+"index": "hen",
+"fuzzy": "hen"
+},
+{
+"in": "heq",
+"index": "heq",
+"fuzzy": "haq"
+},
+{
+"in": "heu",
+"index": "heu",
+"fuzzy": "heu"
+},
+{
+"in": "ho",
+"index": "ho",
+"fuzzy": "ho"
+},
+{
+"in": "hoe",
+"index": "hoe",
+"fuzzy": "hoe"
+},
+{
+"in": "hon",
+"index": "hon",
+"fuzzy": "hon"
+},
+{
+"in": "hoq",
+"index": "hoq",
+"fuzzy": "hoq"
+},
+{
+"in": "hu",
+"index": "hu",
+"fuzzy": "hu"
+},
+{
+"in": "hua",
+"index": "hua",
+"fuzzy": "hua"
+},
+{
+"in": "huaeq",
+"index": "huaeq",
+"fuzzy": "huaq"
+},
+{
+"in": "huaon",
+"index": "huaon",
+"fuzzy": "huan"
+},
+{
+"in": "huaq",
+"index": "huaq",
+"fuzzy": "huaq"
+},
+{
+"in": "hue",
+"index": "hue",
+"fuzzy": "hue"
+},
+{
+"in": "huen",
+"index": "huen",
+"fuzzy": "huen"
+},
+{
+"in": "hueq",
+"index": "hueq",
+"fuzzy": "huaq"
+},
+{
+"in": "huoe",
+"index": "huoe",
+"fuzzy": "huoe"
+},
+{
+"in": "huá",
+"index": "hua",
+"fuzzy": "hua"
+},
+{
+"in": "huáon",
+"index": "huaon",
+"fuzzy": "huan"
+},
+{
+"in": "hué",
+"index": "hue",
+"fuzzy": "hue"
+},
+{
+"in": "huén",
+"index": "huen",
+"fuzzy": "huen"
+},
+{
+"in": "huóe",
+"index": "huoe",
+"fuzzy": "huoe"
+},
+{
+"in": "há",
+"index": "ha",
+"fuzzy": "ha"
+},
+{
+"in": "hán",
+"index": "han",
+"fuzzy": "han"
+},
+{
+"in": "háu",
+"index": "hau",
+"fuzzy": "hau"
+},
+{
+"in": "hé",
+"index": "he",
+"fuzzy": "he"
+},
+{
+"in": "hén",
+"index": "hen",
+"fuzzy": "hen"
+},
+{
+"in": "héu",
+"index": "heu",
+"fuzzy": "heu"
+},
+{
+"in": "hó",
+"index": "ho",
+"fuzzy": "ho"
+},
+{
+"in": "hóe",
+"index": "hoe",
+"fuzzy": "hoe"
+},
+{
+"in": "hón",
+"index": "hon",
+"fuzzy": "hon"
+},
+{
+"in": "hú",
+"index": "hu",
+"fuzzy": "hu"
+},
+{
+"in": "i",
+"index": "i",
+"fuzzy": "i"
+},
+{
+"in": "ia",
+"index": "ia",
+"fuzzy": "ia"
+},
+{
+"in": "iaeq",
+"index": "iaeq",
+"fuzzy": "iaq"
+},
+{
+"in": "ian",
+"index": "ian",
+"fuzzy": "ian"
+},
+{
+"in": "iaq",
+"index": "iaq",
+"fuzzy": "iaq"
+},
+{
+"in": "iau",
+"index": "iau",
+"fuzzy": "iau"
+},
+{
+"in": "ie",
+"index": "ie",
+"fuzzy": "i"
+},
+{
+"in": "ieu",
+"index": "ieu",
+"fuzzy": "ieu"
+},
+{
+"in": "in",
+"index": "in",
+"fuzzy": "in"
+},
+{
+"in": "io",
+"index": "io",
+"fuzzy": "io"
+},
+{
+"in": "ioe",
+"index": "ioe",
+"fuzzy": "ioe"
+},
+{
+"in": "ion",
+"index": "ion",
+"fuzzy": "ion"
+},
+{
+"in": "ioq",
+"index": "ioq",
+"fuzzy": "iuq"
+},
+{
+"in": "iq",
+"index": "iq",
+"fuzzy": "iq"
+},
+{
+"in": "iu",
+"index": "iu",
+"fuzzy": "iu"
+},
+{
+"in": "iun",
+"index": "iun",
+"fuzzy": "iun"
+},
+{
+"in": "iuq",
+"index": "iuq",
+"fuzzy": "iuq"
+},
+{
+"in": "iá",
+"index": "ia",
+"fuzzy": "ia"
+},
+{
+"in": "ián",
+"index": "ian",
+"fuzzy": "ian"
+},
+{
+"in": "iáu",
+"index": "iau",
+"fuzzy": "iau"
+},
+{
+"in": "ié",
+"index": "ie",
+"fuzzy": "i"
+},
+{
+"in": "iéu",
+"index": "ieu",
+"fuzzy": "ieu"
+},
+{
+"in": "ió",
+"index": "io",
+"fuzzy": "io"
+},
+{
+"in": "ióe",
+"index": "ioe",
+"fuzzy": "ioe"
+},
+{
+"in": "ión",
+"index": "ion",
+"fuzzy": "ion"
+},
+{
+"in": "iú",
+"index": "iu",
+"fuzzy": "iu"
+},
+{
+"in": "iún",
+"index": "iun",
+"fuzzy": "iun"
+},
+{
+"in": "ji",
+"index": "ji",
+"fuzzy": "ji"
+},
+{
+"in": "ji1",
+"index": "ji",
+"fuzzy": "ji"
+},
+{
+"in": "jia",
+"index": "jia",
+"fuzzy": "jia"
+},
+{
+"in": "jiaen",
+"index": "jian",
+"fuzzy": "jian"
+},
+{
+"in": "jiaeq",
+"index": "jiaeq",
+"fuzzy": "jiaq"
+},
+{
+"in": "jian",
+"index": "jian",
+"fuzzy": "jian"
+},
+{
+"in": "jian1",
+"index": "jian",
+"fuzzy": "jian"
+},
+{
+"in": "jiaq",
+"index": "jiaq",
+"fuzzy": "jiaq"
+},
+{
+"in": "jiau",
+"index": "jiau",
+"fuzzy": "jiau"
+},
+{
+"in": "jie",
+"index": "jie",
+"fuzzy": "ji"
+},
+{
+"in": "jieu",
+"index": "jieu",
+"fuzzy": "jeu"
+},
+{
+"in": "jin",
+"index": "jin",
+"fuzzy": "jin"
+},
+{
+"in": "jin1",
+"index": "jin",
+"fuzzy": "jin"
+},
+{
+"in": "jioe",
+"index": "jioe",
+"fuzzy": "jioe"
+},
+{
+"in": "jioe1",
+"index": "jioe",
+"fuzzy": "jioe"
+},
+{
+"in": "jion",
+"index": "jion",
+"fuzzy": "jion"
+},
+{
+"in": "jioq",
+"index": "jioq",
+"fuzzy": "jiuq"
+},
+{
+"in": "jiq",
+"index": "jiq",
+"fuzzy": "jiq"
+},
+{
+"in": "jiu",
+"index": "jiu",
+"fuzzy": "jiu"
+},
+{
+"in": "jiun",
+"index": "jiun",
+"fuzzy": "jiun"
+},
+{
+"in": "jiuq",
+"index": "jiuq",
+"fuzzy": "jiuq"
+},
+{
+"in": "ka",
+"index": "ka",
+"fuzzy": "ka"
+},
+{
+"in": "kae",
+"index": "kae",
+"fuzzy": "ke"
+},
+{
+"in": "kaeq",
+"index": "kaeq",
+"fuzzy": "kaq"
+},
+{
+"in": "kan",
+"index": "kan",
+"fuzzy": "kan"
+},
+{
+"in": "kaon",
+"index": "kaon",
+"fuzzy": "kan"
+},
+{
+"in": "kaq",
+"index": "kaq",
+"fuzzy": "kaq"
+},
+{
+"in": "kau",
+"index": "kau",
+"fuzzy": "kau"
+},
+{
+"in": "ke",
+"index": "ke",
+"fuzzy": "ke"
+},
+{
+"in": "ken",
+"index": "ken",
+"fuzzy": "ken"
+},
+{
+"in": "keq",
+"index": "keq",
+"fuzzy": "kaq"
+},
+{
+"in": "keu",
+"index": "keu",
+"fuzzy": "keu"
+},
+{
+"in": "kha",
+"index": "kha",
+"fuzzy": "kha"
+},
+{
+"in": "khae",
+"index": "khae",
+"fuzzy": "khe"
+},
+{
+"in": "khaeq",
+"index": "khaeq",
+"fuzzy": "khaq"
+},
+{
+"in": "khan",
+"index": "khan",
+"fuzzy": "khan"
+},
+{
+"in": "khaon",
+"index": "khaon",
+"fuzzy": "khan"
+},
+{
+"in": "khaq",
+"index": "khaq",
+"fuzzy": "khaq"
+},
+{
+"in": "khau",
+"index": "khau",
+"fuzzy": "khau"
+},
+{
+"in": "khe",
+"index": "khe",
+"fuzzy": "khe"
+},
+{
+"in": "khen",
+"index": "khen",
+"fuzzy": "khen"
+},
+{
+"in": "kheq",
+"index": "kheq",
+"fuzzy": "khaq"
+},
+{
+"in": "kheu",
+"index": "kheu",
+"fuzzy": "kheu"
+},
+{
+"in": "kho",
+"index": "kho",
+"fuzzy": "kho"
+},
+{
+"in": "khoe",
+"index": "khoe",
+"fuzzy": "khoe"
+},
+{
+"in": "khon",
+"index": "khon",
+"fuzzy": "khon"
+},
+{
+"in": "khoq",
+"index": "khoq",
+"fuzzy": "khoq"
+},
+{
+"in": "khu",
+"index": "khu",
+"fuzzy": "khu"
+},
+{
+"in": "khua",
+"index": "khua",
+"fuzzy": "khua"
+},
+{
+"in": "khuaon",
+"index": "khuaon",
+"fuzzy": "khuan"
+},
+{
+"in": "khue",
+"index": "khue",
+"fuzzy": "khue"
+},
+{
+"in": "khuen",
+"index": "khuen",
+"fuzzy": "khuen"
+},
+{
+"in": "khueq",
+"index": "khueq",
+"fuzzy": "khuaq"
+},
+{
+"in": "khuoe",
+"index": "khuoe",
+"fuzzy": "khuoe"
+},
+{
+"in": "khuá",
+"index": "khua",
+"fuzzy": "khua"
+},
+{
+"in": "khuáon",
+"index": "khuaon",
+"fuzzy": "khuan"
+},
+{
+"in": "khué",
+"index": "khue",
+"fuzzy": "khue"
+},
+{
+"in": "khuén",
+"index": "khuen",
+"fuzzy": "khuen"
+},
+{
+"in": "khuóe",
+"index": "khuoe",
+"fuzzy": "khuoe"
+},
+{
+"in": "khá",
+"index": "kha",
+"fuzzy": "kha"
+},
+{
+"in": "kháe",
+"index": "khae",
+"fuzzy": "khe"
+},
+{
+"in": "khán",
+"index": "khan",
+"fuzzy": "khan"
+},
+{
+"in": "kháon",
+"index": "khaon",
+"fuzzy": "khan"
+},
+{
+"in": "kháu",
+"index": "khau",
+"fuzzy": "khau"
+},
+{
+"in": "khé",
+"index": "khe",
+"fuzzy": "khe"
+},
+{
+"in": "khén",
+"index": "khen",
+"fuzzy": "khen"
+},
+{
+"in": "khéu",
+"index": "kheu",
+"fuzzy": "kheu"
+},
+{
+"in": "khó",
+"index": "kho",
+"fuzzy": "kho"
+},
+{
+"in": "khóe",
+"index": "khoe",
+"fuzzy": "khoe"
+},
+{
+"in": "khón",
+"index": "khon",
+"fuzzy": "khon"
+},
+{
+"in": "khú",
+"index": "khu",
+"fuzzy": "khu"
+},
+{
+"in": "kni",
+"index": "gni",
+"fuzzy": "gni"
+},
+{
+"in": "knian",
+"index": "gnian",
+"fuzzy": "gnian"
+},
+{
+"in": "kniau",
+"index": "gniau",
+"fuzzy": "gniau"
+},
+{
+"in": "knie",
+"index": "gnie",
+"fuzzy": "gni"
+},
+{
+"in": "knieu",
+"index": "gnieu",
+"fuzzy": "gnieu"
+},
+{
+"in": "knioe",
+"index": "gnioe",
+"fuzzy": "gnioe"
+},
+{
+"in": "ko",
+"index": "ko",
+"fuzzy": "ko"
+},
+{
+"in": "koe",
+"index": "koe",
+"fuzzy": "koe"
+},
+{
+"in": "kon",
+"index": "kon",
+"fuzzy": "kon"
+},
+{
+"in": "koq",
+"index": "koq",
+"fuzzy": "koq"
+},
+{
+"in": "ku",
+"index": "ku",
+"fuzzy": "ku"
+},
+{
+"in": "kua",
+"index": "kua",
+"fuzzy": "kua"
+},
+{
+"in": "kuae",
+"index": "kuae",
+"fuzzy": "kue"
+},
+{
+"in": "kuaeq",
+"index": "kuaeq",
+"fuzzy": "kuaq"
+},
+{
+"in": "kuan",
+"index": "kuan",
+"fuzzy": "kuan"
+},
+{
+"in": "kuaon",
+"index": "kuaon",
+"fuzzy": "kuan"
+},
+{
+"in": "kuaq",
+"index": "kuaq",
+"fuzzy": "kuaq"
+},
+{
+"in": "kue",
+"index": "kue",
+"fuzzy": "kue"
+},
+{
+"in": "kuen",
+"index": "kuen",
+"fuzzy": "kuen"
+},
+{
+"in": "kueq",
+"index": "kueq",
+"fuzzy": "kuaq"
+},
+{
+"in": "kuoe",
+"index": "kuoe",
+"fuzzy": "kuoe"
+},
+{
+"in": "kuá",
+"index": "kua",
+"fuzzy": "kua"
+},
+{
+"in": "kuáe",
+"index": "kuae",
+"fuzzy": "kue"
+},
+{
+"in": "kuán",
+"index": "kuan",
+"fuzzy": "kuan"
+},
+{
+"in": "kuáon",
+"index": "kuaon",
+"fuzzy": "kuan"
+},
+{
+"in": "kué",
+"index": "kue",
+"fuzzy": "kue"
+},
+{
+"in": "kuóe",
+"index": "kuoe",
+"fuzzy": "kuoe"
+},
+{
+"in": "ká",
+"index": "ka",
+"fuzzy": "ka"
+},
+{
+"in": "káe",
+"index": "kae",
+"fuzzy": "ke"
+},
+{
+"in": "kán",
+"index": "kan",
+"fuzzy": "kan"
+},
+{
+"in": "káon",
+"index": "kaon",
+"fuzzy": "kan"
+},
+{
+"in": "káu",
+"index": "kau",
+"fuzzy": "kau"
+},
+{
+"in": "ké",
+"index": "ke",
+"fuzzy": "ke"
+},
+{
+"in": "kén",
+"index": "ken",
+"fuzzy": "ken"
+},
+{
+"in": "kéu",
+"index": "keu",
+"fuzzy": "keu"
+},
+{
+"in": "kó",
+"index": "ko",
+"fuzzy": "ko"
+},
+{
+"in": "kóe",
+"index": "koe",
+"fuzzy": "koe"
+},
+{
+"in": "kón",
+"index": "kon",
+"fuzzy": "kon"
+},
+{
+"in": "kú",
+"index": "ku",
+"fuzzy": "ku"
+},
+{
+"in": "la",
+"index": "la",
+"fuzzy": "la"
+},
+{
+"in": "lae",
+"index": "lae",
+"fuzzy": "le"
+},
+{
+"in": "laeq",
+"index": "laeq",
+"fuzzy": "laq"
+},
+{
+"in": "lan",
+"index": "lan",
+"fuzzy": "lan"
+},
+{
+"in": "laon",
+"index": "laon",
+"fuzzy": "lan"
+},
+{
+"in": "laq",
+"index": "laq",
+"fuzzy": "laq"
+},
+{
+"in": "lau",
+"index": "lau",
+"fuzzy": "lau"
+},
+{
+"in": "le",
+"index": "le",
+"fuzzy": "le"
+},
+{
+"in": "len",
+"index": "len",
+"fuzzy": "len"
+},
+{
+"in": "leq",
+"index": "leq",
+"fuzzy": "laq"
+},
+{
+"in": "leu",
+"index": "leu",
+"fuzzy": "leu"
+},
+{
+"in": "lha",
+"index": "la",
+"fuzzy": "la"
+},
+{
+"in": "lhaeq",
+"index": "laeq",
+"fuzzy": "laq"
+},
+{
+"in": "lhaon",
+"index": "laon",
+"fuzzy": "lan"
+},
+{
+"in": "lhau",
+"index": "lau",
+"fuzzy": "lau"
+},
+{
+"in": "lhen",
+"index": "len",
+"fuzzy": "len"
+},
+{
+"in": "lheq",
+"index": "leq",
+"fuzzy": "laq"
+},
+{
+"in": "lheu",
+"index": "leu",
+"fuzzy": "leu"
+},
+{
+"in": "lhi",
+"index": "li",
+"fuzzy": "li"
+},
+{
+"in": "lhiau",
+"index": "liau",
+"fuzzy": "liau"
+},
+{
+"in": "lhieu",
+"index": "lieu",
+"fuzzy": "leu"
+},
+{
+"in": "lhin",
+"index": "lin",
+"fuzzy": "lin"
+},
+{
+"in": "lhiq",
+"index": "liq",
+"fuzzy": "liq"
+},
+{
+"in": "lhon",
+"index": "lon",
+"fuzzy": "lon"
+},
+{
+"in": "lhu",
+"index": "lu",
+"fuzzy": "lu"
+},
+{
+"in": "li",
+"index": "li",
+"fuzzy": "li"
+},
+{
+"in": "liaeq",
+"index": "liaeq",
+"fuzzy": "liaq"
+},
+{
+"in": "lian",
+"index": "lian",
+"fuzzy": "lian"
+},
+{
+"in": "liaon",
+"index": "liaon",
+"fuzzy": "lian"
+},
+{
+"in": "liaq",
+"index": "liaq",
+"fuzzy": "liaq"
+},
+{
+"in": "liau",
+"index": "liau",
+"fuzzy": "liau"
+},
+{
+"in": "lie",
+"index": "lie",
+"fuzzy": "li"
+},
+{
+"in": "lieu",
+"index": "lieu",
+"fuzzy": "leu"
+},
+{
+"in": "lin",
+"index": "lin",
+"fuzzy": "lin"
+},
+{
+"in": "liq",
+"index": "liq",
+"fuzzy": "liq"
+},
+{
+"in": "liu",
+"index": "liu",
+"fuzzy": "liu"
+},
+{
+"in": "lo",
+"index": "lo",
+"fuzzy": "lo"
+},
+{
+"in": "loe",
+"index": "loe",
+"fuzzy": "loe"
+},
+{
+"in": "lon",
+"index": "lon",
+"fuzzy": "lon"
+},
+{
+"in": "loq",
+"index": "loq",
+"fuzzy": "loq"
+},
+{
+"in": "lu",
+"index": "lu",
+"fuzzy": "lu"
+},
+{
+"in": "m",
+"index": "m",
+"fuzzy": "m"
+},
+{
+"in": "ma",
+"index": "ma",
+"fuzzy": "ma"
+},
+{
+"in": "mae",
+"index": "mae",
+"fuzzy": "me"
+},
+{
+"in": "maeq",
+"index": "maeq",
+"fuzzy": "maq"
+},
+{
+"in": "man",
+"index": "man",
+"fuzzy": "man"
+},
+{
+"in": "maon",
+"index": "maon",
+"fuzzy": "man"
+},
+{
+"in": "maq",
+"index": "maq",
+"fuzzy": "maq"
+},
+{
+"in": "mau",
+"index": "mau",
+"fuzzy": "mau"
+},
+{
+"in": "me",
+"index": "me",
+"fuzzy": "me"
+},
+{
+"in": "men",
+"index": "men",
+"fuzzy": "men"
+},
+{
+"in": "meq",
+"index": "meq",
+"fuzzy": "maq"
+},
+{
+"in": "meu",
+"index": "meu",
+"fuzzy": "meu"
+},
+{
+"in": "mh",
+"index": "m",
+"fuzzy": "m"
+},
+{
+"in": "mha",
+"index": "ma",
+"fuzzy": "ma"
+},
+{
+"in": "mhae",
+"index": "mae",
+"fuzzy": "me"
+},
+{
+"in": "mhaeq",
+"index": "maeq",
+"fuzzy": "maq"
+},
+{
+"in": "mhau",
+"index": "mau",
+"fuzzy": "mau"
+},
+{
+"in": "mhe",
+"index": "me",
+"fuzzy": "me"
+},
+{
+"in": "mhen",
+"index": "men",
+"fuzzy": "men"
+},
+{
+"in": "mhi",
+"index": "mi",
+"fuzzy": "mi"
+},
+{
+"in": "mhiau",
+"index": "miau",
+"fuzzy": "miau"
+},
+{
+"in": "mhie",
+"index": "mie",
+"fuzzy": "mi"
+},
+{
+"in": "mhin",
+"index": "min",
+"fuzzy": "min"
+},
+{
+"in": "mho",
+"index": "mo",
+"fuzzy": "mo"
+},
+{
+"in": "mhon",
+"index": "mon",
+"fuzzy": "mon"
+},
+{
+"in": "mhu",
+"index": "mu",
+"fuzzy": "mu"
+},
+{
+"in": "mi",
+"index": "mi",
+"fuzzy": "mi"
+},
+{
+"in": "miau",
+"index": "miau",
+"fuzzy": "miau"
+},
+{
+"in": "mie",
+"index": "mie",
+"fuzzy": "mi"
+},
+{
+"in": "mieu",
+"index": "mieu",
+"fuzzy": "mieu"
+},
+{
+"in": "min",
+"index": "min",
+"fuzzy": "min"
+},
+{
+"in": "miq",
+"index": "miq",
+"fuzzy": "miq"
+},
+{
+"in": "mo",
+"index": "mo",
+"fuzzy": "mo"
+},
+{
+"in": "moe",
+"index": "moe",
+"fuzzy": "moe"
+},
+{
+"in": "mon",
+"index": "mon",
+"fuzzy": "mon"
+},
+{
+"in": "moq",
+"index": "moq",
+"fuzzy": "moq"
+},
+{
+"in": "mu",
+"index": "mu",
+"fuzzy": "mu"
+},
+{
+"in": "móe",
+"index": "moe",
+"fuzzy": "moe"
+},
+{
+"in": "n",
+"index": "n",
+"fuzzy": "n"
+},
+{
+"in": "na",
+"index": "na",
+"fuzzy": "na"
+},
+{
+"in": "nae",
+"index": "nae",
+"fuzzy": "ne"
+},
+{
+"in": "naeq",
+"index": "naeq",
+"fuzzy": "naq"
+},
+{
+"in": "naon",
+"index": "naon",
+"fuzzy": "nan"
+},
+{
+"in": "naq",
+"index": "naq",
+"fuzzy": "naq"
+},
+{
+"in": "nau",
+"index": "nau",
+"fuzzy": "nau"
+},
+{
+"in": "ne",
+"index": "ne",
+"fuzzy": "ne"
+},
+{
+"in": "nen",
+"index": "nen",
+"fuzzy": "nen"
+},
+{
+"in": "neq",
+"index": "neq",
+"fuzzy": "naq"
+},
+{
+"in": "neu",
+"index": "neu",
+"fuzzy": "neu"
+},
+{
+"in": "ng",
+"index": "ng",
+"fuzzy": "ng"
+},
+{
+"in": "nga",
+"index": "nga",
+"fuzzy": "nga"
+},
+{
+"in": "ngae",
+"index": "ngae",
+"fuzzy": "nge"
+},
+{
+"in": "ngaeq",
+"index": "ngaeq",
+"fuzzy": "ngaq"
+},
+{
+"in": "ngan",
+"index": "ngan",
+"fuzzy": "ngan"
+},
+{
+"in": "ngaon",
+"index": "ngaon",
+"fuzzy": "ngan"
+},
+{
+"in": "ngaq",
+"index": "ngaq",
+"fuzzy": "ngaq"
+},
+{
+"in": "ngau",
+"index": "ngau",
+"fuzzy": "ngau"
+},
+{
+"in": "nge",
+"index": "nge",
+"fuzzy": "nge"
+},
+{
+"in": "ngen",
+"index": "ngen",
+"fuzzy": "ngen"
+},
+{
+"in": "ngeq",
+"index": "ngeq",
+"fuzzy": "ngaq"
+},
+{
+"in": "ngeu",
+"index": "ngeu",
+"fuzzy": "ngeu"
+},
+{
+"in": "ngo",
+"index": "ngo",
+"fuzzy": "ngo"
+},
+{
+"in": "ngoe",
+"index": "ngoe",
+"fuzzy": "ngoe"
+},
+{
+"in": "ngoq",
+"index": "ngoq",
+"fuzzy": "ngoq"
+},
+{
+"in": "ngu",
+"index": "ngu",
+"fuzzy": "ngu"
+},
+{
+"in": "ngue",
+"index": "ngue",
+"fuzzy": "ngue"
+},
+{
+"in": "nh",
+"index": "n",
+"fuzzy": "n"
+},
+{
+"in": "nha",
+"index": "na",
+"fuzzy": "na"
+},
+{
+"in": "nhae",
+"index": "nae",
+"fuzzy": "ne"
+},
+{
+"in": "nhaon",
+"index": "naon",
+"fuzzy": "nan"
+},
+{
+"in": "nhau",
+"index": "nau",
+"fuzzy": "nau"
+},
+{
+"in": "nhe",
+"index": "ne",
+"fuzzy": "ne"
+},
+{
+"in": "nheq",
+"index": "neq",
+"fuzzy": "naq"
+},
+{
+"in": "nhi",
+"index": "ni",
+"fuzzy": "ni"
+},
+{
+"in": "nhie",
+"index": "nie",
+"fuzzy": "ni"
+},
+{
+"in": "nho",
+"index": "no",
+"fuzzy": "no"
+},
+{
+"in": "nhoe",
+"index": "noe",
+"fuzzy": "noe"
+},
+{
+"in": "nhon",
+"index": "non",
+"fuzzy": "non"
+},
+{
+"in": "nhoq",
+"index": "noq",
+"fuzzy": "noq"
+},
+{
+"in": "nhu",
+"index": "nu",
+"fuzzy": "nu"
+},
+{
+"in": "niq",
+"index": "niq",
+"fuzzy": "niq"
+},
+{
+"in": "nk",
+"index": "ng",
+"fuzzy": "ng"
+},
+{
+"in": "nka",
+"index": "nga",
+"fuzzy": "nga"
+},
+{
+"in": "nkeu",
+"index": "ngeu",
+"fuzzy": "ngeu"
+},
+{
+"in": "nko",
+"index": "ngo",
+"fuzzy": "ngo"
+},
+{
+"in": "nku",
+"index": "ngu",
+"fuzzy": "ngu"
+},
+{
+"in": "no",
+"index": "no",
+"fuzzy": "no"
+},
+{
+"in": "noe",
+"index": "noe",
+"fuzzy": "noe"
+},
+{
+"in": "non",
+"index": "non",
+"fuzzy": "non"
+},
+{
+"in": "noq",
+"index": "noq",
+"fuzzy": "noq"
+},
+{
+"in": "nu",
+"index": "nu",
+"fuzzy": "nu"
+},
+{
+"in": "o",
+"index": "o",
+"fuzzy": "o"
+},
+{
+"in": "oe",
+"index": "oe",
+"fuzzy": "oe"
+},
+{
+"in": "on",
+"index": "on",
+"fuzzy": "on"
+},
+{
+"in": "oq",
+"index": "oq",
+"fuzzy": "oq"
+},
+{
+"in": "pa",
+"index": "pa",
+"fuzzy": "pa"
+},
+{
+"in": "pae",
+"index": "pae",
+"fuzzy": "pe"
+},
+{
+"in": "paeq",
+"index": "paeq",
+"fuzzy": "paq"
+},
+{
+"in": "pan",
+"index": "pan",
+"fuzzy": "pan"
+},
+{
+"in": "paon",
+"index": "paon",
+"fuzzy": "pan"
+},
+{
+"in": "paq",
+"index": "paq",
+"fuzzy": "paq"
+},
+{
+"in": "pau",
+"index": "pau",
+"fuzzy": "pau"
+},
+{
+"in": "pe",
+"index": "pe",
+"fuzzy": "pe"
+},
+{
+"in": "pen",
+"index": "pen",
+"fuzzy": "pen"
+},
+{
+"in": "peq",
+"index": "peq",
+"fuzzy": "paq"
+},
+{
+"in": "peu",
+"index": "peu",
+"fuzzy": "peu"
+},
+{
+"in": "pha",
+"index": "pha",
+"fuzzy": "pha"
+},
+{
+"in": "phae",
+"index": "phae",
+"fuzzy": "phe"
+},
+{
+"in": "phaeq",
+"index": "phaeq",
+"fuzzy": "phaq"
+},
+{
+"in": "phan",
+"index": "phan",
+"fuzzy": "phan"
+},
+{
+"in": "phaon",
+"index": "phaon",
+"fuzzy": "phan"
+},
+{
+"in": "phaq",
+"index": "phaq",
+"fuzzy": "phaq"
+},
+{
+"in": "phau",
+"index": "phau",
+"fuzzy": "phau"
+},
+{
+"in": "phe",
+"index": "phe",
+"fuzzy": "phe"
+},
+{
+"in": "phen",
+"index": "phen",
+"fuzzy": "phen"
+},
+{
+"in": "pheq",
+"index": "pheq",
+"fuzzy": "phaq"
+},
+{
+"in": "pheu",
+"index": "pheu",
+"fuzzy": "pheu"
+},
+{
+"in": "phi",
+"index": "phi",
+"fuzzy": "phi"
+},
+{
+"in": "phiau",
+"index": "phiau",
+"fuzzy": "phiau"
+},
+{
+"in": "phie",
+"index": "phie",
+"fuzzy": "phi"
+},
+{
+"in": "phin",
+"index": "phin",
+"fuzzy": "phin"
+},
+{
+"in": "phiq",
+"index": "phiq",
+"fuzzy": "phiq"
+},
+{
+"in": "phiáu",
+"index": "phiau",
+"fuzzy": "phiau"
+},
+{
+"in": "phié",
+"index": "phie",
+"fuzzy": "phi"
+},
+{
+"in": "pho",
+"index": "pho",
+"fuzzy": "pho"
+},
+{
+"in": "phoe",
+"index": "phoe",
+"fuzzy": "phoe"
+},
+{
+"in": "phon",
+"index": "phon",
+"fuzzy": "phon"
+},
+{
+"in": "phoq",
+"index": "phoq",
+"fuzzy": "phoq"
+},
+{
+"in": "phu",
+"index": "phu",
+"fuzzy": "phu"
+},
+{
+"in": "phá",
+"index": "pha",
+"fuzzy": "pha"
+},
+{
+"in": "pháe",
+"index": "phae",
+"fuzzy": "phe"
+},
+{
+"in": "phán",
+"index": "phan",
+"fuzzy": "phan"
+},
+{
+"in": "pháon",
+"index": "phaon",
+"fuzzy": "phan"
+},
+{
+"in": "pháu",
+"index": "phau",
+"fuzzy": "phau"
+},
+{
+"in": "phé",
+"index": "phe",
+"fuzzy": "phe"
+},
+{
+"in": "phén",
+"index": "phen",
+"fuzzy": "phen"
+},
+{
+"in": "phéu",
+"index": "pheu",
+"fuzzy": "pheu"
+},
+{
+"in": "phí",
+"index": "phi",
+"fuzzy": "phi"
+},
+{
+"in": "phín",
+"index": "phin",
+"fuzzy": "phin"
+},
+{
+"in": "phóe",
+"index": "phoe",
+"fuzzy": "phoe"
+},
+{
+"in": "phú",
+"index": "phu",
+"fuzzy": "phu"
+},
+{
+"in": "pi",
+"index": "pi",
+"fuzzy": "pi"
+},
+{
+"in": "piau",
+"index": "piau",
+"fuzzy": "piau"
+},
+{
+"in": "pie",
+"index": "pie",
+"fuzzy": "pi"
+},
+{
+"in": "pin",
+"index": "pin",
+"fuzzy": "pin"
+},
+{
+"in": "piq",
+"index": "piq",
+"fuzzy": "piq"
+},
+{
+"in": "piáu",
+"index": "piau",
+"fuzzy": "piau"
+},
+{
+"in": "pié",
+"index": "pie",
+"fuzzy": "pi"
+},
+{
+"in": "po",
+"index": "po",
+"fuzzy": "po"
+},
+{
+"in": "poe",
+"index": "poe",
+"fuzzy": "poe"
+},
+{
+"in": "pon",
+"index": "pon",
+"fuzzy": "pon"
+},
+{
+"in": "poq",
+"index": "poq",
+"fuzzy": "poq"
+},
+{
+"in": "pu",
+"index": "pu",
+"fuzzy": "pu"
+},
+{
+"in": "pá",
+"index": "pa",
+"fuzzy": "pa"
+},
+{
+"in": "páe",
+"index": "pae",
+"fuzzy": "pe"
+},
+{
+"in": "pán",
+"index": "pan",
+"fuzzy": "pan"
+},
+{
+"in": "páon",
+"index": "paon",
+"fuzzy": "pan"
+},
+{
+"in": "páu",
+"index": "pau",
+"fuzzy": "pau"
+},
+{
+"in": "pé",
+"index": "pe",
+"fuzzy": "pe"
+},
+{
+"in": "pén",
+"index": "pen",
+"fuzzy": "pen"
+},
+{
+"in": "pí",
+"index": "pi",
+"fuzzy": "pi"
+},
+{
+"in": "pín",
+"index": "pin",
+"fuzzy": "pin"
+},
+{
+"in": "pó",
+"index": "po",
+"fuzzy": "po"
+},
+{
+"in": "póe",
+"index": "poe",
+"fuzzy": "poe"
+},
+{
+"in": "pú",
+"index": "pu",
+"fuzzy": "pu"
+},
+{
+"in": "sa",
+"index": "sa",
+"fuzzy": "sa"
+},
+{
+"in": "sae",
+"index": "sae",
+"fuzzy": "se"
+},
+{
+"in": "saeq",
+"index": "saeq",
+"fuzzy": "saq"
+},
+{
+"in": "san",
+"index": "san",
+"fuzzy": "san"
+},
+{
+"in": "saon",
+"index": "saon",
+"fuzzy": "san"
+},
+{
+"in": "saq",
+"index": "saq",
+"fuzzy": "saq"
+},
+{
+"in": "sau",
+"index": "sau",
+"fuzzy": "sau"
+},
+{
+"in": "se",
+"index": "se",
+"fuzzy": "se"
+},
+{
+"in": "sen",
+"index": "sen",
+"fuzzy": "sen"
+},
+{
+"in": "seq",
+"index": "seq",
+"fuzzy": "saq"
+},
+{
+"in": "seu",
+"index": "seu",
+"fuzzy": "seu"
+},
+{
+"in": "shi",
+"index": "shi",
+"fuzzy": "shi"
+},
+{
+"in": "shia",
+"index": "shia",
+"fuzzy": "shia"
+},
+{
+"in": "shian",
+"index": "shian",
+"fuzzy": "shian"
+},
+{
+"in": "shiaq",
+"index": "shiaq",
+"fuzzy": "shiaq"
+},
+{
+"in": "shiau",
+"index": "shiau",
+"fuzzy": "shiau"
+},
+{
+"in": "shie",
+"index": "shie",
+"fuzzy": "shi"
+},
+{
+"in": "shieu",
+"index": "shieu",
+"fuzzy": "sheu"
+},
+{
+"in": "shin",
+"index": "shin",
+"fuzzy": "shin"
+},
+{
+"in": "shio",
+"index": "shio",
+"fuzzy": "shio"
+},
+{
+"in": "shioe",
+"index": "shioe",
+"fuzzy": "shioe"
+},
+{
+"in": "shion",
+"index": "shion",
+"fuzzy": "shion"
+},
+{
+"in": "shioq",
+"index": "shioq",
+"fuzzy": "shiuq"
+},
+{
+"in": "shiq",
+"index": "shiq",
+"fuzzy": "shiq"
+},
+{
+"in": "shiu",
+"index": "shiu",
+"fuzzy": "shiu"
+},
+{
+"in": "shiun",
+"index": "shiun",
+"fuzzy": "shiun"
+},
+{
+"in": "shiuq",
+"index": "shiuq",
+"fuzzy": "shiuq"
+},
+{
+"in": "shián",
+"index": "shian",
+"fuzzy": "shian"
+},
+{
+"in": "shiáu",
+"index": "shiau",
+"fuzzy": "shiau"
+},
+{
+"in": "shié",
+"index": "shie",
+"fuzzy": "shi"
+},
+{
+"in": "shiéu",
+"index": "shieu",
+"fuzzy": "sheu"
+},
+{
+"in": "shióe",
+"index": "shioe",
+"fuzzy": "shioe"
+},
+{
+"in": "shión",
+"index": "shion",
+"fuzzy": "shion"
+},
+{
+"in": "shiú",
+"index": "shiu",
+"fuzzy": "shiu"
+},
+{
+"in": "shiún",
+"index": "shiun",
+"fuzzy": "shiun"
+},
+{
+"in": "shí",
+"index": "shi",
+"fuzzy": "shi"
+},
+{
+"in": "shín",
+"index": "shin",
+"fuzzy": "shin"
+},
+{
+"in": "si",
+"index": "si",
+"fuzzy": "shi"
+},
+{
+"in": "sia",
+"index": "sia",
+"fuzzy": "shia"
+},
+{
+"in": "sian",
+"index": "sian",
+"fuzzy": "shian"
+},
+{
+"in": "siaq",
+"index": "siaq",
+"fuzzy": "shiaq"
+},
+{
+"in": "siau",
+"index": "siau",
+"fuzzy": "shiau"
+},
+{
+"in": "sie",
+"index": "sie",
+"fuzzy": "shi"
+},
+{
+"in": "sieu",
+"index": "sieu",
+"fuzzy": "sheu"
+},
+{
+"in": "sin",
+"index": "sin",
+"fuzzy": "shin"
+},
+{
+"in": "siq",
+"index": "siq",
+"fuzzy": "shiq"
+},
+{
+"in": "siu",
+"index": "siu",
+"fuzzy": "shiu"
+},
+{
+"in": "sián",
+"index": "sian",
+"fuzzy": "shian"
+},
+{
+"in": "siáu",
+"index": "siau",
+"fuzzy": "shiau"
+},
+{
+"in": "sié",
+"index": "sie",
+"fuzzy": "shi"
+},
+{
+"in": "siéu",
+"index": "sieu",
+"fuzzy": "sheu"
+},
+{
+"in": "siú",
+"index": "siu",
+"fuzzy": "shiu"
+},
+{
+"in": "so",
+"index": "so",
+"fuzzy": "so"
+},
+{
+"in": "soe",
+"index": "soe",
+"fuzzy": "soe"
+},
+{
+"in": "son",
+"index": "son",
+"fuzzy": "son"
+},
+{
+"in": "soq",
+"index": "soq",
+"fuzzy": "soq"
+},
+{
+"in": "su",
+"index": "su",
+"fuzzy": "su"
+},
+{
+"in": "sy",
+"index": "sy",
+"fuzzy": "sy"
+},
+{
+"in": "syu",
+"index": "syu",
+"fuzzy": "sy"
+},
+{
+"in": "sá",
+"index": "sa",
+"fuzzy": "sa"
+},
+{
+"in": "sáe",
+"index": "sae",
+"fuzzy": "se"
+},
+{
+"in": "sán",
+"index": "san",
+"fuzzy": "san"
+},
+{
+"in": "sáon",
+"index": "saon",
+"fuzzy": "san"
+},
+{
+"in": "sáu",
+"index": "sau",
+"fuzzy": "sau"
+},
+{
+"in": "sé",
+"index": "se",
+"fuzzy": "se"
+},
+{
+"in": "sén",
+"index": "sen",
+"fuzzy": "sen"
+},
+{
+"in": "séu",
+"index": "seu",
+"fuzzy": "seu"
+},
+{
+"in": "sí",
+"index": "si",
+"fuzzy": "shi"
+},
+{
+"in": "sín",
+"index": "sin",
+"fuzzy": "shin"
+},
+{
+"in": "só",
+"index": "so",
+"fuzzy": "so"
+},
+{
+"in": "sóe",
+"index": "soe",
+"fuzzy": "soe"
+},
+{
+"in": "són",
+"index": "son",
+"fuzzy": "son"
+},
+{
+"in": "sú",
+"index": "su",
+"fuzzy": "su"
+},
+{
+"in": "sý",
+"index": "sy",
+"fuzzy": "sy"
+},
+{
+"in": "sýu",
+"index": "syu",
+"fuzzy": "sy"
+},
+{
+"in": "ta",
+"index": "ta",
+"fuzzy": "ta"
+},
+{
+"in": "tae",
+"index": "tae",
+"fuzzy": "te"
+},
+{
+"in": "taeq",
+"index": "taeq",
+"fuzzy": "taq"
+},
+{
+"in": "tan",
+"index": "tan",
+"fuzzy": "tan"
+},
+{
+"in": "taon",
+"index": "taon",
+"fuzzy": "tan"
+},
+{
+"in": "taq",
+"index": "taq",
+"fuzzy": "taq"
+},
+{
+"in": "tau",
+"index": "tau",
+"fuzzy": "tau"
+},
+{
+"in": "te",
+"index": "te",
+"fuzzy": "te"
+},
+{
+"in": "ten",
+"index": "ten",
+"fuzzy": "ten"
+},
+{
+"in": "teq",
+"index": "teq",
+"fuzzy": "taq"
+},
+{
+"in": "teu",
+"index": "teu",
+"fuzzy": "teu"
+},
+{
+"in": "tha",
+"index": "tha",
+"fuzzy": "tha"
+},
+{
+"in": "thae",
+"index": "thae",
+"fuzzy": "the"
+},
+{
+"in": "thaeq",
+"index": "thaeq",
+"fuzzy": "thaq"
+},
+{
+"in": "than",
+"index": "than",
+"fuzzy": "than"
+},
+{
+"in": "thaon",
+"index": "thaon",
+"fuzzy": "than"
+},
+{
+"in": "thaq",
+"index": "thaq",
+"fuzzy": "thaq"
+},
+{
+"in": "thau",
+"index": "thau",
+"fuzzy": "thau"
+},
+{
+"in": "the",
+"index": "the",
+"fuzzy": "the"
+},
+{
+"in": "then",
+"index": "then",
+"fuzzy": "then"
+},
+{
+"in": "theq",
+"index": "theq",
+"fuzzy": "thaq"
+},
+{
+"in": "theu",
+"index": "theu",
+"fuzzy": "theu"
+},
+{
+"in": "thi",
+"index": "thi",
+"fuzzy": "thi"
+},
+{
+"in": "thiau",
+"index": "thiau",
+"fuzzy": "thiau"
+},
+{
+"in": "thie",
+"index": "thie",
+"fuzzy": "thi"
+},
+{
+"in": "thin",
+"index": "thin",
+"fuzzy": "thin"
+},
+{
+"in": "thiq",
+"index": "thiq",
+"fuzzy": "thiq"
+},
+{
+"in": "thiáu",
+"index": "thiau",
+"fuzzy": "thiau"
+},
+{
+"in": "thié",
+"index": "thie",
+"fuzzy": "thi"
+},
+{
+"in": "thoe",
+"index": "thoe",
+"fuzzy": "thoe"
+},
+{
+"in": "thon",
+"index": "thon",
+"fuzzy": "thon"
+},
+{
+"in": "thoq",
+"index": "thoq",
+"fuzzy": "thoq"
+},
+{
+"in": "thu",
+"index": "thu",
+"fuzzy": "thu"
+},
+{
+"in": "thá",
+"index": "tha",
+"fuzzy": "tha"
+},
+{
+"in": "tháe",
+"index": "thae",
+"fuzzy": "the"
+},
+{
+"in": "thán",
+"index": "than",
+"fuzzy": "than"
+},
+{
+"in": "tháon",
+"index": "thaon",
+"fuzzy": "than"
+},
+{
+"in": "tháu",
+"index": "thau",
+"fuzzy": "thau"
+},
+{
+"in": "thé",
+"index": "the",
+"fuzzy": "the"
+},
+{
+"in": "thén",
+"index": "then",
+"fuzzy": "then"
+},
+{
+"in": "théu",
+"index": "theu",
+"fuzzy": "theu"
+},
+{
+"in": "thí",
+"index": "thi",
+"fuzzy": "thi"
+},
+{
+"in": "thín",
+"index": "thin",
+"fuzzy": "thin"
+},
+{
+"in": "thóe",
+"index": "thoe",
+"fuzzy": "thoe"
+},
+{
+"in": "thón",
+"index": "thon",
+"fuzzy": "thon"
+},
+{
+"in": "thú",
+"index": "thu",
+"fuzzy": "thu"
+},
+{
+"in": "ti",
+"index": "ti",
+"fuzzy": "ti"
+},
+{
+"in": "tia",
+"index": "tia",
+"fuzzy": "tia"
+},
+{
+"in": "tiau",
+"index": "tiau",
+"fuzzy": "tiau"
+},
+{
+"in": "tie",
+"index": "tie",
+"fuzzy": "ti"
+},
+{
+"in": "tin",
+"index": "tin",
+"fuzzy": "tin"
+},
+{
+"in": "tiq",
+"index": "tiq",
+"fuzzy": "tiq"
+},
+{
+"in": "tiá",
+"index": "tia",
+"fuzzy": "tia"
+},
+{
+"in": "tiáu",
+"index": "tiau",
+"fuzzy": "tiau"
+},
+{
+"in": "tié",
+"index": "tie",
+"fuzzy": "ti"
+},
+{
+"in": "tiéu",
+"index": "tieu",
+"fuzzy": "tieu"
+},
+{
+"in": "toe",
+"index": "toe",
+"fuzzy": "toe"
+},
+{
+"in": "ton",
+"index": "ton",
+"fuzzy": "ton"
+},
+{
+"in": "toq",
+"index": "toq",
+"fuzzy": "toq"
+},
+{
+"in": "tsa",
+"index": "tsa",
+"fuzzy": "tsa"
+},
+{
+"in": "tsae",
+"index": "tsae",
+"fuzzy": "tse"
+},
+{
+"in": "tsaeq",
+"index": "tsaeq",
+"fuzzy": "tsaq"
+},
+{
+"in": "tsan",
+"index": "tsan",
+"fuzzy": "tsan"
+},
+{
+"in": "tsaon",
+"index": "tsaon",
+"fuzzy": "tsan"
+},
+{
+"in": "tsaq",
+"index": "tsaq",
+"fuzzy": "tsaq"
+},
+{
+"in": "tsau",
+"index": "tsau",
+"fuzzy": "tsau"
+},
+{
+"in": "tse",
+"index": "tse",
+"fuzzy": "tse"
+},
+{
+"in": "tsen",
+"index": "tsen",
+"fuzzy": "tsen"
+},
+{
+"in": "tseq",
+"index": "tseq",
+"fuzzy": "tsaq"
+},
+{
+"in": "tseu",
+"index": "tseu",
+"fuzzy": "tseu"
+},
+{
+"in": "tsha",
+"index": "tsha",
+"fuzzy": "tsha"
+},
+{
+"in": "tshae",
+"index": "tshae",
+"fuzzy": "tshe"
+},
+{
+"in": "tshaeq",
+"index": "tshaeq",
+"fuzzy": "tshaq"
+},
+{
+"in": "tshan",
+"index": "tshan",
+"fuzzy": "tshan"
+},
+{
+"in": "tshaon",
+"index": "tshaon",
+"fuzzy": "tshan"
+},
+{
+"in": "tshaq",
+"index": "tshaq",
+"fuzzy": "tshaq"
+},
+{
+"in": "tshau",
+"index": "tshau",
+"fuzzy": "tshau"
+},
+{
+"in": "tshe",
+"index": "tshe",
+"fuzzy": "tshe"
+},
+{
+"in": "tshen",
+"index": "tshen",
+"fuzzy": "tshen"
+},
+{
+"in": "tsheq",
+"index": "tsheq",
+"fuzzy": "tshaq"
+},
+{
+"in": "tsheu",
+"index": "tsheu",
+"fuzzy": "tsheu"
+},
+{
+"in": "tshi",
+"index": "tshi",
+"fuzzy": "chi"
+},
+{
+"in": "tshia",
+"index": "tshia",
+"fuzzy": "chia"
+},
+{
+"in": "tshiaeq",
+"index": "tshiaeq",
+"fuzzy": "chiaq"
+},
+{
+"in": "tshian",
+"index": "tshian",
+"fuzzy": "chian"
+},
+{
+"in": "tshiaq",
+"index": "tshiaq",
+"fuzzy": "chiaq"
+},
+{
+"in": "tshiau",
+"index": "tshiau",
+"fuzzy": "chiau"
+},
+{
+"in": "tshie",
+"index": "tshie",
+"fuzzy": "chi"
+},
+{
+"in": "tshieu",
+"index": "tshieu",
+"fuzzy": "cheu"
+},
+{
+"in": "tshin",
+"index": "tshin",
+"fuzzy": "chin"
+},
+{
+"in": "tshiq",
+"index": "tshiq",
+"fuzzy": "chiq"
+},
+{
+"in": "tshiu",
+"index": "tshiu",
+"fuzzy": "chiu"
+},
+{
+"in": "tshián",
+"index": "tshian",
+"fuzzy": "chian"
+},
+{
+"in": "tshiáu",
+"index": "tshiau",
+"fuzzy": "chiau"
+},
+{
+"in": "tshié",
+"index": "tshie",
+"fuzzy": "chi"
+},
+{
+"in": "tshiéu",
+"index": "tshieu",
+"fuzzy": "cheu"
+},
+{
+"in": "tshiú",
+"index": "tshiu",
+"fuzzy": "chiu"
+},
+{
+"in": "tsho",
+"index": "tsho",
+"fuzzy": "tsho"
+},
+{
+"in": "tshoe",
+"index": "tshoe",
+"fuzzy": "tshoe"
+},
+{
+"in": "tshon",
+"index": "tshon",
+"fuzzy": "tshon"
+},
+{
+"in": "tshoq",
+"index": "tshoq",
+"fuzzy": "tshoq"
+},
+{
+"in": "tshu",
+"index": "tshu",
+"fuzzy": "tshu"
+},
+{
+"in": "tshy",
+"index": "tshy",
+"fuzzy": "tshy"
+},
+{
+"in": "tshyu",
+"index": "tshyu",
+"fuzzy": "tshy"
+},
+{
+"in": "tshá",
+"index": "tsha",
+"fuzzy": "tsha"
+},
+{
+"in": "tsháe",
+"index": "tshae",
+"fuzzy": "tshe"
+},
+{
+"in": "tshán",
+"index": "tshan",
+"fuzzy": "tshan"
+},
+{
+"in": "tsháon",
+"index": "tshaon",
+"fuzzy": "tshan"
+},
+{
+"in": "tsháu",
+"index": "tshau",
+"fuzzy": "tshau"
+},
+{
+"in": "tshé",
+"index": "tshe",
+"fuzzy": "tshe"
+},
+{
+"in": "tshén",
+"index": "tshen",
+"fuzzy": "tshen"
+},
+{
+"in": "tshéu",
+"index": "tsheu",
+"fuzzy": "tsheu"
+},
+{
+"in": "tshí",
+"index": "tshi",
+"fuzzy": "chi"
+},
+{
+"in": "tshín",
+"index": "tshin",
+"fuzzy": "chin"
+},
+{
+"in": "tshó",
+"index": "tsho",
+"fuzzy": "tsho"
+},
+{
+"in": "tshóe",
+"index": "tshoe",
+"fuzzy": "tshoe"
+},
+{
+"in": "tshón",
+"index": "tshon",
+"fuzzy": "tshon"
+},
+{
+"in": "tshú",
+"index": "tshu",
+"fuzzy": "tshu"
+},
+{
+"in": "tshý",
+"index": "tshy",
+"fuzzy": "tshy"
+},
+{
+"in": "tsi",
+"index": "tsi",
+"fuzzy": "ci"
+},
+{
+"in": "tsia",
+"index": "tsia",
+"fuzzy": "cia"
+},
+{
+"in": "tsiaeq",
+"index": "tsiaeq",
+"fuzzy": "ciaq"
+},
+{
+"in": "tsian",
+"index": "tsian",
+"fuzzy": "cian"
+},
+{
+"in": "tsiaq",
+"index": "tsiaq",
+"fuzzy": "ciaq"
+},
+{
+"in": "tsiau",
+"index": "tsiau",
+"fuzzy": "ciau"
+},
+{
+"in": "tsie",
+"index": "tsie",
+"fuzzy": "ci"
+},
+{
+"in": "tsieu",
+"index": "tsieu",
+"fuzzy": "ceu"
+},
+{
+"in": "tsin",
+"index": "tsin",
+"fuzzy": "cin"
+},
+{
+"in": "tsiq",
+"index": "tsiq",
+"fuzzy": "ciq"
+},
+{
+"in": "tsiu",
+"index": "tsiu",
+"fuzzy": "ciu"
+},
+{
+"in": "tsiun",
+"index": "tsiun",
+"fuzzy": "ciun"
+},
+{
+"in": "tsiá",
+"index": "tsia",
+"fuzzy": "cia"
+},
+{
+"in": "tsián",
+"index": "tsian",
+"fuzzy": "cian"
+},
+{
+"in": "tsiáu",
+"index": "tsiau",
+"fuzzy": "ciau"
+},
+{
+"in": "tsié",
+"index": "tsie",
+"fuzzy": "ci"
+},
+{
+"in": "tsiéu",
+"index": "tsieu",
+"fuzzy": "ceu"
+},
+{
+"in": "tsiú",
+"index": "tsiu",
+"fuzzy": "ciu"
+},
+{
+"in": "tso",
+"index": "tso",
+"fuzzy": "tso"
+},
+{
+"in": "tsoe",
+"index": "tsoe",
+"fuzzy": "tsoe"
+},
+{
+"in": "tson",
+"index": "tson",
+"fuzzy": "tson"
+},
+{
+"in": "tsoq",
+"index": "tsoq",
+"fuzzy": "tsoq"
+},
+{
+"in": "tsu",
+"index": "tsu",
+"fuzzy": "tsu"
+},
+{
+"in": "tsua",
+"index": "tsua",
+"fuzzy": "tsua"
+},
+{
+"in": "tsy",
+"index": "tsy",
+"fuzzy": "tsy"
+},
+{
+"in": "tsyu",
+"index": "tsyu",
+"fuzzy": "tsy"
+},
+{
+"in": "tsá",
+"index": "tsa",
+"fuzzy": "tsa"
+},
+{
+"in": "tsáe",
+"index": "tsae",
+"fuzzy": "tse"
+},
+{
+"in": "tsán",
+"index": "tsan",
+"fuzzy": "tsan"
+},
+{
+"in": "tsáon",
+"index": "tsaon",
+"fuzzy": "tsan"
+},
+{
+"in": "tsáu",
+"index": "tsau",
+"fuzzy": "tsau"
+},
+{
+"in": "tsé",
+"index": "tse",
+"fuzzy": "tse"
+},
+{
+"in": "tsén",
+"index": "tsen",
+"fuzzy": "tsen"
+},
+{
+"in": "tséu",
+"index": "tseu",
+"fuzzy": "tseu"
+},
+{
+"in": "tsí",
+"index": "tsi",
+"fuzzy": "ci"
+},
+{
+"in": "tsín",
+"index": "tsin",
+"fuzzy": "cin"
+},
+{
+"in": "tsó",
+"index": "tso",
+"fuzzy": "tso"
+},
+{
+"in": "tsóe",
+"index": "tsoe",
+"fuzzy": "tsoe"
+},
+{
+"in": "tsón",
+"index": "tson",
+"fuzzy": "tson"
+},
+{
+"in": "tsú",
+"index": "tsu",
+"fuzzy": "tsu"
+},
+{
+"in": "tsý",
+"index": "tsy",
+"fuzzy": "tsy"
+},
+{
+"in": "tsýu",
+"index": "tsyu",
+"fuzzy": "tsy"
+},
+{
+"in": "tu",
+"index": "tu",
+"fuzzy": "tu"
+},
+{
+"in": "tá",
+"index": "ta",
+"fuzzy": "ta"
+},
+{
+"in": "táe",
+"index": "tae",
+"fuzzy": "te"
+},
+{
+"in": "táon",
+"index": "taon",
+"fuzzy": "tan"
+},
+{
+"in": "táu",
+"index": "tau",
+"fuzzy": "tau"
+},
+{
+"in": "té",
+"index": "te",
+"fuzzy": "te"
+},
+{
+"in": "tén",
+"index": "ten",
+"fuzzy": "ten"
+},
+{
+"in": "téu",
+"index": "teu",
+"fuzzy": "teu"
+},
+{
+"in": "tí",
+"index": "ti",
+"fuzzy": "ti"
+},
+{
+"in": "tín",
+"index": "tin",
+"fuzzy": "tin"
+},
+{
+"in": "tóe",
+"index": "toe",
+"fuzzy": "toe"
+},
+{
+"in": "tón",
+"index": "ton",
+"fuzzy": "ton"
+},
+{
+"in": "tú",
+"index": "tu",
+"fuzzy": "tu"
+},
+{
+"in": "u",
+"index": "u",
+"fuzzy": "u"
+},
+{
+"in": "ua",
+"index": "ua",
+"fuzzy": "ua"
+},
+{
+"in": "uae",
+"index": "uae",
+"fuzzy": "ue"
+},
+{
+"in": "uaeq",
+"index": "uaeq",
+"fuzzy": "uaq"
+},
+{
+"in": "uan",
+"index": "uan",
+"fuzzy": "uan"
+},
+{
+"in": "uaon",
+"index": "uaon",
+"fuzzy": "uan"
+},
+{
+"in": "ue",
+"index": "ue",
+"fuzzy": "ue"
+},
+{
+"in": "uen",
+"index": "uen",
+"fuzzy": "uen"
+},
+{
+"in": "ueq",
+"index": "ueq",
+"fuzzy": "uaq"
+},
+{
+"in": "uoe",
+"index": "uoe",
+"fuzzy": "uoe"
+},
+{
+"in": "uá",
+"index": "ua",
+"fuzzy": "ua"
+},
+{
+"in": "uáe",
+"index": "uae",
+"fuzzy": "ue"
+},
+{
+"in": "uán",
+"index": "uan",
+"fuzzy": "uan"
+},
+{
+"in": "uáon",
+"index": "uaon",
+"fuzzy": "uan"
+},
+{
+"in": "ué",
+"index": "ue",
+"fuzzy": "ue"
+},
+{
+"in": "uén",
+"index": "uen",
+"fuzzy": "uen"
+},
+{
+"in": "va",
+"index": "va",
+"fuzzy": "va"
+},
+{
+"in": "vae",
+"index": "vae",
+"fuzzy": "ve"
+},
+{
+"in": "vaeq",
+"index": "vaeq",
+"fuzzy": "vaq"
+},
+{
+"in": "vaon",
+"index": "vaon",
+"fuzzy": "van"
+},
+{
+"in": "vaon1",
+"index": "vaon",
+"fuzzy": "van"
+},
+{
+"in": "vaq",
+"index": "vaq",
+"fuzzy": "vaq"
+},
+{
+"in": "vau",
+"index": "vau",
+"fuzzy": "vau"
+},
+{
+"in": "ve",
+"index": "ve",
+"fuzzy": "ve"
+},
+{
+"in": "ve1",
+"index": "ve",
+"fuzzy": "ve"
+},
+{
+"in": "ven",
+"index": "ven",
+"fuzzy": "ven"
+},
+{
+"in": "ven1",
+"index": "ven",
+"fuzzy": "ven"
+},
+{
+"in": "veq",
+"index": "veq",
+"fuzzy": "vaq"
+},
+{
+"in": "veu",
+"index": "veu",
+"fuzzy": "veu"
+},
+{
+"in": "vi",
+"index": "vi",
+"fuzzy": "vi"
+},
+{
+"in": "viau",
+"index": "viau",
+"fuzzy": "viau"
+},
+{
+"in": "vion",
+"index": "vion",
+"fuzzy": "vion"
+},
+{
+"in": "von",
+"index": "von",
+"fuzzy": "von"
+},
+{
+"in": "voq",
+"index": "voq",
+"fuzzy": "voq"
+},
+{
+"in": "vu",
+"index": "vu",
+"fuzzy": "vu"
+},
+{
+"in": "vu1",
+"index": "vu",
+"fuzzy": "vu"
+},
+{
+"in": "wa",
+"index": "wa",
+"fuzzy": "wa"
+},
+{
+"in": "waeq",
+"index": "waeq",
+"fuzzy": "waq"
+},
+{
+"in": "wan",
+"index": "wan",
+"fuzzy": "wan"
+},
+{
+"in": "waon",
+"index": "waon",
+"fuzzy": "wan"
+},
+{
+"in": "waq",
+"index": "waq",
+"fuzzy": "waq"
+},
+{
+"in": "we",
+"index": "we",
+"fuzzy": "we"
+},
+{
+"in": "wen",
+"index": "wen",
+"fuzzy": "wen"
+},
+{
+"in": "weq",
+"index": "weq",
+"fuzzy": "waq"
+},
+{
+"in": "woe",
+"index": "woe",
+"fuzzy": "woe"
+},
+{
+"in": "wu",
+"index": "wu",
+"fuzzy": "wu"
+},
+{
+"in": "wue",
+"index": "wue",
+"fuzzy": "wue"
+},
+{
+"in": "ya",
+"index": "ya",
+"fuzzy": "ya"
+},
+{
+"in": "yae",
+"index": "yae",
+"fuzzy": "yi"
+},
+{
+"in": "yaeq",
+"index": "yaeq",
+"fuzzy": "yaq"
+},
+{
+"in": "yan",
+"index": "yan",
+"fuzzy": "yan"
+},
+{
+"in": "yaon",
+"index": "yaon",
+"fuzzy": "yan"
+},
+{
+"in": "yaq",
+"index": "yaq",
+"fuzzy": "yaq"
+},
+{
+"in": "yau",
+"index": "yau",
+"fuzzy": "yau"
+},
+{
+"in": "ye",
+"index": "ye",
+"fuzzy": "yi"
+},
+{
+"in": "yeu",
+"index": "yeu",
+"fuzzy": "yeu"
+},
+{
+"in": "yi",
+"index": "yi",
+"fuzzy": "yi"
+},
+{
+"in": "yie",
+"index": "yie",
+"fuzzy": "yi"
+},
+{
+"in": "yin",
+"index": "yin",
+"fuzzy": "yin"
+},
+{
+"in": "yiq",
+"index": "yiq",
+"fuzzy": "yiq"
+},
+{
+"in": "yoe",
+"index": "yoe",
+"fuzzy": "yoe"
+},
+{
+"in": "yon",
+"index": "yon",
+"fuzzy": "yon"
+},
+{
+"in": "yoq",
+"index": "yoq",
+"fuzzy": "yuq"
+},
+{
+"in": "yu",
+"index": "yu",
+"fuzzy": "yu"
+},
+{
+"in": "yun",
+"index": "yun",
+"fuzzy": "yun"
+},
+{
+"in": "yuq",
+"index": "yuq",
+"fuzzy": "yuq"
+},
+{
+"in": "yí",
+"index": "yi",
+"fuzzy": "yi"
+},
+{
+"in": "za",
+"index": "za",
+"fuzzy": "za"
+},
+{
+"in": "zae",
+"index": "zae",
+"fuzzy": "ze"
+},
+{
+"in": "zaeq",
+"index": "zaeq",
+"fuzzy": "zaq"
+},
+{
+"in": "zan",
+"index": "zan",
+"fuzzy": "zan"
+},
+{
+"in": "zaon",
+"index": "zaon",
+"fuzzy": "zan"
+},
+{
+"in": "zaon1",
+"index": "zaon",
+"fuzzy": "zan"
+},
+{
+"in": "zaq",
+"index": "zaq",
+"fuzzy": "zaq"
+},
+{
+"in": "zau",
+"index": "zau",
+"fuzzy": "zau"
+},
+{
+"in": "ze",
+"index": "ze",
+"fuzzy": "ze"
+},
+{
+"in": "zen",
+"index": "zen",
+"fuzzy": "zen"
+},
+{
+"in": "zen1",
+"index": "zen",
+"fuzzy": "zen"
+},
+{
+"in": "zeq",
+"index": "zeq",
+"fuzzy": "zaq"
+},
+{
+"in": "zeu",
+"index": "zeu",
+"fuzzy": "zeu"
+},
+{
+"in": "zi",
+"index": "zi",
+"fuzzy": "ji"
+},
+{
+"in": "zia",
+"index": "zia",
+"fuzzy": "jia"
+},
+{
+"in": "zian",
+"index": "zian",
+"fuzzy": "jian"
+},
+{
+"in": "ziaq",
+"index": "ziaq",
+"fuzzy": "jiaq"
+},
+{
+"in": "ziau",
+"index": "ziau",
+"fuzzy": "jiau"
+},
+{
+"in": "ziau1",
+"index": "ziau",
+"fuzzy": "jiau"
+},
+{
+"in": "zie",
+"index": "zie",
+"fuzzy": "ji"
+},
+{
+"in": "zieu",
+"index": "zieu",
+"fuzzy": "jeu"
+},
+{
+"in": "zin",
+"index": "zin",
+"fuzzy": "jin"
+},
+{
+"in": "zin1",
+"index": "zin",
+"fuzzy": "jin"
+},
+{
+"in": "zion",
+"index": "zion",
+"fuzzy": "jion"
+},
+{
+"in": "ziq",
+"index": "ziq",
+"fuzzy": "jiq"
+},
+{
+"in": "ziu",
+"index": "ziu",
+"fuzzy": "jiu"
+},
+{
+"in": "ziun",
+"index": "ziun",
+"fuzzy": "jiun"
+},
+{
+"in": "zo",
+"index": "zo",
+"fuzzy": "zo"
+},
+{
+"in": "zo1",
+"index": "zo",
+"fuzzy": "zo"
+},
+{
+"in": "zoe",
+"index": "zoe",
+"fuzzy": "zoe"
+},
+{
+"in": "zoe1",
+"index": "zoe",
+"fuzzy": "zoe"
+},
+{
+"in": "zon",
+"index": "zon",
+"fuzzy": "zon"
+},
+{
+"in": "zoq",
+"index": "zoq",
+"fuzzy": "zoq"
+},
+{
+"in": "zu",
+"index": "zu",
+"fuzzy": "zu"
+},
+{
+"in": "zy",
+"index": "zy",
+"fuzzy": "zy"
+},
+{
+"in": "zy1",
+"index": "zy",
+"fuzzy": "zy"
+},
+{
+"in": "zyu",
+"index": "zyu",
+"fuzzy": "zy"
+},
+{
+"in": "á",
+"index": "a",
+"fuzzy": "a"
+},
+{
+"in": "áe",
+"index": "ae",
+"fuzzy": "e"
+},
+{
+"in": "án",
+"index": "an",
+"fuzzy": "an"
+},
+{
+"in": "áon",
+"index": "aon",
+"fuzzy": "an"
+},
+{
+"in": "áu",
+"index": "au",
+"fuzzy": "au"
+},
+{
+"in": "é",
+"index": "e",
+"fuzzy": "e"
+},
+{
+"in": "én",
+"index": "en",
+"fuzzy": "en"
+},
+{
+"in": "ér",
+"index": "er",
+"fuzzy": "er"
+},
+{
+"in": "éu",
+"index": "eu",
+"fuzzy": "eu"
+},
+{
+"in": "í",
+"index": "i",
+"fuzzy": "i"
+},
+{
+"in": "ín",
+"index": "in",
+"fuzzy": "in"
+},
+{
+"in": "ó",
+"index": "o",
+"fuzzy": "o"
+},
+{
+"in": "óe",
+"index": "oe",
+"fuzzy": "oe"
+},
+{
+"in": "ón",
+"index": "on",
+"fuzzy": "on"
+},
+{
+"in": "ú",
+"index": "u",
+"fuzzy": "u"
+}
+]
