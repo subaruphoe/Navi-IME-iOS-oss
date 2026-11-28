@@ -5,17 +5,21 @@ import NaviCore
 struct PhoneticReferenceTests {
     @Test func baseTablesPreserveOrderWithoutLegacyOu() throws {
         let consonants = PhoneticReference.consonants
-        #expect(consonants.count == 27)
-        #expect(consonants.map(\.wugniu) == ["p", "ph", "b", "m", "f", "v", "t", "th", "d", "n", "gn", "l", "ts", "tsh", "s", "z", "c", "ch", "j", "sh", "zh", "k", "kh", "g", "ng", "h", "gh / w / y"])
+        #expect(consonants.count == 28)
+        #expect(consonants.map(\.wugniu) == ["p", "ph", "b", "m", "f", "v", "t", "th", "d", "n", "gn", "l", "lh", "ts", "tsh", "s", "z", "c", "ch", "j", "sh", "zh", "k", "kh", "g", "ng", "h", "gh / w / y"])
         #expect(consonants[10].spelling(for: .yahwe) == "ny")
         #expect(consonants[10].spelling(for: .qianNairong) == "nh")
-        #expect(consonants[20].spelling(for: .qianNairong) == "xh")
-        #expect(consonants[20].examples(for: .traditional) == "謝牆")
-        #expect(consonants[20].examples(for: .simplified) == "谢墙")
+        #expect(consonants[12].wugniu == "lh")
+        #expect(consonants[12].spelling(for: .yahwe) == "lh")
+        #expect(consonants[12].examples(for: .traditional) == "了拉")
+        #expect(consonants[12].examples(for: .simplified) == "了拉")
+        #expect(consonants[21].spelling(for: .qianNairong) == "xh")
+        #expect(consonants[21].examples(for: .traditional) == "謝牆")
+        #expect(consonants[21].examples(for: .simplified) == "谢墙")
         #expect(consonants.last?.spelling(for: .qianNairong) == "hh / wh / yh")
 
         let vowels = PhoneticReference.vowels
-        #expect(vowels.count == 51)
+        #expect(vowels.count == 53)
         #expect(!vowels.contains { $0.wugniu == "ou" })
         #expect(vowels.map(\.wugniu) == [
             "a", "ua", "ia", "o", "io", "y", "yu", "i", "u", "iu",
@@ -24,8 +28,16 @@ struct PhoneticReferenceTests {
             "an", "uan", "ian", "aon", "uaon", "iaon", "on", "ion",
             "en", "uen", "in", "iun",
             "aeq", "uaeq", "iaeq", "aq", "uaq", "iaq", "eq", "ueq", "iq", "iuq", "oq", "ioq",
-            "er", "m", "n", "ng",
+            "er", "m", "mh", "n", "nh", "ng",
         ])
+        let mh = try #require(vowels.first { $0.wugniu == "mh" })
+        #expect(mh.spelling(for: .yahwe) == "mh")
+        #expect(mh.examples(for: .traditional) == "姆")
+        #expect(mh.examples(for: .simplified) == "姆")
+        let nh = try #require(vowels.first { $0.wugniu == "nh" })
+        #expect(nh.spelling(for: .yahwe) == "nh")
+        #expect(nh.examples(for: .traditional) == "嗯")
+        #expect(nh.examples(for: .simplified) == "嗯")
         let ie = try #require(vowels.first { $0.wugniu == "ie" })
         #expect(ie.spelling(for: .qianNairong) == "ie")
         let iun = try #require(vowels.first { $0.wugniu == "iun" })
@@ -33,14 +45,18 @@ struct PhoneticReferenceTests {
         #expect(iun.spelling(for: .qianNairong) == "(y)un")
         let iuq = try #require(vowels.first { $0.wugniu == "iuq" })
         #expect(iuq.spelling(for: .qianNairong) == "yuik")
+        let uaq = try #require(vowels.first { $0.wugniu == "uaq" })
+        #expect(uaq.examples(for: .traditional) == "呱")
+        #expect(uaq.examples(for: .simplified) == "呱")
     }
 
     @Test func consonantsFollowTsiedoeZhiJiAndAffricateShorthand() throws {
-        // 中派、不分尖團、無簡打：保留 zh（錢拼 xh），例字維持「居尖」「曲青」
+        // 中派、不分尖團、無簡打：學堂／協會保留 lh 與 zh（28 條），例字維持「居尖」「曲青」；錢拼隱藏 lh（27 條）
         let middle = PhoneticReference.consonants(
             scheme: .wugniu, distinguishesTsiedoe: false, affricateShorthand: false, accent: .middleStyle
         )
-        #expect(middle.count == 27)
+        #expect(middle.count == 28)
+        #expect(middle.contains { $0.wugniu == "lh" && $0.examples(for: .traditional) == "了拉" })
         #expect(middle.contains { $0.wugniu == "zh" })
         #expect(middle.first { $0.wugniu == "c" }?.examples(for: .traditional) == "居尖")
         #expect(middle.first { $0.wugniu == "ch" }?.examples(for: .traditional) == "曲青")
@@ -48,6 +64,8 @@ struct PhoneticReferenceTests {
         let middleQian = PhoneticReference.consonants(
             scheme: .qianNairong, distinguishesTsiedoe: false, affricateShorthand: false, accent: .middleStyle
         )
+        #expect(middleQian.count == 27)
+        #expect(!middleQian.contains { $0.wugniu == "lh" })
         #expect(middleQian.contains { $0.spelling(for: .qianNairong) == "xh" })
 
         // 開分尖團：隱藏 zh／xh，c／ch 例字換為純團音字
@@ -55,8 +73,9 @@ struct PhoneticReferenceTests {
             let sharp = PhoneticReference.consonants(
                 scheme: scheme, distinguishesTsiedoe: true, affricateShorthand: false, accent: .middleStyle
             )
-            #expect(sharp.count == 26)
+            #expect(sharp.count == (scheme == .qianNairong ? 26 : 27))
             #expect(!sharp.contains { $0.wugniu == "zh" })
+            #expect(sharp.contains { $0.wugniu == "lh" } == (scheme != .qianNairong))
             #expect(sharp.first { $0.wugniu == "c" }?.examples(for: .traditional) == "居雞")
             #expect(sharp.first { $0.wugniu == "c" }?.examples(for: .simplified) == "居鸡")
             #expect(sharp.first { $0.wugniu == "ch" }?.examples(for: .traditional) == "曲氣")
@@ -67,16 +86,17 @@ struct PhoneticReferenceTests {
         let newStyle = PhoneticReference.consonants(
             scheme: .wugniu, distinguishesTsiedoe: false, affricateShorthand: false, accent: .newStyle
         )
-        #expect(newStyle.count == 26)
+        #expect(newStyle.count == 27)
         #expect(!newStyle.contains { $0.wugniu == "zh" })
 
-        // 擦音簡打（學堂／協會）：ts -> tz、tsh -> ts、隱藏 zh；錢拼不受簡打影響
+        // 擦音簡打（學堂／協會）：ts -> tz、tsh -> ts、隱藏 zh；錢拼不受簡打影響且隱藏 lh
         for scheme in [RomanizationScheme.wugniu, .yahwe] {
             let shorthand = PhoneticReference.consonants(
                 scheme: scheme, distinguishesTsiedoe: false, affricateShorthand: true, accent: .middleStyle
             )
-            #expect(shorthand.count == 26)
+            #expect(shorthand.count == 27)
             #expect(!shorthand.contains { $0.wugniu == "zh" })
+            #expect(shorthand.contains { $0.wugniu == "lh" })
             let spellings = shorthand.map { $0.spelling(for: scheme) }
             #expect(spellings.contains("tz"))
             #expect(spellings.contains("ts"))
@@ -86,6 +106,7 @@ struct PhoneticReferenceTests {
             scheme: .qianNairong, distinguishesTsiedoe: false, affricateShorthand: true, accent: .middleStyle
         )
         #expect(qianWithShorthandFlag.count == 27)
+        #expect(!qianWithShorthandFlag.contains { $0.wugniu == "lh" })
         #expect(qianWithShorthandFlag.contains { $0.spelling(for: .qianNairong) == "xh" })
         #expect(qianWithShorthandFlag.contains { $0.spelling(for: .qianNairong) == "z" })
         #expect(qianWithShorthandFlag.contains { $0.spelling(for: .qianNairong) == "c" })
@@ -106,29 +127,36 @@ struct PhoneticReferenceTests {
             mergesUeqOq: false
         )
 
-        // 全區分：學堂／協會 51 條全顯；錢拼隱藏 yu 與 aeq/uaeq/iaeq 共 47 條，且 ie 顯示為 ie
+        // 全區分：學堂／協會 53 條全顯（含 mh 姆、nh 嗯）；錢拼隱藏 yu、aeq/uaeq/iaeq、mh/nh 共 47 條，且 ie 顯示為 ie
         let fullWugniu = PhoneticReference.vowels(scheme: .wugniu, accent: allUnmerged)
-        #expect(fullWugniu.count == 51)
+        #expect(fullWugniu.count == 53)
+        #expect(fullWugniu.contains { $0.wugniu == "mh" && $0.examples(for: .traditional) == "姆" })
+        #expect(fullWugniu.contains { $0.wugniu == "nh" && $0.examples(for: .traditional) == "嗯" })
+        let fullYahwe = PhoneticReference.vowels(scheme: .yahwe, accent: allUnmerged)
+        #expect(fullYahwe.count == 53)
+        #expect(fullYahwe.contains { $0.spelling(for: .yahwe) == "mh" })
+        #expect(fullYahwe.contains { $0.spelling(for: .yahwe) == "nh" })
         let fullQian = PhoneticReference.vowels(scheme: .qianNairong, accent: allUnmerged)
         #expect(fullQian.count == 47)
-        #expect(!fullQian.contains { ["yu", "aeq", "uaeq", "iaeq"].contains($0.wugniu) })
+        #expect(!fullQian.contains { ["yu", "aeq", "uaeq", "iaeq", "mh", "nh"].contains($0.wugniu) })
         #expect(fullQian.contains { $0.wugniu == "ie" && $0.spelling(for: .qianNairong) == "ie" })
 
-        // 中派預設（衣煙、八百、來蘭、司書合流）：隱藏 ie, yu, ae/uae/iae, aeq/uaeq/iaeq -> 43 條
+        // 中派預設（衣煙、八百、來蘭、司書合流）：隱藏 ie, yu, ae/uae/iae, aeq/uaeq/iaeq -> 45 條
         let middleVowels = PhoneticReference.vowels(scheme: .wugniu, accent: .middleStyle).map(\.wugniu)
-        #expect(middleVowels.count == 43)
+        #expect(middleVowels.count == 45)
         #expect(!middleVowels.contains("ie") && !middleVowels.contains("yu"))
         #expect(!middleVowels.contains("ae") && !middleVowels.contains("uae") && !middleVowels.contains("iae"))
         #expect(!middleVowels.contains("aeq") && !middleVowels.contains("uaeq") && !middleVowels.contains("iaeq"))
+        #expect(middleVowels.contains("mh") && middleVowels.contains("nh"))
         #expect(middleVowels.contains("uoe"))
         #expect(middleVowels.contains("an") && middleVowels.contains("aon"))
         #expect(middleVowels.contains("iaq") && middleVowels.contains("iq"))
         #expect(middleVowels.contains("aq") && middleVowels.contains("uaq") && middleVowels.contains("eq") && middleVowels.contains("ueq"))
         #expect(middleVowels.contains("iuq") && middleVowels.contains("ioq"))
 
-        // 新派預設：留 aon/uaon/iaon、ioq、aq/uaq、oe、iq；隱藏 an/uan/ian、iuq、eq/ueq、uoe、iaq -> 35 條
+        // 新派預設：留 aon/uaon/iaon、ioq、aq/uaq、oe、iq；隱藏 an/uan/ian、iuq、eq/ueq、uoe、iaq -> 37 條
         let newVowels = PhoneticReference.vowels(scheme: .wugniu, accent: .newStyle).map(\.wugniu)
-        #expect(newVowels.count == 35)
+        #expect(newVowels.count == 37)
         #expect(newVowels.contains("aon") && newVowels.contains("uaon") && newVowels.contains("iaon"))
         #expect(!newVowels.contains("an") && !newVowels.contains("uan") && !newVowels.contains("ian"))
         #expect(newVowels.contains("ioq") && !newVowels.contains("iuq"))

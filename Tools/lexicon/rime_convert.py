@@ -25,25 +25,36 @@ def split_tone(syl):
 
 
 def rules(s):
-    """Rime 舊拼式／吳語協會式單音節（無調號）→ Wugniu（IME 形式，濁音保持 zi-、-ae→-e、-yu→-y，保留 -ie/-aeq）。"""
-    # 聲母：舊式 tz/ts → ts/tsh；協會式 ny → gni、r → er
+    """Rime 舊拼式／吳語協會式單音節（無調號）→ Wugniu（IME 形式，濁音保持 zi-、清洗 -ae→-e／-aeq→-aq／噝音 -yu→-y，保留 -ie）。"""
+    # 聲母：舊式 tz/ts → ts/tsh；協會式次濁轉清 nhg- → nk-、細音 nhi- → kni-（唯單音節 nhi「你」保持 nhi）；ny → gni、r → er
     if s.startswith("tz"):
         s = "ts" + s[2:]
     elif s.startswith("ts") and not s.startswith("tsh"):
         s = "tsh" + s[2:]
     if s.startswith("zhi"):
         s = "zi" + s[3:]
-    if s.startswith("ny"):
+    if s == "nhg" or s.startswith("nhg"):
+        s = "nk" + s[3:]
+    elif s == "nhii":
+        s = "kni"
+    elif s == "nhiie":
+        s = "knie"
+    elif s.startswith("nhi") and len(s) > 3:
+        s = "kni" + s[3:]
+    elif s.startswith("ny"):
         rest = s[2:]
         s = "gn" + (rest if rest.startswith("i") else "i" + rest)
     if s == "r":
         s = "er"
-    # 韻母：協會式 ui(n/h) → u(n/q)、入聲韻尾 -h → -q、清洗 -ae → -e 與噝音 -yu → -y
+    # 韻母：協會式 ui(n/h) → u(n/q)、入聲韻尾 -h → -q、清洗 -aeq → -aq、-ae → -e 與噝音 -yu → -y（統一交由 laupha 還原）
     s = re.sub(r"(?<=[iy])ui", "u", s)
     s = re.sub(r"([aeiouy])h$", r"\1q", s)
+    s = re.sub(r"aeq$", "aq", s)
     s = re.sub(r"ae$", "e", s)
     s = re.sub(r"^(tsh|ts|s|z)yu$", r"\1y", s)
     s = s.replace("ii", "i")
+    if s.startswith("kni") and s.endswith("q"):
+        s = "gni" + s[3:]
     s = W.normalize_final_ime(s)
     return s
 
@@ -61,9 +72,9 @@ class RimeConverter:
             best, n = c.most_common(1)[0]
             if n >= 2 and n / sum(c.values()) >= 0.8:
                 self.table[syl] = best
-        agree = sum(1 for k, v in self.table.items() if rules(k) == v)
+        agree = sum(1 for k, v in self.table.items() if W.index_syllable(rules(k)) == v)
         self.rule_agreement = (agree, len(self.table))
-        self.disagreements = sorted((k, v, rules(k)) for k, v in self.table.items() if rules(k) != v)
+        self.disagreements = sorted((k, v, rules(k)) for k, v in self.table.items() if W.index_syllable(rules(k)) != v)
 
     def syllable(self, syl):
         """→ (wugniu_ime_syllable, is_yinping)。不合法時 wugniu 為 None。"""
@@ -72,13 +83,14 @@ class RimeConverter:
             return None, False
         ruled = rules(base)
         learned = self.table.get(base)
-        # 規則結果與學得表在去調後等價時用規則結果（保留 nh/mh/lh/kn 的陰平信息）
+        # 規則結果與學得表在去調後等價時用規則結果（保留 nh/mh/lh/kn/nk 的陰平信息）
         out = ruled if learned is None or W.index_syllable(ruled) == W.index_syllable(learned) else learned
-        yinping = tone == "1" or W.is_tone1_spelling(out)
-        return (out if W.is_valid_syllable(out) else None), yinping
+        yinping = (tone == "1" and not out.endswith("q")) or W.is_tone1_spelling(out)
+        norm = W.normalize_sonorant_yinping(out)
+        return (norm if W.is_valid_syllable(norm) else None), yinping
 
     def reading(self, reading):
-        """→ (wugniu 讀音（陰平以 siaukasan 慣例加重音）, 不合法音節列表)"""
+        """→ (wugniu 讀音（陰平以元音重音標記，自成音節 mh/nh/nk 保持原樣）, 不合法音節列表)"""
         out, bad = [], []
         for syl in reading.split():
             w, yin = self.syllable(syl)

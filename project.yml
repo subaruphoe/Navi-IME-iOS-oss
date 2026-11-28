@@ -13,8 +13,8 @@ settings:
     SWIFT_VERSION: "6.0"
     DEVELOPMENT_LANGUAGE: wuu
     CODE_SIGN_STYLE: Automatic
-    MARKETING_VERSION: "1.1"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "1.2.1"
+    CURRENT_PROJECT_VERSION: "2"
 
 packages:
   NaviKit:
@@ -27,6 +27,8 @@ targets:
     sources:
       - path: Framework/NaviLexicon
       - path: Sources/NaviLexiconData/Resources/navi.sqlite
+        buildPhase: resources
+      - path: Sources/NaviLexiconData/Resources/navi_t9.sqlite
         buildPhase: resources
     info:
       path: Framework/NaviLexicon/Info.plist

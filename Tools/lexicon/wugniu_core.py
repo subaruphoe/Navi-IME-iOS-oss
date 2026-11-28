@@ -12,7 +12,7 @@ Swift 端（Sources/NaviCore/Wugniu.swift）有等價實作，兩邊用 Tests/Na
 import re
 
 INITIALS = ["ph", "p", "b", "m", "f", "v", "mh", "th", "t", "d", "n", "l",
-            "nh", "nk", "lh", "tsh", "ts", "s", "z", "ch", "c", "j", "gn", "sh",
+            "nh", "nk", "kn", "lh", "tsh", "ts", "s", "z", "ch", "c", "j", "gn", "sh",
             "kh", "k", "g", "gh", "ng", "h"]
 INITIALS_LONGEST_FIRST = sorted(INITIALS, key=len, reverse=True)
 
@@ -24,7 +24,7 @@ FINALS = {"a", "o", "au", "eu", "e", "oe", "i", "ia", "io", "iau", "ieu",
           "ae", "iae", "uae", "yu"}
 
 YANG_INITIALS = {"b", "d", "v", "z", "j", "g", "gh", "gn", "m", "n", "l", "ng"}
-YIN_FORCE_MAP = {"m": "mh", "n": "nh", "l": "lh", "ng": "nk"}
+YIN_FORCE_MAP = {"m": "mh", "n": "nh", "l": "lh", "gn": "kn", "ng": "nk"}
 FORCE_TO_PLAIN = {v: k for k, v in YIN_FORCE_MAP.items()}
 ACCENT_MAP = {"a": "á", "e": "é", "i": "í", "o": "ó", "u": "ú", "y": "ý"}
 SONORANT_ACCENT_MAP = {"m": "ḿ", "n": "ń", "r": "ŕ"}
@@ -107,6 +107,8 @@ def canonical_base(pron):
 
 def apply_tone1_accent(plain_syl):
     plain_syl = strip_tone1_digit(plain_syl)
+    if deaccent(plain_syl) != plain_syl:
+        return plain_syl
     init, rest = split_init_final(plain_syl)
     if init in FORCE_TO_PLAIN:
         return plain_syl
@@ -123,11 +125,35 @@ def apply_tone1_accent(plain_syl):
     return plain_syl
 
 
+def normalize_sonorant_yinping(syl):
+    """將帶韻母的次濁轉清拼寫正規化為詞庫 Wugniu 形式：
+    - 自成音節鼻音 mh / nh / nk 保持原樣（保留各自聲調狀態）；
+    - 入聲音節（-q，如 lheq / nheq / mhaq）屬陰入 7 調而非陰平 1 調，還原為普通濁聲母（leq / neq / maq）；
+    - 其餘 mh- / nh- / lh- / kn- / nk- 轉為對應 m- / n- / l- / gn- / ng- 並標上陰平重音（如 mhiau → miáu、knie → gnié、nku → ngú）。
+    """
+    p = syl.strip()
+    if not p:
+        return p
+    low = p.lower()
+    if low in ("mh", "nh", "nk", "m", "n", "ng"):
+        return low
+    has_digit1 = len(low) >= 2 and low.endswith("1")
+    base = strip_tone1_digit(low)
+    plain_no_acc = deaccent(base)
+    init, rest = split_init_final(plain_no_acc)
+    if init in FORCE_TO_PLAIN and rest:
+        rebuilt = FORCE_TO_PLAIN[init] + rest
+        if len(rebuilt) >= 2 and rebuilt.endswith("q"):
+            return rebuilt
+        return apply_tone1_accent(rebuilt)
+    if has_digit1 and init in ("m", "n", "l", "gn", "ng") and rest and not plain_no_acc.endswith("q"):
+        return apply_tone1_accent(plain_no_acc)
+    return p
+
+
 # ---------- IME 專用 ----------
 
-# 詞庫中還出現了 `kn`（gn 的陰化寫法，如 尿 kniau、拈 kni），siaukasan 的聲母表沒有收錄。
-# 為了與 build_dict.py 保持一致，只在 IME 索引層處理它。
-IME_EXTRA_FORCE_TO_PLAIN = {"kn": "gn"}
+IME_EXTRA_FORCE_TO_PLAIN = {"gnh": "gn", "ngh": "ng"}
 
 
 def simplify_glides(rom):

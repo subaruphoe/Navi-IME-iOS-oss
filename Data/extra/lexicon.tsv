@@ -323,16 +323,16 @@ text	reading	weight	era	register	gloss	boost	add_reading
 爺	ya	100		口語	父親／爸	1.8
 娘	gnian	100		口語	母親／媽	1.8
 爺娘	ya gnian	100		口語	父母／爹娘	2.0
-阿爸	aeq paeq	100		口語	爸爸	2.0
+阿爸	aq paq	100		口語	爸爸	2.0
 姆媽	m ma	100		口語	媽媽	2.0
 爹爹	tia tia	100		口語	爺爺	2.0
 奶奶	na na	100		口語	奶奶	2.0
 外公	nga kon	100		口語	外公／姥爺	2.0
 外婆	nga bu	100		口語	外婆／姥姥	2.0
 阿哥	a ku	100		口語	哥哥	2.0
-阿姐	aeq tsia	100		口語	姐姐	2.0
+阿姐	aq tsia	100		口語	姐姐	2.0
 阿弟	a di	100		口語	弟弟	2.0
-阿妹	aeq me	100		口語	妹妹	2.0
+阿妹	aq me	100		口語	妹妹	2.0
 阿叔	a soq	100		口語	叔叔	1.8
 阿娘	a gnian	100		口語	伯母／姑媽	1.8
 娘舅	gnian jieu	100		口語	舅舅	2.0
@@ -484,7 +484,7 @@ text	reading	weight	era	register	gloss	boost	add_reading
 作孽	tsoq gniq	100		口語	可憐／造孽	2.0
 罪過	ze ku	100		口語	可憐／罪過	1.8
 罪過	zoe ku	100		口語	可憐／罪過	1.8
-滑稽	waeq ci	100		口語	搞笑／滑稽	2.0
+滑稽	waq ci	100		口語	搞笑／滑稽	2.0
 馬大嫂	mo da sau	100		口語	買汏燒／包攬家務	1.8
 馬大嫂	mo du sau	100		口語	買汏燒／包攬家務	1.8
 鱟	heu	100		口語	彩虹	2.4
@@ -496,3 +496,51 @@ text	reading	weight	era	register	gloss	boost	add_reading
 問題	ven di	100			問題	1.2
 儘管	zin kuoe	100			儘管	1.2
 娘舅	gnian jieu	100		口語	舅舅	1.8
+# 2026-11-28 「染」字全量人工嚴查：補齊缺收常用詞、修正 zaonhe 誤標白讀與合成源誤標文讀、保留指定文白雙讀
+染布	gnie pu	100		口語	染布	1.2
+一塵不染	iq zen peq zoe	100
+耳濡目染	er zy moq zoe	100
+感染	koe zoe	100					1
+傳染	zoe zoe	100					1
+渲染	sie zoe	100					1
+染色體	zoe seq thi	100					1
+有染	yeu zoe	100					1
+染指	zoe tsy	100					1
+染病	zoe bin	100					1
+染患	zoe we	100					1
+染毒	zoe doq	100					1
+浸染	tsin zoe	100					1
+盡染	zin zoe	100					1
+略染	liaq zoe	100					1
+沾染	tsoe zoe	100					1
+染有	zoe yeu	100					1
+身染	sen zoe	100					1
+血染	shiuq zoe	100					1
+血染	shioq zoe	100					1
+薰染	shiun zoe	100					1
+薰染	shion zoe	100					1
+熏染	shiun zoe	100					1
+熏染	shion zoe	100					1
+習染	ziq zoe	100					1
+點染	tie zoe	100					1
+愛染	e zoe	100					1
+染色	zoe seq	75					1
+染上	zoe zaon	75					1
+印染	in zoe	75					1
+洗染	si zoe	75					1
+漂染	phiau zoe	75					1
+染織	zoe tseq	75					1
+染整	zoe tsen	75					1
+蠟染	laeq zoe	75					1
+紮染	tsaeq zoe	75					1
+軋染	gaeq zoe	75					1
+勻染	yun zoe	75					1
+勻染	yon zoe	75					1
+烘染	hon zoe	75					1
+染坊裏烏出白布	gnie faon li u tsheq baq pu	100
+染缸裏弗出白布	gnie kaon li veq tsheq baq pu	100
+染紅	gnie ghon	100
+染紗	gnie so	100
+挑染	thiau gnie	100
+軋染機	gaeq gnie ci	100
+軋染機	gaeq zoe ci	75					1

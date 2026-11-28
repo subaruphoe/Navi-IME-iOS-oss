@@ -72,6 +72,8 @@ public struct NaviKeyboardTheme: Sendable {
     public var horizontalPadding: CGFloat = 3.5
     public var keyCornerRadius: CGFloat = 8.5
     public var topBarHeight: CGFloat = 46
+    /// 九鍵組字時頂部橫向「選讀音列」高度。
+    public var t9SyllableBarHeight: CGFloat = 26
     /// 鍵位區底部留白（系統原生 6pt；自訂皮膚抬高 5pt 為 11pt，為底部漸變融入系統毛玻璃騰出過渡空間）。
     public var bottomPadding: CGFloat = 6
     public var dictionaryPopupHeight: CGFloat = 148
@@ -145,12 +147,14 @@ public struct NaviKeyboardTheme: Sendable {
         isReverseLookup ? dictionaryPopupHeight : (dictionaryPopupHeight + dictionaryReverseButtonHeight + 6)
     }
 
-    /// 詞典速查彈窗彈出或常規狀態下的鍵盤總高度。
+    /// 九鍵選讀音欄（候選欄上方）或詞典速查彈窗彈出時的鍵盤總高度。
     public func height(
         showingDictionaryPopup: Bool = false,
-        isReverseLookup: Bool = false
+        isReverseLookup: Bool = false,
+        showingT9Syllables: Bool = false
     ) -> CGFloat {
         totalHeight
+            + (showingT9Syllables ? t9SyllableBarHeight + 2 : 0)
             + (showingDictionaryPopup ? dictionaryHeight(isReverseLookup: isReverseLookup) + dictionaryPopupBottomPadding + 2 : 0)
     }
 
@@ -163,6 +167,20 @@ public struct NaviKeyboardTheme: Sendable {
 
     public static func theme(for skin: KeyboardSkinID, layoutClass: KeyboardLayoutClass = .compact) -> NaviKeyboardTheme {
         baseTheme(for: skin).applying(layoutClass: layoutClass)
+    }
+
+    /// 套用 iOS 26/27 原生九鍵（5 等寬欄 × 4 列）緊湊幾何參數：
+    /// - 左右外邊距 `7.0pt`、欄間距 `6.0pt`、行間距 `6.5pt`、單行鍵高 `46.5pt`、連續圓角 `>= 10.0pt`；
+    /// - 鍵位區總高 `46.5 * 4 + 6.5 * 3 = 205.5pt` 與 26 鍵（`45 * 4 + 8.5 * 3 = 205.5pt`）完全相等，切換 `123`／`#@$`／`ABC` 時鍵盤高度零跳動。
+    public func applyingT9CompactMetrics() -> NaviKeyboardTheme {
+        guard layoutClass == .compact else { return self }
+        var t = self
+        t.keyHeight = 46.5
+        t.rowSpacing = 6.5
+        t.keySpacing = 6.0
+        t.horizontalPadding = 7.0
+        t.keyCornerRadius = max(keyCornerRadius, 10.0)
+        return t
     }
 
     private func applying(layoutClass target: KeyboardLayoutClass) -> NaviKeyboardTheme {

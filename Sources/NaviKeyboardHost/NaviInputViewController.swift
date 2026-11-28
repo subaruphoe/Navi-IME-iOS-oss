@@ -15,7 +15,7 @@ open class NaviInputViewController: UIInputViewController {
 
     private var hostingController: UIHostingController<AnyView>?
     private var heightConstraint: NSLayoutConstraint?
-    private weak var touchDelayConfiguredWindow: UIWindow?
+    private var isHostConnected = false
     private lazy var proxyOutput = ProxyTextOutput(controller: self)
     nonisolated(unsafe) private var hostResignObserver: NSObjectProtocol?
     nonisolated(unsafe) private var hostBackgroundObserver: NSObjectProtocol?
@@ -77,10 +77,9 @@ open class NaviInputViewController: UIInputViewController {
         keyboardModel.onDismissKeyboard = { [weak self] in self?.dismissKeyboard() }
         keyboardModel.onOpenSettings = { [weak self] in self?.openContainerAppSettings() }
         keyboardModel.onPreferredHeightChange = { [weak self] height in
-            guard let self, let constraint = self.heightConstraint, constraint.constant != height else { return }
+            guard let self, let constraint = self.heightConstraint, abs(constraint.constant - height) > 0.01 else { return }
             constraint.constant = height
             self.view.setNeedsLayout()
-            self.view.superview?.layoutIfNeeded()
         }
 
         let root = NaviKeyboardView(model: keyboardModel)
@@ -103,10 +102,7 @@ open class NaviInputViewController: UIInputViewController {
         host.didMove(toParent: self)
         hostingController = host
 
-        let initialHeight = theme.height(
-            showingDictionaryPopup: keyboardModel.activePanel == .dictionary,
-            isReverseLookup: keyboardModel.isMandarinReverseLookup
-        )
+        let initialHeight = keyboardModel.preferredHeight(for: theme)
         let height = view.heightAnchor.constraint(equalToConstant: initialHeight)
         // 必須高於系統給鍵盤的默認高度約束，否則改 constant 無效（推薦欄會被擠出可見範圍）
         height.priority = UILayoutPriority(999)
@@ -135,19 +131,16 @@ open class NaviInputViewController: UIInputViewController {
         keyboardModel.reloadPreferences()
         let initialWidth = view.bounds.width > 0 ? view.bounds.width : (view.window?.bounds.width ?? 0)
         syncLayoutClass(for: initialWidth)
-        let targetHeight = theme.height(
-            showingDictionaryPopup: keyboardModel.activePanel == .dictionary,
-            isReverseLookup: keyboardModel.isMandarinReverseLookup
-        )
-        if let constraint = heightConstraint, constraint.constant != targetHeight {
-            constraint.constant = targetHeight
-        }
         let defaults = NaviSettingsStore.defaults
         let inline = defaults.object(forKey: NaviSettingsKey.inlinePreedit) as? Bool ?? true
         session.usesInlinePreedit = inline
         keyboardModel.showsPreeditInBar = !inline
         keyboardModel.showsKeyCallouts = defaults.object(forKey: NaviSettingsKey.keyCallouts) as? Bool ?? false
         keyboardModel.letterLayout = defaults.string(forKey: NaviSettingsKey.letterLayout).flatMap(LetterLayout.init(rawValue:)) ?? .qwerty
+        let targetHeight = keyboardModel.preferredHeight(for: theme)
+        if let constraint = heightConstraint, abs(constraint.constant - targetHeight) > 0.01 {
+            constraint.constant = targetHeight
+        }
         HapticKeyFeedback.shared.reloadSettings()
         HapticKeyFeedback.shared.prepare()
         syncReturnKeyType()
@@ -155,27 +148,30 @@ open class NaviInputViewController: UIInputViewController {
 
     open override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        disableSystemGestureTouchDelayIfNeeded(force: true)
+        isHostConnected = true
+        keyboardModel.showsNextKeyboardKey = needsInputModeSwitchKey
+        disableSystemGestureTouchDelayIfNeeded()
     }
 
     open override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        disableSystemGestureTouchDelayIfNeeded(force: false)
+        disableSystemGestureTouchDelayIfNeeded()
     }
 
-    /// 系統在鍵盤視窗與宿主容器上掛有邊緣手勢閘門（`_UISystemGestureGateGestureRecognizer` 等），預設 `delaysTouchesBegan`，
-    /// 令靠近螢幕左右及底邊的按鍵（如 q / a / z / p / l）按下要等系統判定不是邊緣手勢才送達。
-    /// 同一視窗僅在掛載／出現時關閉一次延遲，避免每次 `viewDidLayoutSubviews` 重複向上遍歷視圖樹。
-    private func disableSystemGestureTouchDelayIfNeeded(force: Bool) {
-        guard let window = view.window else { return }
-        if !force, touchDelayConfiguredWindow === window {
-            return
-        }
-        touchDelayConfiguredWindow = window
+    /// 系統在鍵盤視窗（`_UIHostedWindow`）與宿主容器上掛有邊緣手勢閘門（`_UISystemGestureGateGestureRecognizer` 等），預設 `delaysTouchesBegan`，
+    /// 且每次切換輸入框時 `_UIViewServiceViewControllerOperator` 會在同一 `window` 上重新掛載新手勢實例；
+    /// 必須每次出現與佈局後即時清除 `delaysTouchesBegan`／`delaysTouchesEnded`，防止快速連點被系統手勢閘門延遲或吞沒。
+    private func disableSystemGestureTouchDelayIfNeeded() {
+        guard view.window != nil else { return }
         var current: UIView? = hostingController?.view ?? view
         while let node = current {
-            for recognizer in node.gestureRecognizers ?? [] where recognizer.delaysTouchesBegan {
-                recognizer.delaysTouchesBegan = false
+            for recognizer in node.gestureRecognizers ?? [] {
+                if recognizer.delaysTouchesBegan {
+                    recognizer.delaysTouchesBegan = false
+                }
+                if recognizer.delaysTouchesEnded {
+                    recognizer.delaysTouchesEnded = false
+                }
             }
             current = node.superview
         }
@@ -183,6 +179,8 @@ open class NaviInputViewController: UIInputViewController {
 
     open override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        isHostConnected = false
+        keyboardModel.clearAllKeyPressStates()
         ClipboardHistoryStore.shared.stopMonitoring()
         // 打字記憶平時延遲存檔；鍵盤收起時排入背景存檔佇列立即寫入，不阻塞主線程收起動畫
         (session.engine as? NaviLexiconEngine)?.memory.flushAsync()
@@ -197,7 +195,9 @@ open class NaviInputViewController: UIInputViewController {
 
     open override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
-        keyboardModel.showsNextKeyboardKey = needsInputModeSwitchKey
+        if isHostConnected, view.window != nil {
+            keyboardModel.showsNextKeyboardKey = needsInputModeSwitchKey
+        }
         syncLayoutClass(for: view.bounds.width)
     }
 
@@ -207,10 +207,8 @@ open class NaviInputViewController: UIInputViewController {
         let nextClass = NaviKeyboardTheme.resolveLayoutClass(isPadIdiom: isPad, containerWidth: width)
         if keyboardModel.layoutClass != nextClass {
             keyboardModel.layoutClass = nextClass
-            let targetHeight = theme.height(
-                showingDictionaryPopup: keyboardModel.activePanel == .dictionary
-            )
-            if let constraint = heightConstraint, constraint.constant != targetHeight {
+            let targetHeight = keyboardModel.preferredHeight(for: theme)
+            if let constraint = heightConstraint, abs(constraint.constant - targetHeight) > 0.01 {
                 constraint.constant = targetHeight
             }
         }
@@ -236,10 +234,22 @@ open class NaviInputViewController: UIInputViewController {
 
     open override func textDidChange(_ textInput: (any UITextInput)?) {
         super.textDidChange(textInput)
+        if session.isComposing {
+            let now = ProcessInfo.processInfo.systemUptime
+            let proxy = textDocumentProxy
+            let isProxyCompletelyEmpty = !proxy.hasText
+                && (proxy.documentContextBeforeInput ?? "").isEmpty
+                && (proxy.documentContextAfterInput ?? "").isEmpty
+                && (proxy.selectedText ?? "").isEmpty
+            if isProxyCompletelyEmpty && (now - proxyOutput.lastMutationUptime) > 0.20 {
+                session.handleExternalHostClear()
+                keyboardModel.clearAllKeyPressStates()
+            }
+        }
         if !session.isComposing {
             ClipboardHistoryStore.shared.notifyHostInteraction()
-            syncReturnKeyType()
         }
+        syncReturnKeyType()
     }
 
     private func syncReturnKeyType() {
@@ -274,9 +284,14 @@ final class ProxyTextOutput: TextOutput {
     /// 因此一旦本輪已執行 `unmarkText()`，同輪後續對 proxy 的寫入延至下一主線程 tick 依序送出。
     private var unmarkedInCurrentTurn = false
     private var deferredOperations: [() -> Void] = []
+    private(set) var lastMutationUptime: TimeInterval = 0
 
     init(controller: UIInputViewController) {
         self.controller = controller
+    }
+
+    private func recordMutation() {
+        lastMutationUptime = ProcessInfo.processInfo.systemUptime
     }
 
     private func performOrDefer(_ op: @escaping () -> Void) {
@@ -303,13 +318,17 @@ final class ProxyTextOutput: TextOutput {
 
     func insert(_ text: String) {
         guard !text.isEmpty else { return }
+        recordMutation()
         performOrDefer { [weak self] in
+            self?.recordMutation()
             self?.controller?.textDocumentProxy.insertText(text)
         }
     }
 
     func deleteBackward() {
+        recordMutation()
         performOrDefer { [weak self] in
+            self?.recordMutation()
             self?.controller?.textDocumentProxy.deleteBackward()
         }
     }
@@ -317,13 +336,16 @@ final class ProxyTextOutput: TextOutput {
     var supportsMarkedText: Bool { true }
 
     func setMarkedText(_ text: String) {
+        recordMutation()
         performOrDefer { [weak self] in
+            self?.recordMutation()
             // 光標放在暫定文字末尾
             self?.controller?.textDocumentProxy.setMarkedText(text, selectedRange: NSRange(location: (text as NSString).length, length: 0))
         }
     }
 
     func unmarkText() {
+        recordMutation()
         if unmarkedInCurrentTurn {
             deferredOperations.append { [weak self] in
                 self?.unmarkNow()
@@ -334,6 +356,7 @@ final class ProxyTextOutput: TextOutput {
     }
 
     private func unmarkNow() {
+        recordMutation()
         controller?.textDocumentProxy.unmarkText()
         unmarkedInCurrentTurn = true
         DispatchQueue.main.async { [weak self] in

@@ -14,8 +14,84 @@ public enum ShiftState: Hashable, Sendable {
     case locked
 }
 
+public enum FlickDirection: Equatable, Hashable, Sendable {
+    case center
+    case left
+    case up
+    case right
+    case down
+}
+
+/// 九鍵／日語風格三向或四向十字滑動（Flick）與長按十字氣泡配置：
+/// - 標點鍵 `，。?!`：短按 `，`、左 `，`、上 `。`、右 `？`、下 `！`；
+/// - 字母鍵 `ABC`–`WXYZ`：短按執行原九鍵數字組字（`center == nil`），左／上／右（及 4 字母鍵的下）滑動直接輸出對應小寫英文字母，氣泡顯示大寫字母。
+public struct FlickCrossSpec: Equatable, Hashable, Sendable {
+    public let center: String?
+    public let left: String
+    public let up: String
+    public let right: String
+    public let down: String?
+    public let centerLabel: String
+    public let displaysUppercase: Bool
+
+    public init(
+        center: String?,
+        left: String,
+        up: String,
+        right: String,
+        down: String?,
+        centerLabel: String,
+        displaysUppercase: Bool = false
+    ) {
+        self.center = center
+        self.left = left
+        self.up = up
+        self.right = right
+        self.down = down
+        self.centerLabel = centerLabel
+        self.displaysUppercase = displaysUppercase
+    }
+
+    public static func t9Letters(_ letters: String) -> FlickCrossSpec? {
+        let chars = Array(letters.lowercased())
+        guard chars.count >= 3 else { return nil }
+        return FlickCrossSpec(
+            center: nil,
+            left: String(chars[0]),
+            up: String(chars[1]),
+            right: String(chars[2]),
+            down: chars.count >= 4 ? String(chars[3]) : nil,
+            centerLabel: letters.uppercased(),
+            displaysUppercase: true
+        )
+    }
+
+    public func symbol(for direction: FlickDirection) -> String? {
+        switch direction {
+        case .center: center
+        case .left: left
+        case .up: up
+        case .right: right
+        case .down: down
+        }
+    }
+
+    public func displaySymbol(for direction: FlickDirection) -> String? {
+        guard let sym = symbol(for: direction) else { return nil }
+        return displaysUppercase ? sym.uppercased() : sym
+    }
+}
+
 public enum KeyAction: Hashable, Sendable {
     case character(String)
+    case t9Key(digit: String, letters: String)
+    case t9Separator
+    case t9SeparatorOrKaomoji
+    case t9SelectSyllable
+    case t9EnglishMode
+    case exitEnglishMode
+    case emojiKeyboard
+    case tallReturnBottom
     case shift
     case kaomoji
     case delete
@@ -29,6 +105,8 @@ public enum KeyAction: Hashable, Sendable {
 
 public enum KeyWidth: Hashable, Sendable {
     case units(CGFloat)
+    /// 視覺寬度嚴格等於 `theme.keyHeight` 的 1:1 正方形按鍵（如緊湊佈局底列左側的 `123` 與 `😀` 鍵）。
+    case square
     case flexible
 }
 
@@ -40,19 +118,35 @@ public struct KeySpec: Identifiable, Hashable, Sendable {
     public let variants: [String]
     /// iPad 全寬鍵盤向下輕掃（Flick Down）輸出的快捷符號／數字；`nil` 表示無下滑快捷。
     public let flickDown: String?
+    /// 自訂鍵帽顯示文字（如九鍵標點鍵顯示 `"，。?!"`、符號模式鍵顯示 `"#@$"`）。
+    public let labelOverride: String?
+    /// 四向十字滑動（Flick）與長按十字選單配置（用於原生九鍵標點鍵 `，。?!` 與字母鍵）。
+    public let flickCross: FlickCrossSpec?
+    /// 是否縱向跨越兩行（如原生九鍵右側縱向跨第 3、4 行的「確認」回車鍵）。
+    public let spansTwoRows: Bool
+    /// 是否維持恆定對稱觸發區且徹底排除於鄰鍵糾錯與滑指修正之外（如 Dvorak 首行 `p` 左側的獨立逗號鍵）。
+    public let constantHitArea: Bool
 
     public init(
         _ action: KeyAction,
         width: KeyWidth = .units(1),
         id: String? = nil,
         variants: [String] = [],
-        flickDown: String? = nil
+        flickDown: String? = nil,
+        labelOverride: String? = nil,
+        flickCross: FlickCrossSpec? = nil,
+        spansTwoRows: Bool = false,
+        constantHitArea: Bool = false
     ) {
         self.action = action
         self.width = width
         self.id = id ?? String(describing: action)
         self.variants = variants
         self.flickDown = flickDown
+        self.labelOverride = labelOverride
+        self.flickCross = flickCross
+        self.spansTwoRows = spansTwoRows
+        self.constantHitArea = constantHitArea
     }
 
     static func chars(_ string: String) -> [KeySpec] {
@@ -89,6 +183,8 @@ public struct KeyboardLayout: Sendable {
         letters: LetterLayout = .qwerty,
         isEnglish: Bool = false,
         showsToneKey: Bool = false,
+        isMandarinReverseLookup: Bool = false,
+        isInlineDictionarySearch: Bool = false,
         currency: String = Locale.current.currencySymbol ?? "$",
         layoutClass: KeyboardLayoutClass = .compact
     ) -> KeyboardLayout {
@@ -96,23 +192,31 @@ public struct KeyboardLayout: Sendable {
             return makePadFullLayout(
                 mode: mode,
                 showsNextKeyboardKey: showsNextKeyboardKey,
-                letters: letters,
+                letters: letters == .t9 ? .qwerty : letters,
                 isEnglish: isEnglish,
                 showsToneKey: showsToneKey,
                 currency: currency
             )
         }
 
+        if mode == .letters, letters == .t9, !isEnglish, !isInlineDictionarySearch {
+            return makeCompactT9Layout(
+                showsNextKeyboardKey: showsNextKeyboardKey,
+                showsToneKey: showsToneKey
+            )
+        }
+
         var bottom: [KeySpec] = [
-            KeySpec(.mode(mode == .letters ? .numbers : .letters), width: .units(1.3)),
+            KeySpec(.mode(mode == .letters ? .numbers : .letters), width: .square, id: "bottom.mode"),
         ]
         if showsNextKeyboardKey {
-            bottom.append(KeySpec(.nextKeyboard, width: .units(1.3)))
+            bottom.append(KeySpec(.nextKeyboard, width: .square))
+        }
+        if letters == .t9 && isEnglish && mode == .letters {
+            bottom.append(KeySpec(.exitEnglishMode, width: .square, id: "bottom.exitEnglish"))
         }
         bottom += [
-            isEnglish
-                ? KeySpec(.character(","), id: "bottom.comma")
-                : KeySpec(.character("，"), id: "bottom.comma", variants: ["，", ","]),
+            KeySpec(.emojiKeyboard, width: .square, id: "bottom.emoji"),
             KeySpec(.space, width: .flexible),
         ]
         if showsToneKey && mode == .letters && !isEnglish {
@@ -122,12 +226,15 @@ public struct KeyboardLayout: Sendable {
 
         switch mode {
         case .letters where letters == .dvorak:
-            // 原生 iOS Dvorak 26 鍵錯落佈局（10.30 單位網格，三行字母鍵等寬且不對齊）：
-            // 第一行：左側 1.80 單位留白 + p y f g c r l（7 鍵）+ 右側 1.50 單位刪除鍵（右齊）
+            // Dvorak 26 鍵錯落佈局（10.30 單位網格，三行字母鍵等寬且不對齊）：
+            // 第一行：左側留白 + 獨立逗號鍵（恆定觸發區，不參與鄰鍵糾錯） + p y f g c r l（7 鍵）+ 右側刪除鍵（右齊）
             // 第二行：左齊 a o e u i d h t n s（10 鍵）+ 右側 0.30 單位留白（不貼右邊）
             // 第三行：左齊 1.30 單位 Shift + q j k x b m w v z（9 鍵，右齊）
+            let dvorakComma: KeySpec = isEnglish
+                ? KeySpec(.character(","), id: "dvorak.r1.comma", constantHitArea: true)
+                : KeySpec(.character("，"), id: "dvorak.r1.comma", variants: ["，", ","], constantHitArea: true)
             return KeyboardLayout(rows: [
-                [KeySpec(.spacer, width: .units(1.80), id: "dvorak.r1.left")]
+                [KeySpec(.spacer, width: .units(0.80), id: "dvorak.r1.left"), dvorakComma]
                     + KeySpec.chars("pyfgcrl")
                     + [KeySpec(.delete, width: .units(1.30))],
                 KeySpec.chars("aoeuidhtns")
@@ -169,6 +276,72 @@ public struct KeyboardLayout: Sendable {
                 bottom,
             ])
         }
+    }
+
+    /// 原生 iOS 26/27 風格 5 等寬欄 × 4 列九鍵（九宮格）佈局：
+    /// - 全部 5 欄嚴格等寬（`10.00` 單位網格下每欄 `2.00u`）；
+    /// - 第 4 列中央「選定」空白鍵精確橫跨第 3、4 兩欄加中間縫隙（`4.00u`），右側「確認」鍵縱向跨越第 3、4 兩列高。
+    private static func makeCompactT9Layout(
+        showsNextKeyboardKey: Bool,
+        showsToneKey: Bool
+    ) -> KeyboardLayout {
+        let col: CGFloat = 2.00
+        let doubleCol: CGFloat = 4.00
+
+        let row0: [KeySpec] = [
+            KeySpec(.mode(.numbers), width: .units(col), id: "t9.mode.num"),
+            KeySpec(
+                .character("，"),
+                width: .units(col),
+                id: "t9.1.punct",
+                labelOverride: "，。?!",
+                flickCross: FlickCrossSpec(
+                    center: "，",
+                    left: "，",
+                    up: "。",
+                    right: "？",
+                    down: "！",
+                    centerLabel: "，。?!"
+                )
+            ),
+            KeySpec(.t9Key(digit: "2", letters: "ABC"), width: .units(col), id: "t9.2", flickCross: .t9Letters("ABC")),
+            KeySpec(.t9Key(digit: "3", letters: "DEF"), width: .units(col), id: "t9.3", flickCross: .t9Letters("DEF")),
+            KeySpec(.delete, width: .units(col), id: "t9.delete"),
+        ]
+
+        let row1: [KeySpec] = [
+            KeySpec(.mode(.symbols), width: .units(col), id: "t9.mode.sym", labelOverride: "#@$"),
+            KeySpec(.t9Key(digit: "4", letters: "GHI"), width: .units(col), id: "t9.4", flickCross: .t9Letters("GHI")),
+            KeySpec(.t9Key(digit: "5", letters: "JKL"), width: .units(col), id: "t9.5", flickCross: .t9Letters("JKL")),
+            KeySpec(.t9Key(digit: "6", letters: "MNO"), width: .units(col), id: "t9.6", flickCross: .t9Letters("MNO")),
+            KeySpec(.t9SeparatorOrKaomoji, width: .units(col), id: "t9.separator"),
+        ]
+
+        let row2: [KeySpec] = [
+            KeySpec(.t9EnglishMode, width: .units(col), id: "t9.abc"),
+            KeySpec(.t9Key(digit: "7", letters: "PQRS"), width: .units(col), id: "t9.7", flickCross: .t9Letters("PQRS")),
+            KeySpec(.t9Key(digit: "8", letters: "TUV"), width: .units(col), id: "t9.8", flickCross: .t9Letters("TUV")),
+            KeySpec(.t9Key(digit: "9", letters: "WXYZ"), width: .units(col), id: "t9.9", flickCross: .t9Letters("WXYZ")),
+            KeySpec(.returnKey, width: .units(col), id: "t9.return", spansTwoRows: true),
+        ]
+
+        let bottomLeading: KeySpec = showsNextKeyboardKey
+            ? KeySpec(.nextKeyboard, width: .units(col), id: "t9.globe")
+            : KeySpec(.emojiKeyboard, width: .units(col), id: "t9.emoji")
+
+        var row3: [KeySpec] = [
+            bottomLeading,
+            KeySpec(.t9SelectSyllable, width: .units(col), id: "t9.selectSyllable"),
+        ]
+        if showsToneKey {
+            row3.append(KeySpec(.space, width: .units(2.60), id: "t9.space"))
+            row3.append(KeySpec(.character("´"), width: .units(1.40), id: "t9.tone"))
+        } else {
+            row3.append(KeySpec(.space, width: .units(doubleCol), id: "t9.space"))
+        }
+        row3.append(KeySpec(.tallReturnBottom, width: .units(col), id: "t9.return.bottom"))
+
+        return KeyboardLayout(rows: [row0, row1, row2, row3])
     }
 
     /// 原生 iPadOS 11 鍵全寬佈局（11.50 單位網格，含首行右側 Delete、第二行右側 Return、第三行雙 Shift 與獨立逗句號、底列收起鍵盤鍵，以及全字母鍵向下輕掃 Flick-Down 數字／符號）。
@@ -284,12 +457,14 @@ public struct KeyboardLayout: Sendable {
 /// 根據可用寬度計算每個按鍵的實際寬度。
 struct KeyMetrics {
     let unit: CGFloat
+    let keyHeight: CGFloat
     let spacing: CGFloat
     let available: CGFloat
     let isPadFull: Bool
     let gridUnits: CGFloat
 
     init(totalWidth: CGFloat, theme: NaviKeyboardTheme) {
+        keyHeight = theme.keyHeight
         spacing = theme.keySpacing
         available = max(0, totalWidth - theme.horizontalPadding * 2)
         isPadFull = theme.layoutClass.isPadFull
@@ -300,7 +475,7 @@ struct KeyMetrics {
     func widths(for row: [KeySpec]) -> [CGFloat] {
         let functionWidth = width(units: 1.30)
         if !isPadFull {
-            // 數字／符號頁第三行：兩側功能鍵與 123 同寬，中間符號平分剩餘空間，並留較大的兩端間距。
+            // 數字／符號頁第三行：兩側功能鍵為 1.30 單位寬，中間符號平分剩餘空間，並留較大的兩端間距。
             if row.count == 8, case .mode = row[0].action, row.last?.action == .delete {
                 let symbolWidth = max(0, (available - 2 * functionWidth - spacing * 9) / 6)
                 return [functionWidth] + Array(repeating: symbolWidth, count: 6) + [functionWidth]
@@ -309,25 +484,26 @@ struct KeyMetrics {
             if row.count == 9, row.first?.action == .shift, row.last?.action == .delete {
                 return [functionWidth] + Array(repeating: unit, count: 7) + [functionWidth]
             }
-            // Dvorak 第三行九個字母平分剩餘空間，Shift 與 123 等寬且左對齊。
+            // Dvorak 第三行九個字母平分剩餘空間，Shift 左對齊。
             if row.count == 10, row.first?.action == .shift, row.last?.action != .delete {
                 let letterWidth = max(0, (available - functionWidth - spacing * 9) / 9)
                 return [functionWidth] + Array(repeating: letterWidth, count: 9)
             }
-            // Dvorak 第一行：刪除鍵右齊，七個字母維持第二行的寬度，剩餘空間留在左側。
-            if row.count == 9, row.first?.id == "dvorak.r1.left", row.last?.action == .delete {
+            // Dvorak 第一行：左側留白 + p 左側獨立逗號鍵 + p y f g c r l（共 8 個等寬鍵）+ 右側刪除鍵（右齊）。
+            if row.count == 10, row.first?.id == "dvorak.r1.left", row.last?.action == .delete {
                 let letterWidth = max(0, (available + spacing) / 10.30 - spacing)
-                let leading = max(0, available - 7 * letterWidth - functionWidth - spacing * 8)
-                return [leading] + Array(repeating: letterWidth, count: 7) + [functionWidth]
+                let leading = max(0, available - 8 * letterWidth - functionWidth - spacing * 9)
+                return [leading] + Array(repeating: letterWidth, count: 8) + [functionWidth]
             }
         }
+        let hasSquare = row.contains { $0.width == .square }
         let totalUnits = row.reduce(CGFloat(0)) { sum, key in
             if case .units(let u) = key.width { return sum + u }
             return sum
         }
         let flexCount = row.filter { $0.width == .flexible }.count
         // 對於如 Dvorak（每行總計 10.30 單位）這樣超過標準網格單位的固定行，按統一 pitch 計算，確保三行每個 1.0 單位字母鍵完全等寬且精確錯落
-        if flexCount == 0, totalUnits > gridUnits + 0.001 {
+        if !hasSquare, flexCount == 0, totalUnits > gridUnits + 0.001 {
             let rowPitch = (available + spacing) / totalUnits
             return row.map { key in
                 if case .units(let u) = key.width {
@@ -337,8 +513,11 @@ struct KeyMetrics {
             }
         }
         let fixed = row.reduce(CGFloat(0)) { sum, key in
-            if case .units(let u) = key.width { return sum + width(units: u) }
-            return sum
+            switch key.width {
+            case .units(let u): return sum + width(units: u)
+            case .square: return sum + keyHeight
+            case .flexible: return sum
+            }
         }
         let gaps = spacing * CGFloat(max(0, row.count - 1))
         let remaining = available - fixed - gaps
@@ -347,6 +526,7 @@ struct KeyMetrics {
         return row.map { key in
             switch key.width {
             case .units(let u): width(units: u) * scale
+            case .square: keyHeight * scale
             case .flexible: flexWidth
             }
         }
@@ -398,10 +578,17 @@ struct KeyMetrics {
         }
 
         for i in row.indices where row[i].action != .spacer {
-            // 左界：若左側是有效按鍵，取兩鍵視覺邊界的中點；否則（行首或左側為 spacer 留白）延伸至 0，不留左側死區
+            // 左界：若左側是有效按鍵，取兩鍵視覺邊界的中點；若本鍵為恆定觸發區（如 Dvorak 首行 p 左側逗號鍵），固定取半個標準間距而不吞併左側留白；否則延伸至 0
             if i > 0, row[i - 1].action != .spacer {
                 let prevVisualMax = visualX[i - 1] + widths[i - 1]
                 columns[i].hitMinX = (prevVisualMax + visualX[i]) * 0.5
+            } else if row[i].constantHitArea {
+                let fixedMinX = max(0, visualX[i] - spacing * 0.5)
+                columns[i].hitMinX = fixedMinX
+                if i > 0, row[i - 1].action == .spacer {
+                    columns[i - 1].hitMinX = 0
+                    columns[i - 1].hitMaxX = fixedMinX
+                }
             } else {
                 columns[i].hitMinX = 0
                 if i > 0 {
@@ -410,10 +597,17 @@ struct KeyMetrics {
                 }
             }
 
-            // 右界：若右側是有效按鍵，取兩鍵視覺邊界的中點；否則（行尾或右側為 spacer 留白）延伸至 totalWidth，不留右側死區
+            // 右界：若右側是有效按鍵，取兩鍵視覺邊界的中點；若本鍵為恆定觸發區且右側為留白，固定取半個標準間距；否則延伸至 totalWidth
             if i + 1 < n, row[i + 1].action != .spacer {
                 let currVisualMax = visualX[i] + widths[i]
                 columns[i].hitMaxX = (currVisualMax + visualX[i + 1]) * 0.5
+            } else if row[i].constantHitArea {
+                let fixedMaxX = min(totalWidth, visualX[i] + widths[i] + spacing * 0.5)
+                columns[i].hitMaxX = fixedMaxX
+                if i + 1 < n, row[i + 1].action == .spacer {
+                    columns[i + 1].hitMinX = fixedMaxX
+                    columns[i + 1].hitMaxX = totalWidth
+                }
             } else {
                 columns[i].hitMaxX = totalWidth
                 if i + 1 < n {
@@ -480,7 +674,7 @@ struct KeyAmbiguityResolver {
         for (r, row) in rows.enumerated() where r < columns.count {
             let centerY = CGFloat(r) * (keyHeight + rowSpacing) + keyHeight / 2
             let letterCols = row.indices.filter { idx in
-                idx < columns[r].count && {
+                idx < columns[r].count && !row[idx].constantHitArea && {
                     if case .character(let s) = row[idx].action, s.count == 1, let c = s.first { return c.isLetter }
                     return false
                 }()

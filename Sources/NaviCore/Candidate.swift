@@ -70,17 +70,36 @@ public struct Candidate: Hashable, Sendable, Identifiable {
     }
 }
 
-/// 一次查詢的結果：候選列 + 依詞庫消歧後的預編輯拼音。
+/// 九鍵（T9）模式下顯示於候選列上方橫向「選讀音列」的可選首段音節／字母（對齊 iOS 原生九鍵，如按 `64` 列出 `mi`、`ni`、`m`、`n`、`o`）。
+public struct SyllableOption: Sendable, Equatable, Hashable, Identifiable {
+    /// 顯示並用於鎖定首段讀音的當前方案拼音字串（如 `"mi"`、`"ni"`、`"m"`）。
+    public var text: String
+    /// 點選後消耗自首個未鎖定數字起的九鍵數字個數（如 `"mi"` 消耗 2 碼、單鍵字母 `"m"` 消耗 1 碼）。
+    public var consumedCount: Int
+
+    public var id: String { "\(text)|\(consumedCount)" }
+
+    public init(text: String, consumedCount: Int) {
+        self.text = text
+        self.consumedCount = consumedCount
+    }
+}
+
+/// 一次查詢的結果：候選列 + 依詞庫消歧後的預編輯拼音 + 九鍵可選讀音列。
 public struct LookupResult: Sendable, Equatable {
     public var candidates: [Candidate]
     public var preedit: String?
+    /// 九鍵組字時供頂部橫向「選讀音列」展示的首段可選音節／單字母列表（26 鍵模式下為空）。
+    public var syllableOptions: [SyllableOption]
 
     public init(
         candidates: [Candidate] = [],
-        preedit: String? = nil
+        preedit: String? = nil,
+        syllableOptions: [SyllableOption] = []
     ) {
         self.candidates = candidates
         self.preedit = preedit
+        self.syllableOptions = syllableOptions
     }
 }
 
@@ -128,6 +147,13 @@ public protocol InputEngine: Sendable {
     func predictions(after context: String, limit: Int) -> [Candidate]
     func lookupCandidates(_ input: String, limit: Int, alternatives: [Int: Character]) -> LookupResult
     func lookupCandidates(_ input: String, limit: Int, touchSamples: [Int: KeyTouchSample]) -> LookupResult
+    /// 帶當前分段選詞即時前文上下文（如長句已選首段「喫」，對剩餘「麵」提供連貫度參考）的候選查詢。
+    func lookupCandidates(
+        _ input: String,
+        limit: Int,
+        touchSamples: [Int: KeyTouchSample],
+        composingContext: String?
+    ) -> LookupResult
     /// 查詢或計算指定文字對應的上海話讀音標註（詞庫優先，多音以 ` / ` 分隔；未知整詞按子詞／單字計算合成）。
     func wuReadingAnnotation(for text: String) -> String
     /// 將繁體底本轉為引擎當前設定的輸出字形（繁體或簡體）。
@@ -166,6 +192,15 @@ extension InputEngine {
             if let a1 = v.alt1 { alts[k] = a1 }
         }
         return lookupCandidates(input, limit: limit, alternatives: alts)
+    }
+
+    public func lookupCandidates(
+        _ input: String,
+        limit: Int,
+        touchSamples: [Int: KeyTouchSample],
+        composingContext _: String?
+    ) -> LookupResult {
+        lookupCandidates(input, limit: limit, touchSamples: touchSamples)
     }
 
     public func wuReadingAnnotation(for text: String) -> String { "" }

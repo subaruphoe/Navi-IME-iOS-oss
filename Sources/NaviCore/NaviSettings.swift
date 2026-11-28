@@ -4,13 +4,19 @@ import Foundation
 public enum LetterLayout: String, CaseIterable, Identifiable, Sendable {
     case qwerty
     case dvorak
+    case t9
 
     public var id: String { rawValue }
     public var title: String {
         switch self {
         case .qwerty: "QWERTY"
         case .dvorak: "Dvorak"
+        case .t9: "九鍵"
         }
+    }
+
+    public func title(for script: ScriptOutput) -> String {
+        NaviI18n.text(title, script: script)
     }
 }
 
@@ -285,13 +291,13 @@ public enum LexiconDomain: String, CaseIterable, Identifiable, Sendable {
 
     public var estimatedEntryCount: Int {
         switch self {
-        case .medicine: 4_392
-        case .religion: 2_618
-        case .names: 5_133
-        case .computing: 5_083
-        case .scienceTech: 1_457
-        case .business: 4_527
-        case .law: 5_897
+        case .medicine: 4_394
+        case .religion: 2_615
+        case .names: 5_130
+        case .computing: 5_084
+        case .scienceTech: 1_456
+        case .business: 4_526
+        case .law: 5_899
         }
     }
 

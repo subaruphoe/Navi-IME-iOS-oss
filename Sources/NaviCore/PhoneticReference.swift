@@ -30,7 +30,7 @@ public struct PhoneticReferenceEntry: Sendable, Equatable, Hashable {
 }
 
 public enum PhoneticReference {
-    /// 未合流基準輔音表（27 條）。
+    /// 未合流基準輔音表（28 條，錢拼隱藏 `lh`）。
     public static let consonants: [PhoneticReferenceEntry] = [
         .init("p", "p", "b", "巴百"),
         .init("ph", "ph", "p", "怕捧"),
@@ -44,6 +44,7 @@ public enum PhoneticReference {
         .init("n", "n", "n", "纳努", traditional: "納努"),
         .init("ny", "gn", "nh", "尼女"),
         .init("l", "l", "lh", "勒路"),
+        .init("lh", "lh", "", "了拉"),
         .init("ts", "ts", "z", "煮增质", traditional: "煮增質"),
         .init("tsh", "tsh", "c", "处仓出", traditional: "處倉出"),
         .init("s", "s", "s", "书三", traditional: "書三"),
@@ -61,7 +62,7 @@ public enum PhoneticReference {
         .init("gh / w / y", "gh / w / y", "hh / wh / yh", "红胡夜", traditional: "紅胡夜"),
     ]
 
-    /// 未合流基準元音表（51 條，含老派 -ae 與噝音 -yu 韻系，已移除詞庫不使用的 ou）。
+    /// 未合流基準元音表（53 條，含老派 -ae 與噝音 -yu 韻系，錢拼隱藏 `mh`/`nh`，已移除詞庫不使用的 ou）。
     public static let vowels: [PhoneticReferenceEntry] = [
         .init("a", "a", "a", "蟹"),
         .init("ua", "ua", "ua", "怪"),
@@ -102,7 +103,7 @@ public enum PhoneticReference {
         .init("uaeh", "uaeq", "uak", "刮"),
         .init("iaeh", "iaeq", "iak", "甲"),
         .init("ah", "aq", "ak", "格"),
-        .init("uah", "uaq", "uak", "猾"),
+        .init("uah", "uaq", "uak", "呱"),
         .init("iah", "iaq", "iak", "脚", traditional: "腳"),
         .init("eh", "eq", "ek", "黑"),
         .init("ueh", "ueq", "uek", "阔", traditional: "闊"),
@@ -112,11 +113,14 @@ public enum PhoneticReference {
         .init("ioh", "ioq", "iok", "局"),
         .init("r", "er", "er", "而"),
         .init("m", "m", "m", "无", traditional: "無"),
+        .init("mh", "mh", "", "姆"),
         .init("n", "n", "n", "尔", traditional: "爾"),
+        .init("nh", "nh", "", "嗯"),
         .init("ng", "ng", "ng", "五"),
     ]
 
     /// 依用戶當前設定過濾並轉寫輔音表：
+    /// - 錢拼隱藏 `lh`。
     /// - 開啟分尖團、開啟齊其弗分、或（非錢拼下）開啟擦音簡打時，隱藏 `zh`（錢拼 `xh`）。
     /// - 非錢拼下開啟擦音簡打時，`ts` → `tz`、`tsh` → `ts`。
     /// - 開啟分尖團時，`c`／`ch` 例字換為純團音字（「居雞」「曲氣」）。
@@ -131,6 +135,8 @@ public enum PhoneticReference {
 
         return consonants.compactMap { entry in
             switch entry.wugniu {
+            case "lh" where scheme == .qianNairong:
+                return nil
             case "zh" where hidesZh:
                 return nil
             case "ts" where usesShorthand:
@@ -185,6 +191,8 @@ public enum PhoneticReference {
                 return !accent.mergesAhEh && !accent.mergesUeqOq
             case "iuq":
                 return !accent.mergesIuhIoh
+            case "mh", "nh":
+                return scheme != .qianNairong
             default:
                 return true
             }

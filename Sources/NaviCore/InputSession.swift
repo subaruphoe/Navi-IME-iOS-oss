@@ -105,16 +105,33 @@ public final class InputSession {
         let removedTouchSamples: [Int: KeyTouchSample]
     }
 
+    private struct LockedSyllableSnapshot {
+        var prefixLength: Int
+        let insertedLength: Int
+        let originalDigits: String
+        let remainingCountAfterLock: Int
+    }
+
     /// 按鍵容錯：`rawInput` 下標 → 觸點附近的鄰鍵與距離罰分樣本。
     @ObservationIgnored private var touchSamples: [Int: KeyTouchSample] = [:]
     /// 對應 `selectedSegments` 每一次分段選詞當下的剩餘拼音長度與鄰鍵容錯快照，供退格撤銷選字時無損還原。
     @ObservationIgnored private var segmentSnapshots: [SelectedSegmentSnapshot] = []
+    /// 九鍵點選頂部讀音鎖定後的退格還原快照棧。
+    @ObservationIgnored private var syllableLockSnapshots: [LockedSyllableSnapshot] = []
     /// 已選定但尚未上屏的片段（逐段選詞）。
     public private(set) var selectedSegments: [Candidate] = [] {
         didSet { updateComposingFlag() }
     }
     /// 當前候選詞。
     public private(set) var candidates: [Candidate] = []
+    /// 九鍵組字時頂部橫向「選讀音列」的可選拼音／單字母項（26 鍵模式下為空）。
+    public private(set) var syllableOptions: [SyllableOption] = []
+    /// 獨立布林觀察屬性：僅在可選讀音「有無」翻轉時寫入，避免每次敲擊九鍵更新讀音陣列時觸發整顆「選拼音」鍵帽重繪。
+    public private(set) var hasSyllableOptions = false
+    /// 九鍵模式下是否處於「選拼音」聚焦高亮態（由左下角「選拼音」鍵切換／循環選取）。
+    public private(set) var isSelectingSyllable = false
+    /// 「選拼音」聚焦態下當前高亮的讀音索引。
+    public private(set) var highlightedSyllableIndex = 0
     /// 是否正在組字。存成獨立屬性且只在真正變化時寫入，
     /// 讓只關心「是否組字」的視圖（如整排按鍵）不會因每次敲擊 `rawInput` 改變而全部重繪。
     public private(set) var isComposing = false
@@ -172,7 +189,132 @@ public final class InputSession {
     /// 剩餘拼音的顯示形式（由引擎切分，例如 "non hau"）。
     public private(set) var preeditReading = ""
 
+    /// 當前組字查詢應參考的前文上下文：若正在分段選詞，優先採用剛揀定的前綴片段；否則採用上一輪已上屏詞。
+    private var activeComposingContext: String? {
+        if let lastSeg = selectedSegments.last(where: { !$0.traditionalText.isEmpty }) {
+            return lastSeg.traditionalText
+        }
+        return lastCommittedTraditional.isEmpty ? nil : lastCommittedTraditional
+    }
+
     // MARK: - Actions
+
+    /// 九鍵模式輸入單個數字編碼鍵（`"2"..."9"`）。
+    public func typeT9Digit(_ digit: String) {
+        guard digit.count == 1, let ch = digit.first, ("2"..."9").contains(ch) else {
+            insertLiteral(digit)
+            return
+        }
+        ClipboardHistoryStore.shared.notifyTypingActivity()
+        canUndoLastCommitMemory = false
+        isSelectingSyllable = false
+        highlightedSyllableIndex = 0
+        (engine as? NaviLexiconEngine)?.memory.notifyTypingActivity()
+        rawInput += digit
+        refresh()
+    }
+
+    /// 九鍵模式雙指重疊快打時一次性提交多個數字鍵（`"2"..."9"`）。
+    public func typeT9DigitBatch(_ digits: [String]) {
+        guard digits.count > 1 else {
+            if let single = digits.first { typeT9Digit(single) }
+            return
+        }
+        guard digits.allSatisfy({ $0.count == 1 && $0.first.map { ("2"..."9").contains($0) } == true }) else {
+            for d in digits { typeT9Digit(d) }
+            return
+        }
+        ClipboardHistoryStore.shared.notifyTypingActivity()
+        canUndoLastCommitMemory = false
+        isSelectingSyllable = false
+        highlightedSyllableIndex = 0
+        (engine as? NaviLexiconEngine)?.memory.notifyTypingActivity()
+        rawInput += digits.joined()
+        refresh()
+    }
+
+    /// 九鍵組字中點選頂部橫向「選讀音列」的某個拼音／單字母項：將首段未鎖定數字替換為明確讀音並插入 `'` 邊界。
+    public func selectSyllableOption(_ option: SyllableOption) {
+        guard isComposing else { return }
+        ClipboardHistoryStore.shared.notifyTypingActivity()
+        canUndoLastCommitMemory = false
+        guard materializeSyllableLock(option) else { return }
+        refresh()
+    }
+
+    @discardableResult
+    private func materializeSyllableLock(_ option: SyllableOption) -> Bool {
+        guard option.consumedCount > 0, !option.text.isEmpty else { return false }
+        let chars = Array(rawInput)
+        guard let firstDigitIdx = chars.firstIndex(where: { ("2"..."9").contains($0) }) else { return false }
+        let endIdx = min(chars.count, firstDigitIdx + option.consumedCount)
+        guard endIdx > firstDigitIdx else { return false }
+
+        let originalDigits = String(chars[firstDigitIdx..<endIdx])
+        let prefix = String(chars[0..<firstDigitIdx])
+        var suffix = String(chars[endIdx..<chars.count])
+        if suffix.hasPrefix("'") {
+            suffix.removeFirst()
+        }
+        let inserted = option.text + "'"
+        syllableLockSnapshots.append(
+            LockedSyllableSnapshot(
+                prefixLength: prefix.count,
+                insertedLength: inserted.count,
+                originalDigits: originalDigits,
+                remainingCountAfterLock: suffix.count
+            )
+        )
+        isSelectingSyllable = false
+        highlightedSyllableIndex = 0
+        rawInput = prefix + inserted + suffix
+        return true
+    }
+
+    private var activeHighlightedSyllableOption: SyllableOption? {
+        guard isSelectingSyllable,
+              !syllableOptions.isEmpty,
+              highlightedSyllableIndex >= 0,
+              highlightedSyllableIndex < syllableOptions.count else {
+            return nil
+        }
+        return syllableOptions[highlightedSyllableIndex]
+    }
+
+    private func previewInputForSyllableOption(_ option: SyllableOption) -> String? {
+        guard option.consumedCount > 0, !option.text.isEmpty else { return nil }
+        let chars = Array(rawInput)
+        guard let firstDigitIdx = chars.firstIndex(where: { ("2"..."9").contains($0) }) else { return nil }
+        let endIdx = min(chars.count, firstDigitIdx + option.consumedCount)
+        guard endIdx > firstDigitIdx else { return nil }
+        let prefix = String(chars[0..<firstDigitIdx])
+        var suffix = String(chars[endIdx..<chars.count])
+        if suffix.hasPrefix("'") {
+            suffix.removeFirst()
+        }
+        return prefix + option.text + "'" + suffix
+    }
+
+    private var effectiveLookupInput: String {
+        if let option = activeHighlightedSyllableOption,
+           let preview = previewInputForSyllableOption(option) {
+            return preview
+        }
+        return rawInput
+    }
+
+    /// 九鍵左下角「選拼音」鍵：首次按下聚焦高亮頂部首個讀音，再次按下循環切換至下一個讀音，並即時同步更新候選詞與內嵌預編輯。
+    public func toggleOrAdvanceSyllableSelection() {
+        guard isComposing, !syllableOptions.isEmpty else { return }
+        ClipboardHistoryStore.shared.notifyTypingActivity()
+        if !isSelectingSyllable {
+            isSelectingSyllable = true
+            highlightedSyllableIndex = 0
+        } else {
+            highlightedSyllableIndex = (highlightedSyllableIndex + 1) % syllableOptions.count
+        }
+        refresh()
+    }
 
     /// 輸入一個字符。小寫字母進入組字，其餘字符直接上屏（必要時先提交當前組字）。
     public func type(_ character: String, alternative: Character? = nil) {
@@ -188,9 +330,11 @@ public final class InputSession {
     public func type(_ character: String, touchSample: KeyTouchSample?) {
         ClipboardHistoryStore.shared.notifyTypingActivity()
         if character == "´" {
-            // 聲調撳鈕：在已輸入拼音字母之後標註當前音節為陰平 1 調（兼作音節邊界）；空輸入或已帶分隔符時忽略，不誤輸出孤立符號
-            if let last = rawInput.last, last.isASCII, last.isLetter, last.isLowercase {
+            // 聲調撳鈕：在已輸入拼音字母或九鍵數字之後標註當前音節為陰平 1 調（兼作音節邊界）；空輸入或已帶分隔符時忽略
+            if let last = rawInput.last, last.isASCII, (last.isLetter && last.isLowercase) || ("2"..."9").contains(last) {
                 canUndoLastCommitMemory = false
+                isSelectingSyllable = false
+                highlightedSyllableIndex = 0
                 (engine as? NaviLexiconEngine)?.memory.notifyTypingActivity()
                 rawInput += "´"
                 refresh()
@@ -198,8 +342,10 @@ public final class InputSession {
             return
         }
         if character.count == 1, let scalar = character.unicodeScalars.first,
-           ("a"..."z").contains(Character(scalar)) || (character == "'" && !rawInput.isEmpty && !rawInput.hasSuffix("'") && !rawInput.hasSuffix("´")) {
+           ("a"..."z").contains(Character(scalar)) || (character == "'" && !rawInput.isEmpty) {
             canUndoLastCommitMemory = false
+            isSelectingSyllable = false
+            highlightedSyllableIndex = 0
             (engine as? NaviLexiconEngine)?.memory.notifyTypingActivity()
             let index = rawInput.count
             if let touchSample, character != "'", (touchSample.alt1 != nil || touchSample.alt2 != nil) {
@@ -272,6 +418,8 @@ public final class InputSession {
 
     public func deleteBackward() {
         ClipboardHistoryStore.shared.notifyTypingActivity()
+        isSelectingSyllable = false
+        highlightedSyllableIndex = 0
         if let last = selectedSegments.last,
            let snap = segmentSnapshots.last,
            rawInput.count <= snap.remainingInputCountAtSelection {
@@ -280,6 +428,9 @@ public final class InputSession {
             _ = segmentSnapshots.popLast()
             let restored = last.matchedInput
             let shift = restored.count
+            for i in syllableLockSnapshots.indices {
+                syllableLockSnapshots[i].prefixLength += shift
+            }
             let existingSamples = touchSamples
             rawInput = restored + rawInput
             if !existingSamples.isEmpty || !snap.removedTouchSamples.isEmpty {
@@ -290,8 +441,19 @@ public final class InputSession {
                 touchSamples = merged
             }
             refresh()
+        } else if let lockSnap = syllableLockSnapshots.last,
+                  rawInput.count >= lockSnap.prefixLength + lockSnap.insertedLength,
+                  rawInput.count - (lockSnap.prefixLength + lockSnap.insertedLength) <= lockSnap.remainingCountAfterLock {
+            // 九鍵點選讀音鎖定後緊接按退格（或已刪完後續新敲數字）：一鍵撤銷該次讀音鎖定並還原原始數字串
+            _ = syllableLockSnapshots.popLast()
+            let chars = Array(rawInput)
+            let prefix = String(chars[0..<lockSnap.prefixLength])
+            let suffix = String(chars[(lockSnap.prefixLength + lockSnap.insertedLength)..<chars.count])
+            rawInput = prefix + lockSnap.originalDigits + suffix
+            refresh()
         } else if !rawInput.isEmpty {
             rawInput.removeLast()
+            syllableLockSnapshots.removeAll { $0.prefixLength + $0.insertedLength > rawInput.count }
             refresh()
         } else if let last = selectedSegments.popLast() {
             // 兜底：若無對應快照，仍撤銷上一次選詞並恢復其拼音
@@ -341,6 +503,11 @@ public final class InputSession {
                 schedulePredictions(after: lastCommittedTraditional, removing: nil)
             }
             return
+        }
+
+        // 若正處於九鍵「選拼音」輪換預覽態，點選候選詞時先將該高亮拼音寫入鎖定狀態，使其與 candidate.matchedInput 精準對齊且支援退格撤銷
+        if let highlightedOpt = activeHighlightedSyllableOption {
+            _ = materializeSyllableLock(highlightedOpt)
         }
 
         // 背景查詢尚未追上時，畫面上的候選可能對應舊輸入（如剛刪過字）：先取得最新候選，
@@ -416,6 +583,14 @@ public final class InputSession {
                 touchSamples = shifted
             }
             rawInput.removeFirst(consumed)
+            syllableLockSnapshots = syllableLockSnapshots.compactMap { snap in
+                guard snap.prefixLength >= consumed else { return nil }
+                var shifted = snap
+                shifted.prefixLength -= consumed
+                return shifted
+            }
+            isSelectingSyllable = false
+            highlightedSyllableIndex = 0
             segmentSnapshots.append(
                 SelectedSegmentSnapshot(
                     remainingInputCountAtSelection: rawInput.count,
@@ -427,10 +602,14 @@ public final class InputSession {
         }
     }
 
-    /// 空格：組字中選首選，否則輸出空格。
+    /// 空格：九鍵選拼音聚焦態下鎖定當前高亮讀音；一般組字中選首選；否則輸出空格。
     public func space() {
         if isComposing {
-            commitBest()
+            if isSelectingSyllable, highlightedSyllableIndex < syllableOptions.count {
+                selectSyllableOption(syllableOptions[highlightedSyllableIndex])
+            } else {
+                commitBest()
+            }
         } else {
             canUndoLastCommitMemory = false
             clearPredictions()
@@ -439,13 +618,12 @@ public final class InputSession {
         }
     }
 
-    /// 回車：組字中按原文上屏拼音（若含「´」聲調標記則將重音移至正確主元音位置，如 `thaon´` → `tháon`），否則換行。
+    /// 回車：組字中按原文上屏拼音（若含「´」聲調標記則將重音移至正確主元音位置，如 `thaon´` → `tháon`；九鍵組字時輸出對應拼音字母），否則換行。
     public func returnKey() {
         canUndoLastCommitMemory = false
         if isComposing {
             let committedSegments = selectedSegments
-            let activeScheme = (engine as? NaviLexiconEngine)?.options.scheme ?? .wugniu
-            let literalTail = Wugniu.formatRawInputWithTone(rawInput, scheme: activeScheme)
+            let literalTail = resolvedComposingRomanizationTail()
             lastCommittedTraditional = ""
             commit(preeditSelectedText + literalTail)
             if !committedSegments.isEmpty {
@@ -466,8 +644,7 @@ public final class InputSession {
         canUndoLastCommitMemory = false
         if isComposing {
             let committedSegments = selectedSegments
-            let activeScheme = (engine as? NaviLexiconEngine)?.options.scheme ?? .wugniu
-            let formattedRaw = Wugniu.formatRawInputWithTone(rawInput, scheme: activeScheme)
+            let formattedRaw = resolvedComposingRomanizationTail()
             let literalTail = formattedRaw + "\n"
             let text = preeditSelectedText + formattedRaw + "\n"
             lastCommittedTraditional = ""
@@ -509,6 +686,7 @@ public final class InputSession {
         guard usesAsyncLookup, !suffix.isEmpty else { return }
         let prospectiveInput = rawInput + suffix
         let limit = candidateLimit
+        let context = activeComposingContext
         var samples = touchSamples
         if let touchSample, suffix.count == 1 {
             samples[rawInput.count] = touchSample
@@ -519,13 +697,13 @@ public final class InputSession {
         let expectedGen = lookupGeneration
         engineQueue.async {
             guard box.latestGeneration == expectedGen, !box.hasPendingQuery else { return }
-            if box.matchingPrefetch(input: prospectiveInput, limit: limit, samples: capturedSamples) != nil {
+            if box.matchingPrefetch(input: prospectiveInput, limit: limit, samples: capturedSamples, context: context) != nil {
                 return
             }
             let result = NaviSignpost.measure("prefetch") {
-                engine.lookupCandidates(prospectiveInput, limit: limit, touchSamples: capturedSamples)
+                engine.lookupCandidates(prospectiveInput, limit: limit, touchSamples: capturedSamples, composingContext: context)
             }
-            box.storePrefetch(result, input: prospectiveInput, limit: limit, samples: capturedSamples)
+            box.storePrefetch(result, input: prospectiveInput, limit: limit, samples: capturedSamples, context: context)
         }
     }
 
@@ -565,12 +743,47 @@ public final class InputSession {
         lookupBox.clearPrefetch()
         rawInput = ""
         segmentSnapshots.removeAll(keepingCapacity: true)
+        syllableLockSnapshots.removeAll(keepingCapacity: true)
         selectedSegments = []
         candidates = []
+        syllableOptions = []
+        if hasSyllableOptions { hasSyllableOptions = false }
+        isSelectingSyllable = false
+        highlightedSyllableIndex = 0
         preeditReading = ""
     }
 
+    /// 當宿主輸入框在外部被清空（例如用戶點擊搜尋框右側 `×` 清除鈕或切換至空白欄位）時，同步重置組字與標記狀態，不再向宿主回寫多餘的空 `markedText`。
+    public func handleExternalHostClear() {
+        isMarking = false
+        lastMarkedText = ""
+        deferredCommitBuffer = nil
+        canUndoLastCommitMemory = false
+        lastCommittedTraditional = ""
+        touchSamples.removeAll(keepingCapacity: true)
+        reset()
+    }
+
     // MARK: - Private
+
+    private func resolvedComposingRomanizationTail() -> String {
+        let activeScheme = (engine as? NaviLexiconEngine)?.options.scheme ?? .wugniu
+        let hasT9Digits = rawInput.contains { ("2"..."9").contains($0) }
+        if hasT9Digits {
+            ensureFreshCandidates()
+            let resolved = preeditReading
+                .replacingOccurrences(of: " ", with: "")
+                .replacingOccurrences(of: "'", with: "")
+            if !resolved.isEmpty {
+                return resolved
+            }
+        }
+        if !syllableLockSnapshots.isEmpty {
+            return Wugniu.formatRawInputWithTone(rawInput, scheme: activeScheme)
+                .replacingOccurrences(of: "'", with: "")
+        }
+        return Wugniu.formatRawInputWithTone(rawInput, scheme: activeScheme)
+    }
 
     private func commitBest() {
         ensureFreshCandidates()
@@ -617,6 +830,22 @@ public final class InputSession {
         }
     }
 
+    private func applySyllableOptions(_ options: [SyllableOption]) {
+        if syllableOptions != options {
+            syllableOptions = options
+        }
+        let nonEmpty = !options.isEmpty
+        if hasSyllableOptions != nonEmpty {
+            hasSyllableOptions = nonEmpty
+        }
+        if options.isEmpty {
+            isSelectingSyllable = false
+            highlightedSyllableIndex = 0
+        } else if highlightedSyllableIndex >= options.count {
+            highlightedSyllableIndex = 0
+        }
+    }
+
     private func refresh() {
         lookupGeneration &+= 1
         lookupBox.setLatestGeneration(lookupGeneration)
@@ -624,22 +853,30 @@ public final class InputSession {
             preeditReading = ""
             syncMarkedText()
             candidates = []
+            applySyllableOptions([])
             appliedGeneration = lookupGeneration
             return
         }
+        let queryInput = effectiveLookupInput
+        let preservesSyllableBar = (activeHighlightedSyllableOption != nil)
+        let querySamples = preservesSyllableBar ? [:] : touchSamples
+        let context = activeComposingContext
         // 按下瞬間已預熱完成時，主線程直接 O(1) 無鎖命中完整結果：同一幀內一次性同步更新精確分詞與候選列，消除「先變拼音、慢一幀才跳候選」的兩段式延遲
-        if let hit = lookupBox.matchingPrefetch(input: rawInput, limit: candidateLimit, samples: touchSamples) {
-            preeditReading = hit.preedit ?? (usesAsyncLookup ? engine.fastPreeditDisplay(for: rawInput) : engine.preeditDisplay(for: rawInput))
+        if let hit = lookupBox.matchingPrefetch(input: queryInput, limit: candidateLimit, samples: querySamples, context: context) {
+            preeditReading = hit.preedit ?? (usesAsyncLookup ? engine.fastPreeditDisplay(for: queryInput) : engine.preeditDisplay(for: queryInput))
             syncMarkedText()
             candidates = hit.candidates
+            if !preservesSyllableBar {
+                applySyllableOptions(hit.syllableOptions)
+            }
             appliedGeneration = lookupGeneration
             return
         }
         // 預熱尚未完成或極速連打時，拼音與暫定文字立即以純記憶體分詞更新（不搶詞庫鎖、不查 SQLite），確保主線程零阻塞
         if usesAsyncLookup {
-            preeditReading = engine.fastPreeditDisplay(for: rawInput)
+            preeditReading = engine.fastPreeditDisplay(for: queryInput)
         } else {
-            preeditReading = engine.preeditDisplay(for: rawInput)
+            preeditReading = engine.preeditDisplay(for: queryInput)
         }
         syncMarkedText()
 
@@ -652,13 +889,20 @@ public final class InputSession {
 
     /// 同步查詢當前輸入並套用。
     private func applyLookupNow() {
-        let result = lookupBox.matchingPrefetch(input: rawInput, limit: candidateLimit, samples: touchSamples)
-            ?? engine.lookupCandidates(rawInput, limit: candidateLimit, touchSamples: touchSamples)
+        let queryInput = effectiveLookupInput
+        let preservesSyllableBar = (activeHighlightedSyllableOption != nil)
+        let querySamples = preservesSyllableBar ? [:] : touchSamples
+        let context = activeComposingContext
+        let result = lookupBox.matchingPrefetch(input: queryInput, limit: candidateLimit, samples: querySamples, context: context)
+            ?? engine.lookupCandidates(queryInput, limit: candidateLimit, touchSamples: querySamples, composingContext: context)
         if let preedit = result.preedit, !rawInput.isEmpty, preedit != preeditReading {
             preeditReading = preedit
             syncMarkedText()
         }
         candidates = result.candidates
+        if !preservesSyllableBar {
+            applySyllableOptions(result.syllableOptions)
+        }
         appliedGeneration = lookupGeneration
     }
 
@@ -682,6 +926,9 @@ public final class InputSession {
             syncMarkedText()
         }
         candidates = result.candidates
+        if activeHighlightedSyllableOption == nil {
+            applySyllableOptions(result.syllableOptions)
+        }
         appliedGeneration = generation
     }
 
@@ -742,7 +989,7 @@ public final class InputSession {
         }
         let box = lookupBox
         engineQueue.async { [weak self] in
-            // 若排隊期間用戶已按下新字母，直接跳過過時的聯想查詢與向量解碼，讓新按鍵查詞零等待執行
+            // 若排隊期間用戶已按下新字母，直接跳過過時的聯想查詢，讓新按鍵查詞零等待執行
             guard box.latestGeneration == generation else { return }
             var preds = NaviSignpost.measure("predict") { engine.predictions(after: context, limit: 24) }
             guard box.latestGeneration == generation else { return }
@@ -785,11 +1032,14 @@ public final class InputSession {
 
     /// 背景查詢：透過 `lookupBox.pendingQuery` 自動將排隊期間的多鍵輸入折疊為最新一鍵，跑完立即經主線程 RunLoop 套用。
     private func scheduleLookup() {
+        let queryInput = effectiveLookupInput
+        let querySamples = (activeHighlightedSyllableOption != nil) ? [:] : touchSamples
         lookupBox.setPendingQuery(
             generation: lookupGeneration,
-            input: rawInput,
+            input: queryInput,
             limit: candidateLimit,
-            samples: touchSamples
+            samples: querySamples,
+            context: activeComposingContext
         )
         guard !lookupInFlight else { return }
         lookupInFlight = true
@@ -799,11 +1049,11 @@ public final class InputSession {
             var latestResult: (result: LookupResult, generation: Int)?
             while let query = box.takePendingQuery() {
                 let result: LookupResult
-                if let hit = box.matchingPrefetch(input: query.input, limit: query.limit, samples: query.samples) {
+                if let hit = box.matchingPrefetch(input: query.input, limit: query.limit, samples: query.samples, context: query.context) {
                     result = hit
                 } else {
                     result = NaviSignpost.measure("lookup") {
-                        engine.lookupCandidates(query.input, limit: query.limit, touchSamples: query.samples)
+                        engine.lookupCandidates(query.input, limit: query.limit, touchSamples: query.samples, composingContext: query.context)
                     }
                 }
                 box.store(result, generation: query.generation)
@@ -864,6 +1114,7 @@ private final class LookupResultBox: @unchecked Sendable {
         let input: String
         let limit: Int
         let samples: [Int: KeyTouchSample]
+        let context: String?
     }
 
     private let lock = NSLock()
@@ -871,7 +1122,7 @@ private final class LookupResultBox: @unchecked Sendable {
     private var latestScheduled = 0
     private var result: LookupResult?
     private var pendingQuery: PendingQuery?
-    private var prefetched: (input: String, limit: Int, samples: [Int: KeyTouchSample], result: LookupResult)?
+    private var prefetched: (input: String, limit: Int, samples: [Int: KeyTouchSample], context: String?, result: LookupResult)?
 
     var latestGeneration: Int {
         lock.withLock { latestScheduled }
@@ -890,10 +1141,10 @@ private final class LookupResultBox: @unchecked Sendable {
         }
     }
 
-    func setPendingQuery(generation: Int, input: String, limit: Int, samples: [Int: KeyTouchSample]) {
+    func setPendingQuery(generation: Int, input: String, limit: Int, samples: [Int: KeyTouchSample], context: String?) {
         lock.withLock {
             latestScheduled = generation
-            pendingQuery = PendingQuery(generation: generation, input: input, limit: limit, samples: samples)
+            pendingQuery = PendingQuery(generation: generation, input: input, limit: limit, samples: samples, context: context)
         }
     }
 
@@ -913,18 +1164,19 @@ private final class LookupResultBox: @unchecked Sendable {
         }
     }
 
-    func storePrefetch(_ result: LookupResult, input: String, limit: Int, samples: [Int: KeyTouchSample]) {
+    func storePrefetch(_ result: LookupResult, input: String, limit: Int, samples: [Int: KeyTouchSample], context: String?) {
         lock.withLock {
-            self.prefetched = (input, limit, samples, result)
+            self.prefetched = (input, limit, samples, context, result)
         }
     }
 
-    func matchingPrefetch(input: String, limit: Int, samples: [Int: KeyTouchSample]) -> LookupResult? {
+    func matchingPrefetch(input: String, limit: Int, samples: [Int: KeyTouchSample], context: String?) -> LookupResult? {
         lock.withLock {
             guard let prefetched,
                   prefetched.input == input,
                   prefetched.limit == limit,
-                  prefetched.samples == samples else {
+                  prefetched.samples == samples,
+                  prefetched.context == context else {
                 return nil
             }
             return prefetched.result

@@ -1,12 +1,12 @@
 # Navi 詞庫源數據與建置說明（`Data/`）
 
-本目錄存放編譯 `navi.sqlite`（Schema v3）所需的上游語料與本專案人工校對補充表：
+本目錄存放編譯 26 鍵主詞庫 `navi.sqlite`（Schema v4）與獨立九鍵詞庫 `navi_t9.sqlite`（Schema v2）所需的上游語料與本專案人工校對補充表：
 
 - `Data/sources/wugniu/`：吳語學堂上海話詞典源表、老派單字表（吳飛得，2019）與 `wuphin` 熟語／地名／詞表
 - `Data/sources/rime/`：`NGLI/rime-wugniu_zaonhe`、`wugniu/rime-yahwe_zaonhe`、`rime/rime-luna-pinyin`、`rime/rime-essay`
 - `Data/sources/opencc/`：`BYVoid/OpenCC` 繁轉簡字符與短語映射表
 - `Data/sources/siaukasan/simp_trad_overrides.json`：滬語專用繁簡轉換例外（如區分「箇」與「个」、保留「睏」）
-- `Data/extra/`：Navi 人工審核補充詞表（`lexicon.tsv`）、虛詞正字法異寫表（`function_words.tsv`）、讀音修正表（`reading_overrides.tsv`）與滬語常用口語詞加權表（`wu_colloquial_boost.txt`）
+- `Data/extra/`：Navi 人工審核補充詞表（`lexicon.tsv`）、虛詞正字法異寫表（`function_words.tsv`）、讀音修正表（`reading_overrides.tsv`）、文白層次審核表（`strata.tsv`）與滬語常用口語詞加權表（`wu_colloquial_boost.txt`）
 - `Data/domains/`：7 個可選專業領域詞庫源表（`medicine`、`religion`、`names`、`computing`、`science_tech`、`business`、`law`）
 
 ## 建置方式
@@ -15,6 +15,7 @@
 
 ```bash
 python3 Tools/lexicon/build_navi.py
+python3 Tools/lexicon/build_navi_t9.py
 python3 -m unittest discover -s Tools/lexicon
 ```
 

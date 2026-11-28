@@ -64,11 +64,46 @@ struct KeyHitAreaTests {
         let shiftColumns = columns(shiftRow)
         let shiftIndex = try #require(shiftRow.firstIndex { $0.action == .shift })
         #expect(abs(shiftColumns[shiftIndex].visualMinX - bottom[0].visualMinX) < 0.001)
-        #expect(abs(shiftColumns[shiftIndex].visualWidth - bottom[0].visualWidth) < 0.001)
+        // 底列 123 鍵與其右側 Emoji 鍵均為正方形（寬 == keyHeight），兩者大小完全相同
+        #expect(abs(bottom[0].visualWidth - theme.keyHeight) < 0.001)
+        let emojiIdx = try #require(rows[3].firstIndex { $0.id == "bottom.emoji" && $0.action == .emojiKeyboard })
+        #expect(abs(bottom[emojiIdx].visualWidth - theme.keyHeight) < 0.001)
         let deleteRow = try #require(rows.first { $0.contains { $0.action == .delete } })
         let deleteColumns = columns(deleteRow)
         let deleteIndex = try #require(deleteRow.firstIndex { $0.action == .delete })
         #expect(abs(deleteColumns[deleteIndex].visualMinX + deleteColumns[deleteIndex].visualWidth - (totalWidth - theme.horizontalPadding)) < 0.001)
+    }
+
+    @Test func dvorakCommaLeftOfPHasConstantHitAreaAndExcludesTypoCorrection() throws {
+        let zhRows = KeyboardLayout.make(mode: .letters, showsNextKeyboardKey: false, letters: .dvorak, isEnglish: false).rows
+        let enRows = KeyboardLayout.make(mode: .letters, showsNextKeyboardKey: false, letters: .dvorak, isEnglish: true).rows
+        // Dvorak 首行 p 左邊新增獨立逗號鍵（中文「，」帶半角變體、英文「,」）
+        let commaIdx = try #require(zhRows[0].firstIndex { $0.id == "dvorak.r1.comma" })
+        let pIdx = try #require(zhRows[0].firstIndex { $0.action == .character("p") })
+        #expect(commaIdx + 1 == pIdx)
+        #expect(zhRows[0][commaIdx].action == .character("，"))
+        #expect(zhRows[0][commaIdx].variants == ["，", ","])
+        #expect(zhRows[0][commaIdx].constantHitArea)
+        #expect(enRows[0][commaIdx].action == .character(","))
+        #expect(enRows[0][commaIdx].variants.isEmpty)
+        #expect(enRows[0][commaIdx].constantHitArea)
+
+        // 恆定對稱觸發區：不吞併左側留白，左右各擴展半個標準間距
+        let cols = columns(zhRows[0])
+        let commaCol = cols[commaIdx]
+        #expect(abs(commaCol.leadingInset - theme.keySpacing * 0.5) < 0.001)
+        #expect(abs(commaCol.trailingInset - theme.keySpacing * 0.5) < 0.001)
+        #expect(commaCol.hitMinX > 0)
+
+        // 不參與糾錯算法：KeyAmbiguityResolver 僅含 26 個英文字母，不含該逗號鍵
+        let r = try resolver(.dvorak)
+        #expect(r.keys.count == 26)
+        #expect(!r.keys.contains { $0.character == "，" || $0.character == "," })
+        let pCenter = try #require(r.center(of: "p"))
+        let commaCenter = CGPoint(x: commaCol.visualMinX + commaCol.visualWidth * 0.5, y: pCenter.y)
+        let nearCommaInP = CGPoint(x: pCenter.x + (commaCenter.x - pCenter.x) * 0.45, y: pCenter.y)
+        #expect(r.alternative(for: "p", at: nearCommaInP) != "，")
+        #expect(r.alternative(for: "p", at: nearCommaInP) != ",")
     }
 
     @Test func qwertyShiftAndDeleteHaveLargerInnerGaps() {
@@ -85,7 +120,8 @@ struct KeyHitAreaTests {
         let bottom = columns(layout.rows[3])
         let firstRow = columns(layout.rows[0])
         #expect(abs(row[0].visualMinX - bottom[0].visualMinX) < 0.001)
-        #expect(abs(row[0].visualWidth - bottom[0].visualWidth) < 0.001)
+        #expect(abs(bottom[0].visualWidth - theme.keyHeight) < 0.001)
+        #expect(abs(bottom[1].visualWidth - theme.keyHeight) < 0.001)
         #expect(abs(row.last!.visualMinX + row.last!.visualWidth - (totalWidth - theme.horizontalPadding)) < 0.001)
         #expect(row[1].visualWidth > firstRow[0].visualWidth)
         #expect(row[1].visualMinX - (row[0].visualMinX + row[0].visualWidth) > theme.keySpacing)
@@ -523,41 +559,37 @@ struct CandidatePanelPartitionTests {
 
 @MainActor
 struct KeyboardModeBehaviorTests {
-    @Test func keyDarkeningReleasesImmediatelyAfterNormalHoldAndHoldsSubFrameTap() async throws {
+    @Test func keyDarkeningReleasesImmediatelyAfterNormalHoldAndHoldsSubFrameTap() {
         let state = KeyPressState()
-        let now = ProcessInfo.processInfo.systemUptime
-        // 真機手指正常按壓（>= 18ms）：抬手瞬間 0ms 立即回彈熄滅，不掛任何延遲計時器
-        state.pressDown(at: now)
-        state.releaseUp(at: now + 0.035)
+        // 點一下即按下、抬起瞬間 0ms 立即還原，無任何延遲計時器殘留
+        state.pressDown()
+        #expect(state.isPressed)
+        state.releaseUp()
         #expect(!state.isPressed)
 
-        // 同幀極短點按（< 18ms，如模擬器觸控板輕拍）：短暫保留閃現後自動熄滅
-        state.pressDown(at: now + 0.10)
-        state.releaseUp(at: now + 0.101)
-        #expect(state.isPressed)
-        for _ in 0..<50 where state.isPressed {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        state.pressDown()
+        state.releaseUp()
         #expect(!state.isPressed)
     }
 
     @Test func repeatedPressDoesNotClearPendingVisualFeedback() {
         let state = KeyPressState()
-        let now = ProcessInfo.processInfo.systemUptime
-        state.pressDown(at: now)
-        state.releaseUp(at: now + 0.002)
-        state.pressDown(at: now + 0.005)
-        #expect(state.isPressed) // 第二次仍按住，不可被第一次抬起清除。
-        state.releaseUp(at: now + 0.040)
+        state.pressDown()
+        state.releaseUp()
+        state.pressDown()
+        #expect(state.isPressed)
+        state.releaseUp()
         #expect(!state.isPressed)
     }
 
     @Test func rapidKeyChangesDoNotEraseUnrenderedPress() {
         let model = KeyboardViewModel(session: InputSession())
         model.setKeyPressed(row: 0, col: 0)
-        model.setKeyReleased(row: 0, col: 0)
-        model.setKeyPressed(row: 0, col: 1)
         #expect(model.pressState(row: 0, col: 0).isPressed)
+        model.setKeyReleased(row: 0, col: 0)
+        #expect(!model.pressState(row: 0, col: 0).isPressed)
+        model.setKeyPressed(row: 0, col: 1)
+        #expect(!model.pressState(row: 0, col: 0).isPressed)
         #expect(model.pressState(row: 0, col: 1).isPressed)
         model.clearAllKeyPressStates()
     }
@@ -575,7 +607,10 @@ struct KeyboardModeBehaviorTests {
         model.handle(.character(","))
         #expect(output.text == "a,")
         #expect(session.candidates.isEmpty && !session.isComposing)
-        #expect(model.layout.rows[3].contains { $0.action == .character(",") })
+        #expect(model.layout.rows[3].contains { $0.action == .emojiKeyboard })
+        model.letterLayout = .dvorak
+        #expect(model.layout.rows[0].contains { $0.id == "dvorak.r1.comma" && $0.action == .character(",") })
+        model.letterLayout = .qwerty
         model.toggleScript()
         #expect(!model.isEnglish && model.script == .traditional)
     }
@@ -632,9 +667,11 @@ struct KeyboardModeBehaviorTests {
             #expect(k.action == .character(k.variants[0]))
         }
         let letters = KeyboardLayout.make(mode: .letters, showsNextKeyboardKey: false)
-        #expect(letters.rows[3].first { $0.id == "bottom.comma" }?.variants == ["，", ","])
-        let english = KeyboardLayout.make(mode: .letters, showsNextKeyboardKey: false, isEnglish: true)
-        #expect(english.rows[3].first { $0.id == "bottom.comma" }?.variants == [])
+        #expect(letters.rows[3].first { $0.id == "bottom.emoji" }?.action == .emojiKeyboard)
+        let dvorakZh = KeyboardLayout.make(mode: .letters, showsNextKeyboardKey: false, letters: .dvorak, isEnglish: false)
+        #expect(dvorakZh.rows[0].first { $0.id == "dvorak.r1.comma" }?.variants == ["，", ","])
+        let dvorakEn = KeyboardLayout.make(mode: .letters, showsNextKeyboardKey: false, letters: .dvorak, isEnglish: true)
+        #expect(dvorakEn.rows[0].first { $0.id == "dvorak.r1.comma" }?.variants == [])
     }
 
     @Test func secondaryMenuKeepsOrderAndStaysInBounds() {
@@ -730,13 +767,10 @@ struct KeyboardModeBehaviorTests {
 
     @Test func renderedReleasedKeyClearsImmediatelyWhenNextKeyIsPressed() {
         let model = KeyboardViewModel(session: InputSession())
-        let now = ProcessInfo.processInfo.systemUptime
-        model.setKeyPressed(row: 0, col: 0, at: now)
-        // 極短點按剛放開時短暫保留閃現
-        model.setKeyReleased(row: 0, col: 0, at: now + 0.005)
-        #expect(model.pressState(row: 0, col: 0).isPressed)
-        // 超過 10ms 後連打按下下一顆鍵，舊鍵立即回彈熄滅，不留殘影
-        model.setKeyPressed(row: 0, col: 1, at: now + 0.015)
+        model.setKeyPressed(row: 0, col: 0)
+        model.setKeyReleased(row: 0, col: 0)
+        #expect(!model.pressState(row: 0, col: 0).isPressed)
+        model.setKeyPressed(row: 0, col: 1)
         #expect(!model.pressState(row: 0, col: 0).isPressed)
         #expect(model.pressState(row: 0, col: 1).isPressed)
     }

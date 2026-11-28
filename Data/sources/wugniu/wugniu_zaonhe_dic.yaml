@@ -292,15 +292,15 @@
 弁	bi
 坒	bi
 薇	bi
-咪	mhi
-眯	mhi
-𡬍	mhi
-秘	mhi	1%
-勉	mhi
+咪	mí
+眯	mí
+𡬍	mí
+秘	mí	1%
+勉	mí
 謎	mi
 迷	mi
 糜	mi
-糜	mhi
+糜	mí
 彌	mi
 麋	mi
 米	mi
@@ -427,7 +427,7 @@
 靛	di
 滇	di
 㼭	di
-你	nhi
+你	ní
 黎	li
 犁	li
 離	li
@@ -454,7 +454,7 @@
 理	li
 鯉	li
 俚	li
-俚	lhi
+俚	lí
 娌	li
 澧	li
 醴	li
@@ -674,20 +674,23 @@
 鍵	ji
 腱	ji
 揵	ji
-拈	kni
-粘	kni
-攆	kni
-捻	kni
-碾	kni
-研	kni
-妍	kni
-抳	kni
+拈	gní
+粘	gní
+粘	gni
+粘	tsóe	85%
+攆	gní
+捻	gní
+碾	gní
+研	gní
+研	gni
+妍	gní
+抳	gní
 泥	gni
 倪	gni
 霓	gni
 尼	gni
 呢	gni
-呢	kni
+呢	gní
 妮	gni
 伲	gni
 擬	gni
@@ -944,8 +947,8 @@
 伏	bu
 孵	bu
 䈬	bu
-母	mhu
-拇	mhu
+母	mú
+拇	mú
 模	mu
 牡	mu
 暮	mu
@@ -1047,17 +1050,17 @@
 大	du
 糯	nu
 奴	nu
-奴	nhu
+奴	nú
 努	nu
 怒	nu
 弩	nu
 駑	nu
-駑	nhu
+駑	nú
 孥	nu
-孥	nhu
-嚕	lhu
-攎	lhu
-櫓	lhu
+孥	nú
+嚕	lú
+攎	lú
+櫓	lú
 羅	lu
 鑼	lu
 籮	lu
@@ -1077,10 +1080,10 @@
 鱸	lu
 轤	lu
 魯	lu
-魯	lhu
+魯	lú
 虜	lu
 擄	lu
-擼	lhu
+擼	lú
 鹵	lu
 滷	lu
 路	lu
@@ -1198,7 +1201,7 @@
 苦	khu
 褲	khu
 我	ngu
-我	nku
+我	ngú
 蛾	ngu
 鵝	ngu
 俄	ngu
@@ -1458,9 +1461,9 @@
 牌	ba
 稗	ba
 敗	ba
-媽	mha
+媽	má
 馬	ma
-馬	mha
+馬	má
 瑪	ma
 罵	ma
 埋	ma
@@ -1481,17 +1484,17 @@
 埭	da
 汏	da
 䈆	da
-拿	nha	0%
-那	nha
+拿	ná	0%
+那	ná
 拿	na
-挪	nha
+挪	ná
 哪	na
-哪	nha
+哪	ná
 奶	na
-奶	nha
+奶	ná
 艿	na
 㑚	na	90000
-拉	lha
+拉	lá
 喇	la
 垃	la
 賴	la
@@ -1574,11 +1577,11 @@
 懈	ga	0%
 解	ga
 捱	nga
-捱	nka
+捱	ngá
 砑	nga
-砑	nka
+砑	ngá
 𧻲	nga
-𧻲	nka
+𧻲	ngá
 牙	nga
 芽	nga
 蚜	nga
@@ -1709,7 +1712,7 @@
 琶	bo
 耙	bo
 䶕	bo
-嬤	mho
+嬤	mó
 麻	mo
 馬	mo
 碼	mo
@@ -1717,7 +1720,7 @@
 螞	mo
 罵	mo
 魔	mo
-磨	mho
+磨	mó
 蘑	mo
 摩	mo
 摹	mo
@@ -1727,7 +1730,7 @@
 慕	mo
 募	mo
 幕	mo
-拿	nho
+拿	nó
 拿	no
 挪	no
 哪	no	0%
@@ -1848,10 +1851,10 @@
 鮑	bau
 雹	bau
 爮	bau
-貓	mhau
+貓	máu
 貓	mau	1%
 毛	mau
-毛	mhau
+毛	máu
 髦	mau
 牦	mau
 氂	mau
@@ -1908,8 +1911,8 @@
 瑙	nau
 鬧	nau
 淖	nau
-撈	lhau
-嘮	lhau
+撈	láu
+嘮	láu
 勞	lau
 癆	lau
 牢	lau
@@ -2082,7 +2085,7 @@
 嫖	biau
 剽	biau
 鰾	biau
-瞄	mhiau	0%
+瞄	miáu
 瞄	miau
 苗	miau
 描	miau
@@ -2118,10 +2121,10 @@
 迢	diau
 掉	diau
 笤	diau
-撩	lhiau
+撩	liáu
 撩	liau
-尥	lhiau
-摷	lhiau
+尥	liáu
+摷	liáu
 燎	liau
 聊	liau
 僚	liau
@@ -2131,7 +2134,7 @@
 寥	liau
 繚	liau
 了	liau
-了	lhiau
+了	liáu
 瞭	liau
 潦	liau
 蓼	liau
@@ -2190,8 +2193,8 @@
 轎	jiau
 翹	jiau
 撟	jiau
-鳥	kniau
-尿	kniau
+鳥	gniáu
+尿	gniáu
 饒	gniau
 橈	gniau
 蟯	gniau
@@ -2298,9 +2301,9 @@
 逗	deu
 痘	deu
 讀	deu	0%
-𠞭	lheu
+𠞭	léu
 摟	leu
-摟	lheu
+摟	léu
 樓	leu
 僂	leu
 婁	leu
@@ -2400,7 +2403,7 @@
 跔	geu
 藕	ngeu
 偶	ngeu
-偶	nkeu
+偶	ngéu
 耦	ngeu
 齁	héu
 呴	heu
@@ -2428,7 +2431,7 @@
 慪	eu
 謬	mieu
 丟	tiéu
-溜	lhieu
+溜	liéu
 流	lieu
 琉	lieu
 劉	lieu
@@ -2438,7 +2441,7 @@
 硫	lieu
 柳	lieu
 遛	lieu
-遛	lhieu
+遛	liéu
 餾	lieu
 瀏	lieu
 綹	lieu
@@ -2479,8 +2482,8 @@
 咎	jieu
 柩	jieu
 毬	jieu
-妞	knieu
-扭	knieu
+妞	gniéu
+扭	gniéu
 牛	gnieu
 紐	gnieu
 鈕	gnieu
@@ -2592,11 +2595,12 @@
 辦	be
 掊	be
 𨂝	be
-每	mhe
-蠻	mhe
+每	mé
+每	me	5%
+蠻	mé
 蠻	me
-美	mhe
-鎂	mhe
+美	mé
+鎂	mé
 梅	me
 枚	me
 媒	me
@@ -2724,8 +2728,8 @@
 蛋	de
 憚	de
 啖	de
-乃	nhe
-拿	nhe
+乃	né
+拿	né
 乃	ne
 餒	ne
 內	ne
@@ -2735,7 +2739,7 @@
 奈	ne
 難	ne
 鼐	ne
-鼐	nhe
+鼐	né
 雷	le
 蕾	le
 鐳	le
@@ -3132,7 +3136,7 @@
 段	doe
 緞	doe
 篿	doe
-囡	nhoe	1000
+囡	nóe	1000
 囡	noe	1000
 男	noe
 南	noe
@@ -3396,7 +3400,7 @@
 䟒	jioe
 䠰	jioe
 原	gnioe
-原	knioe
+原	gnióe
 源	gnioe
 元	gnioe
 願	gnioe
@@ -3569,12 +3573,12 @@
 戧	tshian
 強	jian
 𠼢	jian
-孃	knian	1%
+孃	gnián	1%
 孃	gnian
-仰	knian
+仰	gnián
 仰	gnian
 娘	gnian
-娘	knian
+娘	gnián
 釀	gnian
 讓	gnian
 嚷	gnian
@@ -3726,12 +3730,12 @@
 趤	daon
 婸	daon
 囊	naon
-囊	nhaon
+囊	náon
 攮	naon
 曩	naon
-曩	nhaon
+曩	náon
 瓤	naon
-誏	lhaon
+誏	láon
 郎	laon
 廊	laon
 狼	laon
@@ -3914,8 +3918,8 @@
 盆	ben
 笨	ben
 坌	ben
-悶	mhen
-猛	mhen	1%
+悶	mén
+猛	mén	1%
 門	men
 捫	men
 懣	men
@@ -3991,9 +3995,9 @@
 鄧	den
 嫩	nen
 能	nen
-掄	lhen
-楞	lhen
-扔	lhen
+掄	lén
+楞	lén
+扔	lén
 刃	len	5%
 侖	len
 崙	len
@@ -4240,18 +4244,18 @@
 萍	bin
 並	bin
 病	bin
-閩	mhin
-閔	mhin
-敏	mhin
-皿	mhin
-抿	mhin
-鳴	mhin
-脗	mhin
+閩	mín
+閔	mín
+敏	mín
+皿	mín
+抿	mín
+鳴	mín
+脗	mín
 閩	min
 敏	min
 皿	min
 民	min
-憫	mhin
+憫	mín
 泯	min
 珉	min
 岷	min
@@ -4259,13 +4263,13 @@
 名	min
 銘	min
 瞑	min
-瞑	mhin
+瞑	mín
 暝	min
-暝	mhin
+暝	mín
 冥	min
-冥	mhin
+冥	mín
 溟	min
-溟	mhin
+溟	mín
 茗	min
 命	min
 酩	min
@@ -4296,7 +4300,7 @@
 蜓	din
 定	din
 錠	din
-拎	lhin
+拎	lín
 林	lin
 淋	lin
 琳	lin
@@ -4644,10 +4648,10 @@
 篷	bon
 鳳	bon
 埲	bon
-蒙	mhon
+蒙	món
 蒙	mon
 矇	mon
-矇	mhon
+矇	món
 朦	mon
 濛	mon
 檬	mon
@@ -4700,12 +4704,12 @@
 慟	don
 侗	don
 烔	don
-弄	nhon	1%
+弄	nón	1%
 農	non
 膿	non
 齈	non
 儂	non	775056
-弄	lhon	5%
+弄	lón	5%
 弄	lon	40736
 籠	lon
 聾	lon
@@ -4947,7 +4951,7 @@
 跋	baq
 帛	baq
 白	baq
-𧻙	mhaq
+𧻙	maq
 襪	maq
 陌	maq
 脈	maq
@@ -5973,7 +5977,7 @@
 乘	tshen
 乜	ma
 也	ya
-了	lheq
+了	leq
 亍	tshoq
 亓	ji
 亙	ken
@@ -6197,7 +6201,7 @@
 卐	me
 卐	ve
 卒	tsheq
-南	nha
+南	ná
 卟	poq
 卣	yeu
 巵	tsý
@@ -6245,8 +6249,8 @@
 呐	naq
 呔	té
 呔	tha
-呢	nhe
-呢	nheq
+呢	né
+呢	neq
 呣	m
 呣	mh
 呣	meu
@@ -6274,10 +6278,9 @@
 咣	kuáon
 咤	tso
 咦	yi
-咧	lhiq
 咧	liq
 咨	tsý
-咩	mhi
+咩	mí
 咪	mi
 咭	shiq
 咯	kaq
@@ -6309,7 +6312,7 @@
 哦	ngu
 哦	au
 哧	tshaq
-哩	lhi	0%
+哩	lí
 哩	li
 哳	tsaq
 哴	laon
@@ -6322,7 +6325,7 @@
 唊	chi	0%
 唏	shi
 唑	zu
-唔	nh
+唔	nh	15%
 唣	zau
 唪	von
 唬	haq
@@ -6345,21 +6348,21 @@
 啐	tshoe
 啕	dau
 啜	tsheq
-啦	lha
-啦	lhaq	0%
+啦	lá
+啦	laq	0%
 啪	phaq
 啱	nge
 啵	poq
 啶	din
-啷	lhaon
+啷	láon
 啻	sy
 喀	khaq
 喁	gnion
 喈	ka
 喋	tiq
 喏	nau
-喏	nhau
-喏	nhoq
+喏	náu
+喏	noq
 喏	za
 喔	oq
 喖	wu
@@ -6369,7 +6372,7 @@
 喲	yau
 喳	tsha
 喳	tsá
-喵	mhiau
+喵	miáu
 喹	khue
 嘍	leu
 嗄	gha
@@ -6379,7 +6382,7 @@
 嗌	a
 嗌	iq
 嗎	ma
-嗎	mha
+嗎	má
 嗎	mo
 嗑	kheq
 嗑	gheq	0%
@@ -6404,7 +6407,7 @@
 嘓	goq
 嘚	teq
 嘛	ma
-嘛	mha
+嘛	má
 嘜	maq
 嘞	leq
 嘡	daon
@@ -6465,11 +6468,11 @@
 囂	ngau	0%
 囅	tshoe
 囉	lu
-囉	lhu
+囉	lú
 囓	gniq
 囔	naon
 囚	zieu
-囝	nhoe
+囝	nóe
 囝	ci	0%
 囧	cion
 圃	pu
@@ -6596,10 +6599,10 @@
 妗	jin
 妤	yu
 妫	kue
-妳	nhi
+妳	ní
 妾	tshiq
 姆	m
-姆	mhu
+姆	mú
 姒	zy
 姝	sy
 姝	tshy
@@ -6613,7 +6616,7 @@
 娑	su
 娓	vi
 娜	na
-娜	nha
+娜	ná
 娜	nu
 娩	mi
 娼	tshaon
@@ -6649,7 +6652,7 @@
 孓	cioq
 孢	páu
 孫	san
-孬	nhau
+孬	náu
 孬	vau	0%
 孱	ze
 孵	fú
@@ -6809,7 +6812,7 @@
 徘	ba
 徜	zaon
 徠	le
-微	mhi	0%
+微	mí	0%
 微	mi	0%
 徵	tsy	0%
 徼	ciáu
@@ -6824,7 +6827,7 @@
 忭	bi
 忮	tsy
 忸	gnioq
-忸	knieu	0%
+忸	gniéu	0%
 忺	shi
 忻	shín
 忽	hueq
@@ -6871,7 +6874,7 @@
 惴	tsoe
 愀	tshiau
 愆	chí
-愍	mhin
+愍	mín
 愔	ín
 愚	gniu
 愜	chiaq
@@ -6966,7 +6969,7 @@
 拽	tse
 拽	yiq	0%
 拾	ziq	1%
-拿	nhau	0%
+拿	náu	0%
 挈	chiq
 挎	kho
 挎	khú
@@ -6978,7 +6981,7 @@
 挲	su
 挶	jioq
 挹	iq
-挼	lhu
+挼	lú
 挾	kaq
 挾	yaq
 捃	ciun
@@ -7046,7 +7049,7 @@
 摔	se
 摘	tsaq
 摞	lu
-摞	lhu
+摞	lú
 摭	tsaq
 摯	tseq
 摺	la
@@ -7061,7 +7064,7 @@
 撏	zin
 撖	ghe
 撙	tsen
-撚	kni
+撚	gní
 撢	te
 撢	toe	0%
 撣	zoe	0%
@@ -7467,7 +7470,7 @@
 溳	yun
 溳	yon
 溷	wen
-溺	kniau
+溺	gniáu
 溽	gnioq
 溽	zoq
 滁	zy
@@ -7612,7 +7615,7 @@
 燏	yoq
 燔	ve
 燚	yiq
-燜	mhen
+燜	mén
 燠	ioq
 燧	zoe
 燬	hue
@@ -7951,7 +7954,7 @@
 碹	shioe
 確	chiaq
 磆	kueq
-磑	kni
+磑	gní
 磑	nge
 磔	tsaq
 磡	khe
@@ -7975,7 +7978,7 @@
 祚	zu
 祜	wu
 祝	tseu	0%
-祢	nhi
+祢	ní
 祭	tsa
 祲	tsin
 祼	kuoe
@@ -8262,7 +8265,7 @@
 脞	tshu
 脩	siéu
 脯	phu
-脲	kniau
+脲	gniáu
 脶	lu
 腃	jioe
 腆	thi
@@ -8565,7 +8568,7 @@
 螓	zin
 螗	daon
 螟	min
-螟	mhin
+螟	mín
 螠	iq
 螣	den
 螫	seq
@@ -8824,7 +8827,7 @@
 蹊	yi
 蹍	gni
 蹐	tsiq
-蹓	lhieu
+蹓	liéu
 蹕	piq
 蹗	loq
 蹜	soq
@@ -8832,13 +8835,13 @@
 蹢	tiq
 蹣	boe
 蹦	pan
-蹨	kni
+蹨	gní
 蹬	den
 蹭	tshen
 蹯	ve
 蹱	tshon
 蹲	tshen	0%
-蹽	lhiau
+蹽	liáu
 蹾	ten
 躂	daq
 躋	tsí
@@ -9046,7 +9049,7 @@
 銚	diau
 銚	tiau
 銚	yau
-銠	lhau
+銠	láu
 銣	zy
 銦	ín
 銩	tiéu
@@ -9106,7 +9109,7 @@
 鎰	yiq
 鎵	ka
 鎸	ci
-鎿	nhe
+鎿	né
 鏃	tsoq
 鏊	ngau
 鏌	moq
@@ -9231,7 +9234,7 @@
 鞅	ián
 鞔	moe
 鞘	sau
-鞡	lha
+鞡	lá
 鞣	zeu
 鞧	tshiéu
 鞨	gheq
@@ -9471,7 +9474,8 @@
 麽	mu
 黇	thi
 黌	wan
-黏	kni
+黏	gní
+黏	gni
 黕	te
 黝	ieu
 黟	í
@@ -9589,7 +9593,7 @@
 迺	ne
 廼	ne
 庅	mu
-庅	mha
+庅	má
 鄕	shian
 兲	thi
 冭	tha
@@ -9723,7 +9727,7 @@
 氷	pin
 罎	de
 壜	de
-伱	nhi
+伱	ní
 廌	zy
 靑	tshin
 逩	pen
@@ -9731,7 +9735,7 @@
 閙	nau
 录	loq
 艸	tshau
-哶	mhi
+哶	mí
 劒	ci
 劔	ci
 攽	pe
@@ -9856,7 +9860,7 @@
 鱯	wu
 鸘	saon
 邒	din
-卬	knian
+卬	gnián
 邘	yu
 圢	thin
 玐	paq
@@ -9958,8 +9962,8 @@
 佽	tshy
 侘	tsho
 肸	shi
-忞	mhin
-暋	mhin
+忞	mín
+暋	mín
 暋	min
 炌	kha
 炆	men
@@ -10409,8 +10413,8 @@
 渰	i
 渟	din
 湙	yiq
-渼	mhe
-湣	mhin
+渼	mé
+湣	mín
 湑	siu
 溞	sau
 愐	mi
@@ -10423,7 +10427,7 @@
 媞	di
 媓	waon
 媂	di
-媄	mhe
+媄	mé
 媥	phi
 媃	zeu
 矞	yuq
@@ -10504,7 +10508,7 @@
 溹	soq
 滆	keq
 滉	huaon
-溦	mhi
+溦	mí
 溵	in
 滧	yau
 愭	ji
@@ -11000,7 +11004,7 @@
 瞫	sen
 穜	tson
 檽	gnioe
-瀼	nhaon
+瀼	náon
 瀼	gnian
 孅	tshin
 纕	gnian
@@ -11019,9 +11023,9 @@
 灬	piau
 厃	yi
 廈	sa
-渳	mhi
-攞	lhu
-儾	nhaon
+渳	mí
+攞	lú
+儾	náon
 党	taon
 佢	jiu
 据	ciu
@@ -11074,12 +11078,12 @@
 𢱤	son
 拏	na	0%
 拏	no	0%
-拏	nhe
-拏	nhau	0%
+拏	né
+拏	náu	0%
 挐	na	0%
 挐	no	0%
-挐	nhe
-挐	nhau	0%
+挐	né
+挐	náu	0%
 挐	zy	0%
 栖	si
 詉	na
@@ -11201,7 +11205,7 @@
 一將	iq tsián
 一幫子人	iq páon tsy gnin
 一念	iq gni
-一拉	iq lha
+一拉	iq lá
 一提	iq di
 一搶	iq tshian
 一撮	iq tsheq
@@ -11228,7 +11232,7 @@
 一江	iq káon
 一沰涎唾	iq toq ze thu
 一波	iq pú
-一溜	iq lhieu
+一溜	iq liéu
 一潭	iq de
 一炮	iq phau
 一無	iq wu
@@ -11238,7 +11242,7 @@
 一番	iq fé
 一疊	iq diq
 一省	iq san
-一瞄	iq mhiau
+一瞄	iq miáu
 一破	iq phu
 一磅	iq paon
 一約	iq iaq
@@ -11509,7 +11513,7 @@
 下或	gho ghoq
 下手	gho seu
 下把戲	gho po shi
-下拉	gho lha
+下拉	gho lá
 下拜	gho pa
 下挫	gho tshu
 下探	gho thoe
@@ -11605,7 +11609,7 @@
 下過	gho ku
 下達	gho daq
 下邊	gho pí
-下那	gho nha
+下那	gho ná
 下部	gho bu
 下鄉	gho shián
 下酒	gho tsieu
@@ -11833,7 +11837,7 @@
 不攀	peq phé
 不收	peq séu
 不改	peq ke
-不敏	peq mhin
+不敏	peq mín
 不敗	peq ba
 不教	peq kau
 不敢	peq koe
@@ -11934,7 +11938,7 @@
 不縮	peq soq
 不置	peq tsy
 不羈	peq cí
-不美	peq mhe
+不美	peq mé
 不羣	peq jiun
 不羣	peq jion
 不義	peq gni
@@ -12171,7 +12175,7 @@
 乃朝後	ne tsáu gheu
 乃朝後起	ne tsáu gheu chi
 乃朝後頭	ne tsáu gheu deu
-久仰	cieu knian
+久仰	cieu gnián
 久咳	cieu kheq
 久聞	cieu ven
 久長	cieu zan
@@ -12334,7 +12338,7 @@
 也聽	gha thín
 也能	gha nen
 也與	gha yu
-也蠻好	gha mhe hau
+也蠻好	gha mé hau
 也行	gha yin
 也被	gha be
 也要	gha iau
@@ -12368,7 +12372,7 @@
 乾地	kóe di
 乾坤	ji khuén
 乾娘	kóe gnian
-乾媽	kóe mha
+乾媽	kóe má
 乾季	kóe ci
 乾巴	kóe pa
 乾性	kóe sin
@@ -12422,7 +12426,7 @@
 了了	liau liau
 了事	liau zy
 了些	liau sí
-了𠲎	lheq va
+了𠲎	leq va
 了個	liau ku
 了債	liau tsa
 了兩	liau lian
@@ -12912,7 +12916,7 @@
 亡妹	waon me
 亡故	waon ku
 亡歿	waon meq
-亡母	waon mhu
+亡母	waon mú
 亡父	waon vu
 亡者	waon tse
 亡逝	waon zy
@@ -13317,30 +13321,30 @@
 以說	í seq
 以防	í vaon
 以降	í kaon
-仰仗	knian zan
-仰光	knian kuáon
-仰天	knian thí
-仰式	knian seq
-仰慕	knian mu
-仰承	knian zen
-仰拍	knian phaq
-仰望	knian maon
-仰止	knian tsy
-仰泳	knian ion
-仰看	knian khoe
-仰着	knian zaq
-仰臉	knian li
-仰臥	knian ngu
-仰視	knian zy
-仰角	knian koq
-仰賴	knian la
-仰起	knian chi
-仰靠	knian khau
-仰面	knian mi
-仰韶	knian zau
-仰頭	knian deu
-仰首	knian seu
-仰高	knian káu
+仰仗	gnián zan
+仰光	gnián kuáon
+仰天	gnián thí
+仰式	gnián seq
+仰慕	gnián mu
+仰承	gnián zen
+仰拍	gnián phaq
+仰望	gnián maon
+仰止	gnián tsy
+仰泳	gnián ion
+仰看	gnián khoe
+仰着	gnián zaq
+仰臉	gnián li
+仰臥	gnián ngu
+仰視	gnián zy
+仰角	gnián koq
+仰賴	gnián la
+仰起	gnián chi
+仰靠	gnián khau
+仰面	gnián mi
+仰韶	gnián zau
+仰頭	gnián deu
+仰首	gnián seu
+仰高	gnián káu
 仲介	zon ka
 仲夏	zon gho
 仲尼	zon gni
@@ -13393,8 +13397,8 @@
 伊尹	í yin
 伊川	í tshóe
 伊想	yi sian
-伊拉	yi lha
-伊拉個	yi lha gheq
+伊拉	yi lá
+伊拉個	yi lá gheq
 伊春	í tshén
 伊是	í zy
 伊朗	í laon
@@ -13467,7 +13471,7 @@
 伯姆道理	paq mh dau li
 伯恩	paq én
 伯樂	paq loq
-伯母	paq mhu
+伯母	paq mú
 伯爵	paq tsiaq
 伯父	paq vu
 伯牙	paq nga
@@ -13509,7 +13513,7 @@
 位於	we yu
 位能	we nen
 低下	tí gho
-低了	tí lheq
+低了	tí leq
 低分	tí fén
 低微	tí vi
 低於	tí yu
@@ -13624,27 +13628,27 @@
 佝僂	kéu leu
 佝瞀	kheu meu
 佝背	héu pe
-你丫	nhi ó
-你也	nhi gha
-你仍	nhi gnin
-你去	nhi chi
-你又	nhi yeu
-你呢	nhi gni
-你嗎	nhi mo
-你家	nhi ká
-你將	nhi tsian
-你從	nhi zon
-你更	nhi ken
-你曾	nhi zen
-你會	nhi we
-你死	nhi sy
-你無	nhi wu
-你能	nhi nen
-你被	nhi be
-你見	nhi ci
-你說	nhi seq
-你講	nhi kaon
-你還	nhi we
+你丫	ní ó
+你也	ní gha
+你仍	ní gnin
+你去	ní chi
+你又	ní yeu
+你呢	ní gni
+你嗎	ní mo
+你家	ní ká
+你將	ní tsian
+你從	ní zon
+你更	ní ken
+你曾	ní zen
+你會	ní we
+你死	ní sy
+你無	ní wu
+你能	ní nen
+你被	ní be
+你見	ní ci
+你說	ní seq
+你講	ní kaon
+你還	ní we
 佩戴	be ta
 佮夥	keq hu
 佯死	yan sy
@@ -13664,8 +13668,8 @@
 佳節	ciá tsiq
 佳縣	ciá yoe
 佳績	ciá tsiq
-佳美	ciá mhe
-佳美之處	ciá mhe tsý tshy
+佳美	ciá mé
+佳美之處	ciá mé tsý tshy
 佳能	ciá nen
 佳茗	ciá min
 佳裏	ciá li
@@ -13683,7 +13687,7 @@
 使女	sy gniu
 使害怕	sy ghe pho
 侄兒	zeq ér
-侄囝	zeq nhoe
+侄囝	zeq nóe
 侄女	zeq gniu
 侄孫	zeq sén
 來人	le gnin
@@ -13701,7 +13705,7 @@
 來嗎	le mo
 來學	le ghoq
 來將	le tsián
-來尿	le kniau
+來尿	le gniáu
 來弗來	le veq le
 來勿來	le veq le
 來提	le di
@@ -13758,8 +13762,8 @@
 俄頃	ngu chin
 俊俏	tsin tshiau
 俊俏	tsiun tshiau
-俊鳥	tsin kniau
-俊鳥	tsiun kniau
+俊鳥	tsin gniáu
+俊鳥	tsiun gniáu
 俏媚	tshiau mi
 俏皮	tshiau bi
 俏貨	tshiau hu
@@ -13782,7 +13786,7 @@
 保駕	pau ka
 俟機	zy cí
 俠女	yaq gniu
-信仰	sin knian
+信仰	sin gnián
 信件	sin ji
 信任	sin zen
 信使	sin sy
@@ -13836,7 +13840,7 @@
 修讀	siéu doq
 修長	siéu zan
 修齊	siéu zi
-俯仰	fu knian
+俯仰	fu gnián
 俯拾	fu zeq
 俱下	jiu gho
 俱佳	jiu ciá
@@ -13911,7 +13915,7 @@
 候教	gheu ciau
 候車	gheu tshó
 候駕	gheu ka
-候鳥	gheu kniau
+候鳥	gheu gniáu
 倚仗	i zan
 倚望	i maon
 倚賴	i la
@@ -14209,7 +14213,7 @@
 先予	sí yu
 先人	sí gnin
 先去	sí chi
-先喫夜飯去了	sí chiq ya ve chi lheq
+先喫夜飯去了	sí chiq ya ve chi leq
 先夫	sí fú
 先於	sí yu
 先期	sí ji
@@ -14220,7 +14224,7 @@
 先覺	sí cioq
 先覺	sí ciuq
 先說	sí seq
-先走了	sí tseu lheq
+先走了	sí tseu leq
 光下	kuáon gho
 光亮	kuáon lian
 光像	kuáon zian
@@ -14247,7 +14251,7 @@
 光想	kuáon sian
 光憑	kuáon bin
 光控	kuáon khon
-光敏	kuáon mhin
+光敏	kuáon mín
 光斑	kuáon pé
 光明	kuáon min
 光是	kuáon zy
@@ -14309,7 +14313,7 @@
 光火	kuán hu
 光火	kuáon hu
 克強	kheq jian
-克拉	kheq lha
+克拉	kheq lá
 克日	kheq zeq
 兌付	de fu
 兌取	de tshiu
@@ -14611,7 +14615,7 @@
 共事	gon zy
 共享	gon shian
 共創	gon tshaon
-共勉	gon mhi
+共勉	gon mí
 共匪	gon fi
 共同	gon don
 共和	gon wu
@@ -14654,7 +14658,7 @@
 共進	gon tsin
 共闖	gon tshaon
 共需	gon siú
-共鳴	gon mhin
+共鳴	gon mín
 兵丁	pín tín
 兵分	pín fén
 兵卒	pín tseq
@@ -14759,7 +14763,7 @@
 冰棱	pín lin
 冰櫃	pín gue
 冰毒	pín doq
-冰烊了	pín yan lheq
+冰烊了	pín yan leq
 冰生激骨	pín sán ciq kueq
 冰窖	pín ciau
 冰膠	pín káu
@@ -14914,7 +14918,7 @@
 分步	fén bu
 分歧	fén ji
 分段	fén doe
-分母	fén mhu
+分母	fén mú
 分毫	fén ghau
 分水	fén sy
 分泌	fén pi
@@ -15046,7 +15050,7 @@
 別趣	biq tshiu
 利人	li gnin
 利害	li ghe
-利尿	li kniau
+利尿	li gniáu
 利差	li tshó
 利於	li yu
 利率	li liq
@@ -15077,7 +15081,7 @@
 制約	tsy iaq
 制革	tsy keq
 刷屏	seq bin
-刷拉	seq lha
+刷拉	seq lá
 刷着	seq zaq
 刷齊	seq zi
 券商	chioe sáon
@@ -15102,7 +15106,7 @@
 前些	zi sí
 前人	zi gnin
 前仇	zi zeu
-前仰	zi knian
+前仰	zi gnián
 前任	zi zen
 前個	zi ku
 前兒	zi ér
@@ -15129,7 +15133,7 @@
 剎枯	saq khú
 剎海	tshaq he
 剎車	saq tshó
-剎那	tshaq nha
+剎那	tshaq ná
 剔紅	thiq ghon
 剖析	phéu siq
 剖白	phéu baq
@@ -15189,7 +15193,7 @@
 創見	tshaon ci
 劃了	waq liau
 劃分	waq fén
-劃拉	waq lha
+劃拉	waq lá
 劃破	waq phu
 劃行	waq yin
 劇場	jiq zan
@@ -15253,7 +15257,7 @@
 加急	ká ciq
 加息	ká siq
 加成	ká zen
-加拉	ká lha
+加拉	ká lá
 加持	ká zy
 加收	ká séu
 加數	ká su
@@ -15311,7 +15315,7 @@
 加點	ká ti
 助人	zu gnin
 助他	zu thá
-助你	zu nhi
+助你	zu ní
 助力	zu liq
 助困	zu khuen
 助威	zu ué
@@ -15358,7 +15362,7 @@
 勇夫	ion fú
 勇將	ion tsián
 勇於	ion yu
-勉強	mhi chian
+勉強	mí chian
 勒住	leq zy
 勒死	leq sy
 勒殺吊死	leq saq tiau si
@@ -15485,7 +15489,7 @@
 化銫	ho seq
 化鋰	ho li
 化錳	ho man
-化鎂	ho mhe
+化鎂	ho mé
 化鐵	ho thiq
 化開	ho khé
 化除	ho zy
@@ -15549,7 +15553,7 @@
 北約	poq iaq
 北緯	poq we
 北縣	poq yoe
-北美	poq mhe
+北美	poq mé
 北能	poq nen
 北腿	poq the
 北至	poq tsy
@@ -15679,7 +15683,7 @@
 千話萬話	tshí gho ve gho
 千赫	tshí heq
 千魚	tshí ng
-千鳥	tshí kniau
+千鳥	tshí gniáu
 午休	wu shiéu
 午前	wu zi
 午夜	wu ya
@@ -15706,7 +15710,7 @@
 半夜三更	poe ya sé ken
 半屏	poe bin
 半懂勿懂	poe ton veq ton
-半拉	poe lha
+半拉	poe lá
 半日天	poe gniq thí
 半月	poe yuq
 半月	poe yoq
@@ -15789,7 +15793,7 @@
 南港	noe kaon
 南湖	noe wu
 南無	noe wu
-南無阿彌陀佛	nha mo ú mi du veq
+南無阿彌陀佛	ná mo ú mi du veq
 南特	noe deq
 南瓜	noe kó
 南疆	noe cián
@@ -15803,7 +15807,7 @@
 南線	noe si
 南緯	noe we
 南縣	noe yoe
-南美	noe mhe
+南美	noe mé
 南胡	noe wu
 南航	noe ghaon
 南苑	noe ioe
@@ -15846,7 +15850,7 @@
 占卜	tsóe poq
 卡住	kha zy
 卡嗒	kha taq
-卡拉	kha lha
+卡拉	kha lá
 卡車	kha tshó
 印下	in gho
 印人	in gnin
@@ -15942,9 +15946,9 @@
 厲聲	li sén
 厲行	li yin
 去世	chi sy
-去了	chi lheq
+去了	chi leq
 去了	chi liau
-去了	chiu lheq
+去了	chiu leq
 去個	chi gheq
 去個人	chi gheq gnin
 去做	chi tsu
@@ -15958,7 +15962,7 @@
 去呢	chi gni
 去哉	chi tsé
 去問	chi men
-去啦	chi lha
+去啦	chi lá
 去喫	chi chiq
 去嗎	chi mo
 去國	chi koq
@@ -16098,7 +16102,7 @@
 又快	yeu khua
 又怕	yeu pho
 又恨	yeu ghen
-又悶	yeu mhen
+又悶	yeu mén
 又想	yeu sian
 又愛	yeu e
 又懂	yeu ton
@@ -16218,7 +16222,7 @@
 古巴	ku pa
 古物	ku veq
 句中	ciu tsón
-句你	ciu nhi
+句你	ciu ní
 句她	ciu thá
 句嬰	cieu ín
 句子	ciu tsy
@@ -16240,7 +16244,7 @@
 叨光	tau kuáon
 叨叨	tau tau
 叨咕	tau kú
-叨嘮	tau lhau
+叨嘮	tau láu
 叨念	tau gni
 叨擾	tau gniau
 叨擾	tau zau
@@ -16255,7 +16259,7 @@
 叫伊	ciau yi
 叫住	ciau zy
 叫作	ciau tsoq
-叫你	ciau nhi
+叫你	ciau ní
 叫來	ciau le
 叫個	ciau ku
 叫做	ciau tsu
@@ -16705,7 +16709,7 @@
 呆笑	nge siau
 呆笑	te siau
 呆笨	nge ben
-呆脫了	nge theq lheq
+呆脫了	nge theq leq
 呆若	nge zaq
 呆視	nge zy
 呆賬	nge tsan
@@ -16746,7 +16750,7 @@
 味甜	vi di
 味精	vi tsín
 味素	vi su
-味美	vi mhe
+味美	vi mé
 味蕾	vi le
 味覺	vi cioq
 味覺	vi ciuq
@@ -16754,7 +16758,7 @@
 呵癢嬉嬉	ho yan shí shí
 呼叫	hú ciau
 呼台	hú de
-呼啦	hú lha
+呼啦	hú lá
 呼聲	hú sén
 命苦	min khu
 咋個	tsaq ku
@@ -16775,15 +16779,15 @@
 咕唧	kú tsiq
 咕嘟	kú tú
 咕噥	kú non
-咕嚕	kú lhu
+咕嚕	kú lú
 咕隆	kú lon
-咖哩	ká lhi
+咖哩	ká lí
 咖啡	khá fí
 咖喱	ká li
 咧嘴	liq tsy
 咧開	liq khé
-咪咪	mhi mhi
-咪唑	mhi zu
+咪咪	mí mí
+咪唑	mí zu
 咬下	ngau gho
 咬了	ngau liau
 咬人	ngau gnin
@@ -16841,10 +16845,10 @@
 哄搶	hon tshian
 哄死	hon sy
 哄瞞	hon moe
-哇啦	uá lha
+哇啦	uá lá
 哇塞	uá seq
 哈佛	há veq
-哈囉	há lhu
+哈囉	há lú
 哈大	há da
 哈尼	há gni
 哈日	há zeq
@@ -16864,9 +16868,9 @@
 哥兒	kú ér
 哥弟	kú di
 哦喲	ngu yau
-哧溜	tshaq lhieu
+哧溜	tshaq liéu
 哨聲	sau sén
-哩咕	lhi kú
+哩咕	lí kú
 哪一	na iq
 哪一個	na iq ku
 哪些	na sí
@@ -16915,7 +16919,7 @@
 哪邊	na pí
 哪類	na le
 哭了	khoq liau
-哭出烏拉	khoq tsheq ú lha
+哭出烏拉	khoq tsheq ú lá
 哭叫	khoq ciau
 哭咽	khoq iq
 哭聲	khoq sén
@@ -16938,7 +16942,7 @@
 唏噓	shi shiú
 唐朝	daon zau
 唔識	n seq
-唧溜	tsiq lhieu
+唧溜	tsiq liéu
 唬人	hu gnin
 唬住	hu zy
 唯其	vi ji
@@ -16947,7 +16951,7 @@
 唯識	vi seq
 唯讀	vi doq
 唱啊	tshaon á
-唱喏	tshaon nhoq
+唱喏	tshaon noq
 唱戲	tshaon shi
 唱拆臺戲	tshaon tshaq de shi
 唱會	tshaon we
@@ -17239,13 +17243,13 @@
 嗔怪	tshén kua
 嗔恚	tshén ue
 嗚咽	ú iq
-嗚啦	ú lha
+嗚啦	ú lá
 嗜喝	zy heq
 嗥叫	ghau ciau
 嗨喲	he yau
 嗯嗯	en en
 嘀咕	tiq kú
-嘉勉	ká mhi
+嘉勉	ká mí
 嘉定	ká din
 嘉定人	ká din gnin
 嘉惠	ká we
@@ -17261,12 +17265,12 @@
 嘉賓	ká pín
 嘉陵	ká lin
 嘉靖	ká zin
-嘎啦	kaq lha
+嘎啦	kaq lá
 嘎巴	kaq pa
 嘔鴉	eu iá
 嘗了	zaon liau
 嘗個	zaon ku
-嘮叨	lhau tau
+嘮叨	láu tau
 嘯叫	siáu ciau
 嘯聲	siáu sén
 嘰咕	cí kú
@@ -17342,11 +17346,11 @@
 囂張	shiáu tsán
 囂雜	shiáu zaq
 囂囂	ngau ngau
-囉嗦	lhu soq
-囉裏八蘇	lhu li paq sú
-囉哩八蘇	lhu li paq sú
-囉裏囉囌	lhu li lhu su
-囉哩囉囌	lhu li lhu su
+囉嗦	lú soq
+囉裏八蘇	lú li paq sú
+囉哩八蘇	lú li paq sú
+囉裏囉囌	lú li lú su
+囉哩囉囌	lú li lú su
 囊括	naon kuaq
 囊胚	naon phé
 囊腫	naon tson
@@ -17411,9 +17415,9 @@
 因被	ín be
 因防	ín vaon
 因革	ín keq
-囡兒	nhoe ng
-囡兒小姐	nhoe ng siau tsia
-囡囡	nhoe nhoe
+囡兒	nóe ng
+囡兒小姐	nóe ng siau tsia
+囡囡	nóe nóe
 困了	khuen liau
 困人	khuen gnin
 困住	khuen zy
@@ -17463,7 +17467,7 @@
 國華	koq gho
 國術	koq zeq
 國防	koq vaon
-國鳥	koq kniau
+國鳥	koq gniáu
 圍上	we zaon
 圍下	we gho
 圍了	we liau
@@ -17639,7 +17643,7 @@
 坐南朝北	zu noe zau poq
 坐吧	zu ba
 坐大	zu da
-坐家囡	zu ká nhoe
+坐家囡	zu ká nóe
 坐望	zu maon
 坐着	zu zaq
 坐車	zu tshó
@@ -17748,7 +17752,7 @@
 堵着	tu zaq
 堵車	tu tshó
 塌了	thaq liau
-塌尿	thaq kniau
+塌尿	thaq gniáu
 塌邪	thaq zia
 塌陷	thaq ghe
 塑像	su zian
@@ -17917,7 +17921,7 @@
 壯烈	tsaon liq
 壯盛	tsaon zen
 壯碩	tsaon zaq
-壯美	tsaon mhe
+壯美	tsaon mé
 壯膽	tsaon te
 壯舉	tsaon ciu
 壯苗	tsaon miau
@@ -17969,7 +17973,7 @@
 外埔	nga phu
 外堡	nga pau
 外場	nga zan
-外孫囡	nga san nhoe
+外孫囡	nga san nóe
 外學	nga ghoq
 外家	nga ká
 外宿	nga soq
@@ -17983,7 +17987,7 @@
 外泄	nga siq
 外物	nga veq
 外生	nga sén
-外甥囡	nga sán nhoe
+外甥囡	nga sán nóe
 外省	nga san
 外耳	nga er
 外行	nga ghaon
@@ -18098,7 +18102,7 @@
 大乘	da zen
 大亂	du loe
 大了	da liau
-大了	du lheq
+大了	du leq
 大事	du zy
 大事	da zy
 大事體	du zy thi
@@ -18223,11 +18227,11 @@
 大姑娘	du kú gnian
 大姓	du sin
 大姨	du yi
-大姨姆媽	du yi mh mha
+大姨姆媽	du yi mh má
 大娘	da gnian
 大媒	da me
-大媽	da mha
-大媽媽	du mha mha
+大媽	da má
+大媽媽	du má má
 大嫂	du sau
 大嬸	da sen
 大字	da zy
@@ -18375,7 +18379,7 @@
 大清老早	du tshín lau tsau
 大湖	da wu
 大湖	du wu
-大溜	da lhieu
+大溜	da liéu
 大溪	du chí
 大漠	da moq
 大漠	du moq
@@ -18748,7 +18752,7 @@
 套耕	thau kén
 套間	thau cí
 奘力	zaon liq
-奘貓	tsáon mhau
+奘貓	tsáon máu
 奢遮	shia tsa
 奧匈	au shión
 奧國	au koq
@@ -18803,7 +18807,7 @@
 女家	gniu ciá
 女家	gniu ká
 女將	gniu tsián
-女小囝	gniu siau nhoe
+女小囝	gniu siau nóe
 女屍	gniu sý
 女工	gniu kón
 女師	gniu sý
@@ -18885,10 +18889,10 @@
 好個懷	hau gheq wa
 好去	hau chi
 好吧	hau ba
-好呢	hau nhe
+好呢	hau né
 好啊	hau á
 好問	hau men
-好啦	hau lha
+好啦	hau lá
 好喝	hau heq
 好嗎	hau mo
 好壞	hau wa
@@ -18978,13 +18982,13 @@
 妥加	thu ká
 妥否	thu feu
 妨害	faon ghe
-妳講	nhi kaon
+妳講	ní kaon
 妹夫	me fú
 妹婿	me siu
 妻兒	tshí ér
 妻女	tshí gniu
 妻弟	tshí di
-姆媽	mh mha
+姆媽	mh má
 姊夫	tsy fú
 始於	sy yu
 始覺	sy cioq
@@ -19000,7 +19004,7 @@
 姑伯	kú paq
 姑夫	kú fú
 姑妄	kú waon
-姑母阿姐	kú mhu aq tsia
+姑母阿姐	kú mú aq tsia
 姓吳	sin wu
 姓朱	sin tsý
 姓氏	sin zy
@@ -19017,7 +19021,7 @@
 姚夏	yau gho
 姣好	ciáu hau
 姣媚	ciáu mi
-姣美	ciau mhe
+姣美	ciau mé
 姣麗	ciáu li
 姥姥	lau lau
 姥爺	lau ya
@@ -19025,7 +19029,7 @@
 姨夫	yi fú
 姨姐	yi tsia
 姪兒	zeq ér
-姪囡	zeq nhoe
+姪囡	zeq nóe
 姪女	zeq gniu
 姪孫	zeq sén
 姻婭	ín iá
@@ -19039,7 +19043,7 @@
 威迫	ué phaq
 娃兒	uá ér
 娘兒	gnian ér
-娘大囡大	gnian du nhoe du
+娘大囡大	gnian du nóe du
 娘家	gnian ká
 娛樂	gniu loq
 娜個	na gheq
@@ -19066,11 +19070,11 @@
 媧杆	ua koe
 媧桿	ua koe
 媧輪	ua len
-媽咪	mha mhi
+媽咪	má mí
 嫁了	ka liau
 嫁人	ka gnin
 嫁個	ka ku
-嫁囡兒	ka nhoe ng
+嫁囡兒	ka nóe ng
 嫁男人	ka noe gnin
 嫌大	yi da
 嫌惡	yi u
@@ -19086,8 +19090,8 @@
 嬌貴	ciáu kue
 嬪妃	bin fí
 嬰兒	ín ér
-孃孃	knian knian
-孃孃婆婆	knian knian bu bu
+孃孃	gnián gnián
+孃孃婆婆	gnián gnián bu bu
 子兒	tsy ér
 子句	tsy ciu
 子台	tsy de
@@ -19111,7 +19115,7 @@
 字謎	zy mi
 字長	zy zan
 存下	zen gho
-存了	zen lheq
+存了	zen leq
 存亡	zen waon
 存吳	zen wu
 存單	zen té
@@ -19145,8 +19149,8 @@
 孩提	ghe di
 孫兒	sén ér
 孫吳	sén wu
-孫囡	sén nhoe
-孫囡兒	sén nhoe ng
+孫囡	sén nóe
+孫囡兒	sén nóe ng
 孫堅	sén cí
 孫女	sén gniu
 孫媳	sén siq
@@ -19288,7 +19292,7 @@
 安娜	óe na
 安家	óe ká
 安心樂意	óe sín loq i
-安拉	óe lha
+安拉	óe lá
 安於	óe yu
 安樂	óe loq
 安生	óe sén
@@ -19309,7 +19313,7 @@
 完浚	woe tsiun
 宏大	ghon da
 宕下來	daon gho le
-宗仰	tsón knian
+宗仰	tsón gnián
 宗教	tsón ciau
 宗譜	tsón pu
 官了	kuóe liau
@@ -19382,7 +19386,7 @@
 害了	ghe liau
 害人	ghe gnin
 害他	ghe thá
-害你	ghe nhi
+害你	ghe ní
 害喜	ghe shi
 害已	ghe í
 害得	ghe teq
@@ -19396,7 +19400,7 @@
 害臊	ghe sáu
 害處	ghe tshy
 害蟲	ghe zon
-害鳥	ghe kniau
+害鳥	ghe gniáu
 宴會	i we
 宴樂	i yaq
 家丁	ká tín
@@ -19456,7 +19460,7 @@
 家業	ká gniq
 家樂	ciá loq
 家殷	ciá ín
-家母	ká mhu
+家母	ká mú
 家法	ká faq
 家燕	ciá i
 家父	ká vu
@@ -19492,7 +19496,7 @@
 家訓	ciá shion
 家訪	ciá faon
 家譜	ciá pu
-家貓	ká mhau
+家貓	ká máu
 家財	ká ze
 家貧	ká bin
 家賊	ká zeq
@@ -19676,7 +19680,7 @@
 將令	tsián lin
 將以	tsián í
 將佐	tsián tsu
-將你	tsian nhi
+將你	tsian ní
 將使	tsián sy
 將來	tsián le
 將兵	tsián pín
@@ -19798,7 +19802,7 @@
 對講	te kaon
 對車	te tshó
 對齊	te zi
-導尿	dau kniau
+導尿	dau gniáu
 導言	dau yi
 導讀	dau doq
 小乖人	siau kuá gnin
@@ -19817,7 +19821,7 @@
 小女	siau gniu
 小姐	siau tsia
 小姐妹道	siau tsia me dau
-小姨姆媽	siau yi mh mha
+小姨姆媽	siau yi mh má
 小孫	siau sén
 小學	siau ghoq
 小家	siau ká
@@ -19860,7 +19864,7 @@
 小鬼三	siau ciu sé
 小鬼丫頭	siau ciu ó deu
 小鬼頭	siau ciu deu
-小鳥	siau kniau
+小鳥	siau gniáu
 少了	sau liau
 少些	sau sí
 少個	sau gheq
@@ -19961,25 +19965,25 @@
 尾鰭	vi ji
 三尾子	sé me tsy
 两尾子	lian me tsy
-尿壺	kniau wu
-尿尿	kniau kniau
-尿牀	kniau zaon
-尿急	kniau ciq
-尿桶	kniau don
-尿檢	kniau ci
-尿液	kniau yiq
-尿溼	kniau seq
-尿炕	kniau khaon
-尿素	kniau su
+尿壺	gniáu wu
+尿尿	gniáu gniáu
+尿牀	gniáu zaon
+尿急	gniáu ciq
+尿桶	gniáu don
+尿檢	gniáu ci
+尿液	gniáu yiq
+尿溼	gniáu seq
+尿炕	gniáu khaon
+尿素	gniáu su
 尿脬	sý pháu
-尿血	kniau shiuq
-尿血	kniau shioq
-尿褲	kniau khu
-尿路	kniau lu
-尿道	kniau dau
-尿酸	kniau sóe
-尿閉	kniau pi
-尿頻	kniau bin
+尿血	gniáu shiuq
+尿血	gniáu shioq
+尿褲	gniáu khu
+尿路	gniáu lu
+尿道	gniáu dau
+尿酸	gniáu sóe
+尿閉	gniáu pi
+尿頻	gniáu bin
 局內	jioq ne
 局大	jioq da
 局長	jioq tsan
@@ -20020,7 +20024,7 @@
 屋頂	oq tin
 屋頭	oq deu
 屍解	sý cia
-屎尿	sy kniau
+屎尿	sy gniáu
 屏保	bin pau
 屏幕	bin mu
 屏息	pin siq
@@ -20097,7 +20101,7 @@
 峽灣	yaq ué
 峽谷	yaq koq
 峽邊	yaq pí
-崇仰	zon knian
+崇仰	zon gnián
 崇信	zon sin
 崇光	zon kuáon
 崇北	zon poq
@@ -20150,7 +20154,7 @@
 工間	kón cí
 左下	tsu gho
 左思	tsu sý
-左拉	tsu lha
+左拉	tsu lá
 左耳	tsu er
 巧勁	chiau cin
 巧合	chiau gheq
@@ -20219,7 +20223,7 @@
 巴山	pa sé
 巴巴	pa pa
 巴庫	pa khu
-巴拉圭	pa lha kué
+巴拉圭	pa lá kué
 巴掌	pa tsaon
 巴望	pó maon
 巴東	pa tón
@@ -20251,7 +20255,7 @@
 布丁	pu tín
 布下	pu gho
 布什	pu zeq
-布拉	pu lha
+布拉	pu lá
 布條	pu diau
 希伯來	shí paq le
 希臘	shí laq
@@ -20289,7 +20293,7 @@
 帽圈	mau chióe
 幅員	foq yoe
 幕僚	mu liau
-幫了	páon lheq
+幫了	páon leq
 幫人	páon gnin
 幫個忙	páon gheq maon
 幫其	páon ji
@@ -20373,7 +20377,7 @@
 幼畜	ieu tshoq
 幼艾	ieu nge
 幼魚	ieu ng
-幼鳥	ieu kniau
+幼鳥	ieu gniáu
 幽人	iéu gnin
 幽光	iéu kuáon
 幽咽	iéu iq
@@ -20504,7 +20508,7 @@
 引兒	yin ér
 引去	yin chi
 引吭	yin khaon
-引拉	yin lha
+引拉	yin lá
 引爆	yin bau
 引物	yin veq
 引着	yin zaq
@@ -20578,9 +20582,9 @@
 強悍	jian ghoe
 強意	jian i
 強手	jian seu
-強扭	jian knieu
+強扭	jian gniéu
 強抑	jian iq
-強拉	jian lha
+強拉	jian lá
 強擊	jian ciq
 強攻	jian kón
 強敵	jian diq
@@ -20780,7 +20784,7 @@
 從未	zon vi
 從業	zon gniq
 從此	zon tshy
-從母	zon mhu
+從母	zon mú
 從沒	zon meq
 從父	zon vu
 從犯	zon ve
@@ -20796,7 +20800,7 @@
 從輕	zon chín
 從輪	zon len
 從速	zon soq
-從那	zon nha
+從那	zon ná
 從開	zon khé
 從頭	zon deu
 御夫	gniu fú
@@ -20830,9 +20834,9 @@
 微幅	vi foq
 微弱	vi zaq
 微微	vi vi
-微微小	mhi mhi siau
-微微大	mhi mhi du
-微微頭	mhi mhi deu
+微微小	mí mí siau
+微微大	mí mí du
+微微頭	mí mí deu
 微恙	vi yan
 微息	vi siq
 微明	vi min
@@ -20881,7 +20885,7 @@
 微風	vi fón
 微黃	vi waon
 微點	vi ti
-微微一沰沰	mhi mhi iq toq toq
+微微一沰沰	mí mí iq toq toq
 徵候	tsén gheu
 徵兆	tsén zau
 徵兵	tsén pín
@@ -21145,8 +21149,8 @@
 悲壯	pé tsaon
 悲慘	pé tshoe
 悲苦	pé khu
-悶棍	mhen kuen
-悶死	mhen sy
+悶棍	mén kuen
+悶死	mén sy
 悼念	dau gni
 悽慘	tshí tshoe
 情人	zin gnin
@@ -21457,7 +21461,7 @@
 懷特	we deq
 懷王	we waon
 懷疑	wa gni
-懷疑伊呢	wa gni yi nhe
+懷疑伊呢	wa gni yi né
 懷着	we zaq
 懷胎	wa thé
 懷舊	wa jieu
@@ -21519,7 +21523,7 @@
 我曾	ngu zen
 我會	ngu we
 我校	ngu yau
-我溜	ngu lhieu
+我溜	ngu liéu
 我無	ngu wu
 我爸	ngu pá
 我省	ngu san
@@ -21632,7 +21636,7 @@
 扇區	soe chiú
 手下	seu gho
 手感	seu koe
-手拿	seu nhe
+手拿	seu né
 手指掐	seu tsy khaq
 手提	seu di
 手條子	seu diau tsy
@@ -21649,7 +21653,7 @@
 才識	ze seq
 扒兒手	bo ér seu
 扒手	bo seu
-扒拉	bo lha
+扒拉	bo lá
 扒皮	bo bi
 扒竊	bo tshiq
 扒糕	bo káu
@@ -21707,14 +21711,14 @@
 扣率	kheu liq
 扣繳	kheu ciáu
 扣脫個	kheu theq gheq
-扭斷	knieu doe
-扭虧	knieu khué
-扭頭厾頸	knieu deu toq cin
-扭頭齾頸	knieu deu ngaq cin
+扭斷	gniéu doe
+扭虧	gniéu khué
+扭頭厾頸	gniéu deu toq cin
+扭頭齾頸	gniéu deu ngaq cin
 扮戲	pe shi
 扮靚	pe lian
 扯住	tsha zy
-扯拉	tsha lha
+扯拉	tsha lá
 扯破	tsha phu
 扳回	pé we
 扳平	pé bin
@@ -21862,76 +21866,76 @@
 拆家敗	tshaq ká ba
 拆家棚	tshaq ká ban
 拆解	tshaq cia
-拉丁	lha tín
-拉丁式	lha tín seq
-拉上	lha zaon
-拉下	lha gho
-拉丹	lha té
-拉伸	lha sén
-拉住	lha zy
-拉倒	lha tau
-拉入	lha zeq
-拉出	lha tsheq
-拉到	lha tau
-拉力	lha liq
-拉動	lha don
-拉勸	lha chioe
-拉去	lha chi
-拉呱	lha kuaq
-拉回	lha we
-拉夫	lha fú
-拉套	lha thau
-拉客	lha khaq
-拉尿	lha kniau
-拉屎	lha sy
-拉巴	lha pa
-拉幫	lha páon
-拉平	lha bin
-拉牀	lha zaon
-拉康	lha kháon
-拉手	lha seu
-拉扯	lha tsha
-拉拔	lha baq
-拉攏	lha lon
-拉昇	lha sén
-拉春	lha tshén
-拉杆	lha koe
-拉架	lha ka
-拉機	lha cí
-拉炮	lha phau
-拉琴	lha jin
-拉直	lha zeq
-拉祜	lha wu
-拉票	lha phiau
-拉秧	lha ián
-拉稀	lha shí
-拉絲	lha sý
-拉網	lha maon
-拉緊	lha cin
-拉練	lha li
-拉罐	lha kuoe
-拉美	lha mhe
-拉薩	lha saq
-拉謊	lha huaon
-拉起	lha chi
-拉起來	lha chi le
-拉車	lha tshó
-拉近	lha jin
-拉進	lha tsin
-拉鉤	lha kéu
-拉鋸	lha ciu
-拉鍊	lha li
-拉鎖	lha su
-拉鏈	lha li
-拉長	lha tsan
-拉長	lha zan
-拉開	lha khé
-拉閘	lha zaq
-拉雜	lha zaq
-拉響	lha shian
-拉順	lha zen
-拉高	lha káu
-拉麪	lha mi
+拉丁	lá tín
+拉丁式	lá tín seq
+拉上	lá zaon
+拉下	lá gho
+拉丹	lá té
+拉伸	lá sén
+拉住	lá zy
+拉倒	lá tau
+拉入	lá zeq
+拉出	lá tsheq
+拉到	lá tau
+拉力	lá liq
+拉動	lá don
+拉勸	lá chioe
+拉去	lá chi
+拉呱	lá kuaq
+拉回	lá we
+拉夫	lá fú
+拉套	lá thau
+拉客	lá khaq
+拉尿	lá gniáu
+拉屎	lá sy
+拉巴	lá pa
+拉幫	lá páon
+拉平	lá bin
+拉牀	lá zaon
+拉康	lá kháon
+拉手	lá seu
+拉扯	lá tsha
+拉拔	lá baq
+拉攏	lá lon
+拉昇	lá sén
+拉春	lá tshén
+拉杆	lá koe
+拉架	lá ka
+拉機	lá cí
+拉炮	lá phau
+拉琴	lá jin
+拉直	lá zeq
+拉祜	lá wu
+拉票	lá phiau
+拉秧	lá ián
+拉稀	lá shí
+拉絲	lá sý
+拉網	lá maon
+拉緊	lá cin
+拉練	lá li
+拉罐	lá kuoe
+拉美	lá mé
+拉薩	lá saq
+拉謊	lá huaon
+拉起	lá chi
+拉起來	lá chi le
+拉車	lá tshó
+拉近	lá jin
+拉進	lá tsin
+拉鉤	lá kéu
+拉鋸	lá ciu
+拉鍊	lá li
+拉鎖	lá su
+拉鏈	lá li
+拉長	lá tsan
+拉長	lá zan
+拉開	lá khé
+拉閘	lá zaq
+拉雜	lá zaq
+拉響	lá shian
+拉順	lá zen
+拉高	lá káu
+拉麪	lá mi
 拋下	pháu gho
 拋光	pháu kuáon
 拌勻	boe yun
@@ -21958,7 +21962,7 @@
 拓邊	thoq pí
 拔下	baq gho
 拔去	baq chi
-拔拉	baq lha
+拔拉	baq lá
 拖下去	thú gho chi
 拖下去	thá gho chi
 拖下來	thá gho le
@@ -21971,7 +21975,7 @@
 拖帶	thú ta
 拖延	thú yi
 拖把	thú po
-拖拉	thú lha
+拖拉	thú lá
 拖欠	thú chi
 拖畚	thú fen
 拖累	thú le
@@ -22067,27 +22071,27 @@
 拾趣	zeq tshiu
 拾遺	zeq yi
 拾零	zeq lin
-拿下	nhe gho
-拿住	nhe zy
-拿來	nhe le
-拿出	nhe tsheq
-拿到	nhe tau
-拿去	nhe chi
+拿下	né gho
+拿住	né zy
+拿來	né le
+拿出	né tsheq
+拿到	né tau
+拿去	né chi
 拿大	na da
 拿娜	na na
-拿定	nhe din
-拿我	nhe ngu
+拿定	né din
+拿我	né ngu
 拿手	na seu
 拿手	no seu
-拿掉	nhe diau
-拿着	nhe zaq
-拿給	nhe ciq
-拿走	nhe tseu
-拿起	nhe chi
-拿過	nhe ku
-拿開	nhe khé
+拿掉	né diau
+拿着	né zaq
+拿給	né ciq
+拿走	né tseu
+拿起	né chi
+拿過	né ku
+拿開	né khé
 拿點	na ti
-拿點	nhe ti
+拿點	né ti
 持人	zy gnin
 持分	zy fén
 持家	zy ká
@@ -22183,9 +22187,9 @@
 捱着	nga zaq
 捱苦	nga khu
 捲鬚	cioe siú
-捻軍	kni ciún
-捻軍	kni cion
-捻鑿	kni zoq
+捻軍	gní ciún
+捻軍	gní cion
+捻鑿	gní zoq
 掂份量	tí ven lian
 掃垃圾	sau la sí
 掃場刮地	sau zan kuaq di
@@ -22211,7 +22215,7 @@
 掐死	khaq sy
 排下	ba gho
 排場	ba zan
-排尿	ba kniau
+排尿	ba gniáu
 排戲	ba shi
 排查	ba zo
 排毒	ba doq
@@ -22221,7 +22225,7 @@
 排行	ba ghaon
 排解	ba cia
 排長	ba tsan
-掗拉勿出	ó lha veq tsheq
+掗拉勿出	ó lá veq tsheq
 掗死空	ó si khón
 掗求苦腦	ó jieu khu nau
 掙破	tsén phu
@@ -22263,7 +22267,7 @@
 推扳	thé pé
 推扳勿起	thé pé veq chi
 推扳貨	thé pé hu
-推拉	thé lha
+推拉	thé lá
 推拿	thé na
 推敲	thé chiáu
 推斷	thé doe
@@ -22335,7 +22339,7 @@
 提桶	di don
 提款	di khuoe
 提法	di faq
-提溜	di lhieu
+提溜	di liéu
 提灌	di kuoe
 提煉	di li
 提燈	di tén
@@ -22544,7 +22548,7 @@
 摯誠	tseq zen
 摳耳朵	khéu gni tu
 摸查	moq zo
-摸溜	moq lhieu
+摸溜	moq liéu
 摸着	moq zaq
 摸蛆	moq tshiú
 摸魚	moq ng
@@ -22558,14 +22562,14 @@
 摻有	tshe yeu
 摻雜	tshe zaq
 撇下	phiq gho
-撈月	lhau yuq
-撈月	lhau yoq
+撈月	láu yuq
+撈月	láu yoq
 撐住	tshán zy
 撐大	tshán du
 撐弗牢	tshán veq lau
 撐死	tshán sy
-撒尿	sa kniau
-撒拉	sa lha
+撒尿	sa gniáu
+撒拉	sa lá
 撒肥	sa vi
 撕下	sý gho
 撕去	sý chi
@@ -22589,12 +22593,12 @@
 撥人家	peq gnin ká
 撥伊	peq yi
 撥叫	peq ciau
-撥拉	peq lha
-撩人	lhiau gnin
-撩撥	lhiau peq
-撩起	lhiau chi
-撩逗	lhiau deu
-撩開	lhiau khé
+撥拉	peq lá
+撩人	liáu gnin
+撩撥	liáu peq
+撩起	liáu chi
+撩逗	liáu deu
+撩開	liáu khé
 撫背	vu pe
 撬勁	chiau cin
 撬杠	chiau kaon
@@ -22799,7 +22803,7 @@
 效死	yau sy
 效率	yau liq
 效能	yau nen
-敏感	mhin koe
+敏感	mín koe
 救亡	cieu waon
 救人	cieu gnin
 救助	cieu zu
@@ -22857,7 +22861,7 @@
 教父	ciau vu
 教理	ciau li
 教益	ciau iq
-教研	ciau kni
+教研	ciau gní
 教管	ciau kuoe
 教範	ciau ve
 教給	ciau ciq
@@ -22895,7 +22899,7 @@
 散見	se ci
 敦促	tén tshoq
 敦倫	tén len
-敦勉	tén mhi
+敦勉	tén mí
 敦勸	tén chioe
 敦厚	tén gheu
 敦實	tén zeq
@@ -22904,7 +22908,7 @@
 敦睦	tén moq
 敦聘	tén phin
 敦請	tén tshin
-敬仰	cin knian
+敬仰	cin gnián
 敬祝	cin tsoq
 敲下	kháu gho
 敲出	kháu tsheq
@@ -22926,7 +22930,7 @@
 整人	tsen gnin
 整個	tsen ku
 整句	tsen ciu
-整句輸入了	tsen ciu sý zeq lheq
+整句輸入了	tsen ciu sý zeq leq
 整臺	tsen de
 整合	tsen gheq
 整垮	tsen kho
@@ -23161,7 +23165,7 @@
 日久	zeq cieu
 日久	gniq cieu
 日人	zeq gnin
-日你	zeq nhi
+日你	zeq ní
 日來	zeq le
 日俄	zeq ngu
 日元	zeq gnioe
@@ -23233,7 +23237,7 @@
 日朝	gniq tsáu
 日期	zeq ji
 日本	zeq pen
-日母	gniq mhu
+日母	gniq mú
 日沒	zeq meq
 日淡	zeq de
 日漸	zeq zi
@@ -23248,7 +23252,7 @@
 日立	zeq liq
 日經	zeq cín
 日線	zeq si
-日美	zeq mhe
+日美	zeq mé
 日至	zeq tsy
 日臻	zeq tsén
 日色	zeq seq
@@ -23502,7 +23506,7 @@
 晏飲	i in
 晚上	ue zaon
 晚世	ue sy
-晚了	ue lheq
+晚了	ue leq
 晚了	ue liau
 晚些	ue sí
 晚他	ue thá
@@ -23568,7 +23572,7 @@
 普通言話	phu thón ghe gho
 普陀區	phu du chiú
 普降	phu kaon
-景仰	cin knian
+景仰	cin gnián
 景區	cin chiú
 景天	cin thí
 景山	cin sé
@@ -23581,7 +23585,7 @@
 景深	cin sén
 景物	cin veq
 景縣	cin yoe
-景美	cin mhe
+景美	cin mé
 景致	cin tsy
 景色	cin seq
 景觀	cin kuóe
@@ -23652,7 +23656,7 @@
 曆月	liq yoq
 曉得個	shiau teq gheq
 曉得個懷	shiau teq gheq wa
-曉得呢	shiau teq nhe
+曉得呢	shiau teq né
 曉月	shiau yuq
 曉月	shiau yoq
 曉華	shiau gho
@@ -23754,7 +23758,7 @@
 更給	ken ciq
 更綠	ken loq
 更緊	ken cin
-更美	ken mhe
+更美	ken mé
 更老	ken lau
 更能	ken nen
 更臻	ken tsén
@@ -23816,7 +23820,7 @@
 曾用	zen yon
 曾祖	tsén tsu
 曾祖父	tsén tsu vu
-曾祖母	tsén tsu mhu
+曾祖母	tsén tsu mú
 曾經	zen cín
 曾聽	zen thín
 曾與	zen yu
@@ -23846,9 +23850,9 @@
 會上	we zaon
 會下	we gho
 會中	we tsón
-會了	we lheq
+會了	we leq
 會他	we thá
-會你	we nhi
+會你	we ní
 會做	we tsu
 會做	ue tsu
 會做人家	we tsu gnin ká
@@ -24200,7 +24204,7 @@
 有句	yeu ciu
 有可能	yeu khu nen
 有否	yeu feu
-有呢	yeu nhe
+有呢	yeu né
 有味	yeu vi
 有哪	yeu na
 有啊	yeu á
@@ -24284,7 +24288,7 @@
 朗讀	laon doq
 望人	maon gnin
 望儂	maon non
-望你	waon nhi
+望你	waon ní
 望到	waon tau
 望向	maon shian
 望塵	maon zen
@@ -24846,7 +24850,7 @@
 覈苗頭	gaq miau deu
 覈帳	gaq tsan
 根蔓	kén me
-格拉	kaq lha
+格拉	kaq lá
 格柵	kaq saq
 格物	kaq veq
 格言	kaq yi
@@ -24948,7 +24952,7 @@
 棲雲	tshí yon
 棲棲	si si
 椅背	i pe
-椋鳥	lian kniau
+椋鳥	lian gniáu
 植物	zeq veq
 植被	zeq be
 植食	zeq zeq
@@ -24965,7 +24969,7 @@
 楊浦區	yan phu chiú
 楊絮	yan siu
 楓葉	fón yiq
-楞住	lhen zy
+楞住	lén zy
 業人	gniq gnin
 業內	gniq ne
 業大	gniq da
@@ -24974,7 +24978,7 @@
 極佳	jiq ciá
 極光	jiq kuáon
 極其	jiq ji
-極出烏拉	jiq tsheq ú lha
+極出烏拉	jiq tsheq ú lá
 極化	jiq ho
 極圈	jiq chióe
 極壞	jiq wa
@@ -25254,7 +25258,7 @@
 欺生	chí sán
 欺瞞	chí moe
 欺負	chí vu
-欽仰	chín knian
+欽仰	chín gnián
 欽差	chín tshá
 款姐	khuoe tsia
 款物	khuoe veq
@@ -25272,7 +25276,7 @@
 歐化	éu ho
 歐姆	éu mh
 歐弟	éu di
-歐拉	éu lha
+歐拉	éu lá
 歐氏	éu zy
 歐耳	éu er
 歙硯	seq gni
@@ -25292,7 +25296,7 @@
 正南	tsen noe
 正垃	tsen laq
 正大	tsen da
-正好垃拉	tsen hau laq lha
+正好垃拉	tsen hau laq lá
 正屋	tsen oq
 正月	tsen yuq
 正月	tsen yoq
@@ -25381,14 +25385,14 @@
 歸還	kué we
 歸降	kué kaon
 歸雁	kué i
-歸鳥	kué kniau
+歸鳥	kué gniáu
 歹毒	te doq
 死了	sy liau
 死亡	sy waon
 死人	si gnin
 死人勿關	si gnin veq kué
 死他	sy thá
-死你	sy nhi
+死你	sy ní
 死保	sy pau
 死傷	sy sáon
 死光	sy kuáon
@@ -25491,7 +25495,7 @@
 殷望	ín waon
 殷朝	ín zau
 殷殷	ín ín
-殷溜	ín lhieu
+殷溜	ín liéu
 殷紅	ín ghon
 殷鑑	ín ci
 殷鑒	ín ci
@@ -25521,27 +25525,27 @@
 毋躁	wu tsau
 毋需	wu siú
 毋須	wu siú
-母女	mhu gniu
-母教	mhu ciau
-母校	mhu yau
-母畜	mhu tshoq
-每人	mhe gnin
-每份	mhe ven
-每個	mhe ku
-每個人	mhe gheq gnin
-每分	mhe fén
-每句	mhe ciu
-每場	mhe zan
-每家	mhe ká
-每日天	mhe gniq thí
-每晚	mhe ue
-每月	mhe yuq
-每月	mhe yoq
-每期	mhe ji
-每條	mhe diau
-每疊	mhe diq
-每行	mhe ghaon
-每間	mhe ci
+母女	mú gniu
+母教	mú ciau
+母校	mú yau
+母畜	mú tshoq
+每人	mé gnin
+每份	mé ven
+每個	mé ku
+每個人	mé gheq gnin
+每分	mé fén
+每句	mé ciu
+每場	mé zan
+每家	mé ká
+每日天	mé gniq thí
+每晚	mé ue
+每月	mé yuq
+每月	mé yoq
+每期	mé ji
+每條	mé diau
+每疊	mé diq
+每行	mé ghaon
+每間	mé ci
 毒刺	doq tshy
 毒劑	doq tsi
 毒化	doq ho
@@ -25589,7 +25593,7 @@
 比他	pi thá
 比伊	pi í
 比作	pi tsoq
-比你	pi nhi
+比你	pi ní
 比來	pi le
 比例	pi li
 比值	pi zeq
@@ -25628,7 +25632,7 @@
 比率	pi liq
 比着	pi zaq
 比索	pi soq
-比美	pi mhe
+比美	pi mé
 比翼	pi yiq
 比肩	pi cí
 比興	pi shin
@@ -25646,7 +25650,7 @@
 毗尼	bi gni
 毛南	mau noe
 毛呢	mau gni
-毛拉	mau lha
+毛拉	mau lá
 毛條	mau diau
 毛織	mau tseq
 毛腳女婿	mau ciaq gniu siu
@@ -25676,7 +25680,7 @@
 氣死	chi sy
 氣死氣活	chi si chi weq
 氣氛	chi fen
-氣煞了	chi saq lheq
+氣煞了	chi saq leq
 氣盛	chi zen
 氣陰	chi ín
 氣魄	chi phaq
@@ -25706,7 +25710,7 @@
 水解	sy cia
 水費	sy fi
 水車	sy tshó
-水鳥	sy kniau
+水鳥	sy gniáu
 永不	ion peq
 永嘉	ion ká
 永樂	ion loq
@@ -25820,7 +25824,7 @@
 沒啥勁	meq sa cin
 沒念	meq gni
 沒戲	meq shi
-沒救了	meq cieu lheq
+沒救了	meq cieu leq
 沒死	meq sy
 沒潭潭	meq de de
 沒用場	meq yon zan
@@ -25848,7 +25852,7 @@
 沙市	só zy
 沙彌	só mi
 沙憎	só tsén
-沙拉	só lha
+沙拉	só lá
 沙林	só lin
 沙棘	só ciq
 沙沙	só só
@@ -25938,7 +25942,7 @@
 泊船	boq zoe
 泊車	boq tshó
 泊錨	boq mau
-泌尿	pi kniau
+泌尿	pi gniáu
 法也	faq gha
 法人	faq gnin
 法吳	faq wu
@@ -25946,7 +25950,7 @@
 法學	faq ghoq
 法家	faq ká
 法屬	faq zoq
-法拉	faq lha
+法拉	faq lá
 法會	faq we
 法條	faq diau
 法物	faq veq
@@ -25955,7 +25959,7 @@
 泛紅	fe ghon
 泛讀	fe doq
 泡吧	phau ba
-泡尿	phau kniau
+泡尿	phau gniáu
 泡湯	phau tháon
 波俏	pú tshiau
 波光	pú kuáon
@@ -26025,7 +26029,7 @@
 洪大	ghon da
 洪波	ghon pú
 活下來	weq gho le
-活了	weq lheq
+活了	weq leq
 活人	weq gnin
 活佛	weq veq
 活兒	weq ér
@@ -26109,7 +26113,7 @@
 海霞	he iá
 海馬	he mo
 海魚	he ng
-海鳥	he kniau
+海鳥	he gniáu
 海龜	he kué
 浸於	tsin yu
 浸染	tsin gni
@@ -26210,7 +26214,7 @@
 淳厚	zen gheu
 淳安	zen óe
 淳樸	zen phoq
-淳美	zen mhe
+淳美	zen mé
 淳風	zen fón
 淴浴間	hoq yoq ké
 混合	wen gheq
@@ -26251,7 +26255,7 @@
 淺顯	tshi shi
 淺黃	tshi waon
 添加	thí ká
-添裏太拉	thí li tha lha
+添裏太拉	thí li tha lá
 清單	tshín té
 清場	tshín zan
 清大	tshín da
@@ -26342,20 +26346,20 @@
 準將	tsen tsián
 準尉	tsen ue
 溚溚渧	taq taq ti
-溜了	lhieu liau
-溜冰	lhieu pín
-溜出	lhieu tsheq
-溜平	lhieu bin
-溜掉	lhieu diau
-溜桌	lhieu tsoq
-溜溜	lhieu lhieu
-溜號	lhieu ghau
-溜走	lhieu tseu
-溜躂	lhieu taq
-溜達	lhieu daq
-溜長	lhieu zan
-溜門	lhieu men
-溜須	lhieu siú
+溜了	liéu liau
+溜冰	liéu pín
+溜出	liéu tsheq
+溜平	liéu bin
+溜掉	liéu diau
+溜桌	liéu tsoq
+溜溜	liéu liéu
+溜號	liéu ghau
+溜走	liéu tseu
+溜躂	liéu taq
+溜達	liéu daq
+溜長	liéu zan
+溜門	liéu men
+溜須	liéu siú
 溝仔	kéu tsy
 溝塹	kéu tshi
 溪北	chí poq
@@ -26397,7 +26401,7 @@
 滌綸	diq len
 滎陽	yin yan
 滑下	waq gho
-滑溜	waq lhieu
+滑溜	waq liéu
 滑稽	waq cí
 滑稽戲	waq cí shi
 滑行	waq yin
@@ -26408,7 +26412,7 @@
 滴下	tiq gho
 滴嗒	tiq taq
 滴淚	tiq li
-滴溜	tiq lhieu
+滴溜	tiq liéu
 滷味	lu vi
 滾屏	kuen bin
 滾條	kuen diau
@@ -26562,7 +26566,7 @@
 火紅	hu ghon
 火蛇	hu zo
 火車	hu tshó
-火鳥	hu kniau
+火鳥	hu gniáu
 灰份	hué ven
 灰拓拓	hué thoq thoq
 灰沙	hué só
@@ -26652,8 +26656,8 @@
 烈日	liq gniq
 烈馬	liq mo
 烏合	ú gheq
-烏拉	ú lha
-烏拉圭	ú lha kué
+烏拉	ú lá
+烏拉圭	ú lá kué
 烏日	ú zeq
 烏江	ú káon
 烏賊魚	ú zeq ng
@@ -26866,7 +26870,7 @@
 無道	wu dau
 無遺	wu yi
 無邊	wu pí
-無那	wu nha
+無那	wu ná
 無邪	wu zia
 無量	wu lian
 無錫	wu siq
@@ -27089,9 +27093,9 @@
 爭頭	tsén deu
 爭高	tsén káu
 爭鬥	tsén teu
-爭鳴	tsén mhin
+爭鳴	tsén mín
 父女	vu gniu
-爸媽	pá mha
+爸媽	pá má
 爸爸	pá pá
 爺兒	ya ér
 爽呆	saon te
@@ -27193,7 +27197,7 @@
 牽強	chí jian
 牽着	chí zaq
 牽絲扳藤	chí sý pé den
-犀鳥	sí kniau
+犀鳥	sí gniáu
 犧牲	shí sén
 犬馬	chioe mo
 犯下	ve gho
@@ -27270,7 +27274,7 @@
 玄孫	yoe sén
 玄學	yoe ghoq
 玄思	yoe sý
-玄鳥	yoe kniau
+玄鳥	yoe gniáu
 率先	se sí
 率兵	se pín
 率同	liq don
@@ -27447,7 +27451,7 @@
 生機	sén cí
 生死	sén sy
 生殖	sén zeq
-生母	sén mhu
+生母	sén mú
 生毛病	sán mau bin
 生氣	sán chi
 生活勢勁	sán weq sy cin
@@ -27525,7 +27529,7 @@
 用弗着	yon veq zaq
 用心思	yon sín sý
 用於	yon yu
-用着了	yon zaq lheq
+用着了	yon zaq leq
 用費	yon fi
 用車	yon tshó
 甩乾	huaq kóe
@@ -27890,7 +27894,7 @@
 百花生日	paq hó sán gniq
 百萬	paq ve
 百葉	paq yiq
-百鳥	paq kniau
+百鳥	paq gniáu
 皂莢	zau kaq
 皂隸	zau di
 的人	tiq gnin
@@ -27923,7 +27927,7 @@
 盈率	yin liq
 盈虧	yin khué
 益加	iq ká
-益鳥	iq kniau
+益鳥	iq gniáu
 盒內	ghaq ne
 盛世	zen sy
 盛事	zen zy
@@ -28152,11 +28156,11 @@
 眩暈	yoe yon
 眩目	yoe moq
 眩迷	yoe mi
-眯成	mhi zen
-眯着	mhi zaq
-眯瞪	mhi ten
-眯縫	mhi von
-眯起	mhi chi
+眯成	mí zen
+眯着	mí zaq
+眯瞪	mí ten
+眯縫	mí von
+眯起	mí chi
 眷屬	cioe zoq
 眷念	cioe gni
 眺望	thiau maon
@@ -28184,7 +28188,7 @@
 着兒	zaq ér
 着力	zaq liq
 着呢	zaq gni
-着哩	zaq lhi
+着哩	zaq lí
 着地	zaq di
 着地雷	zaq di le
 着墨	zaq meq
@@ -28241,7 +28245,7 @@
 睬伊	tshe yi
 瞄向	miau shian
 瞄準	miau tsen
-瞄一眼	mhiau iq nge
+瞄一眼	miáu iq nge
 瞅着	tsheu zaq
 瞅見	tsheu ci
 瞈臭	on tsheu
@@ -28267,11 +28271,11 @@
 瞭望	liau maon
 瞭解	liau cia
 瞳仁	don gnin
-瞻仰	tsóe knian
+瞻仰	tsóe gnián
 瞻念	tsóe gni
 瞻望	tsóe maon
 瞿秋白	jiu tshiéu baq
-矇住	mhon zy
+矇住	món zy
 矍鑠	cioq saq
 矚望	tsoq maon
 矜功	cín kón
@@ -28395,26 +28399,26 @@
 砍去	khe chi
 砍斷	khe doe
 砍死	khe sy
-研修	kni siéu
-研判	kni phoe
-研制	kni tsy
-研成	kni zen
-研擬	kni gni
-研杵	kni tshy
-研析	kni siq
-研查	kni zo
-研求	kni jieu
-研發	kni faq
-研碎	kni se
-研磨	kni mu
-研究	kni cieu
-研究個	kni cieu gheq
-研究生	kni cieu sán
-研習	kni ziq
-研藥	kni yaq
-研製	kni tsy
-研討	kni thau
-研讀	kni doq
+研修	gní siéu
+研判	gní phoe
+研制	gní tsy
+研成	gní zen
+研擬	gní gni
+研杵	gní tshy
+研析	gní siq
+研查	gní zo
+研求	gní jieu
+研發	gní faq
+研碎	gní se
+研磨	gní mu
+研究	gní cieu
+研究個	gní cieu gheq
+研究生	gní cieu sán
+研習	gní ziq
+研藥	gní yaq
+研製	gní tsy
+研討	gní thau
+研讀	gní doq
 砰然	phén zoe
 砰砰	phén phén
 砲聲	phau sén
@@ -28521,7 +28525,7 @@
 碰見	ban ci
 碳化	the ho
 碼長	mo zan
-碾軋	kni gaq
+碾軋	gní gaq
 磁化	zy ho
 磁區	zy chiú
 磁場	zy zan
@@ -28584,7 +28588,7 @@
 祈望	ji waon
 祖孫	tsu sén
 祖率	tsu liq
-祝你	tsoq nhi
+祝你	tsoq ní
 祝壽	tsoq zeu
 祝您	tsoq gnin
 祝捷	tsoq ziq
@@ -28681,7 +28685,7 @@
 科場	khú zan
 科大	khú da
 科教	khú ciau
-科研	khú kni
+科研	khú gní
 科長	khú tsan
 秘約	pi iaq
 秘聞	pi ven
@@ -28858,7 +28862,7 @@
 符合	vu gheq
 笨人	ben gnin
 笨瓜	ben kó
-笨鳥	ben kniau
+笨鳥	ben gniáu
 第一句	di iq ciu
 第三聲	di sé sén
 第二	di gni
@@ -28881,7 +28885,7 @@
 等比	ten pi
 等着	ten zaq
 等車	ten tshó
-筋緊拉拉	cín cin lha lha
+筋緊拉拉	cín cin lá lá
 筍乾	sen kóe
 筍瓜	sen kó
 筒夾	don kaq
@@ -28983,7 +28987,7 @@
 粗人	tshú gnin
 粗壯	tshú tsaon
 粗大	tshú da
-粗拉	tshú lha
+粗拉	tshú lá
 粗沙	tshú só
 粗淺	tshú tshi
 粗率	tshú liq
@@ -28991,9 +28995,9 @@
 粗胖	tshú phaon
 粗言	tshú yi
 粗讀	tshú doq
-粘了	kni liau
-粘住	kni zy
-粘合	kni gheq
+粘了	gní liau
+粘住	gní zy
+粘合	gní gheq
 粥湯	tsoq tháon
 粵人	yuq gnin
 粵人	yoq gnin
@@ -29011,7 +29015,7 @@
 精微	tsín vi
 精打光	tsín tan kuáon
 精於	tsín yu
-精研	tsín kni
+精研	tsín gní
 精粹	tsín zoe
 精耕	tsín kén
 精舍	tsín so
@@ -29021,7 +29025,7 @@
 糅合	gnieu gheq
 糖份	daon ven
 糖化	daon ho
-糖尿	daon kniau
+糖尿	daon gniáu
 糖瓜	daon kó
 糞肥	fen vi
 糞臭	fen tsheu
@@ -29609,7 +29613,7 @@
 羅圈	lu chióe
 羅圈腳	lu chióe ciaq
 羅大	lu da
-羅拉	lu lha
+羅拉	lu lá
 羅織	lu tseq
 羅馬	lu mo
 羅馬書	lu mo sý
@@ -29617,24 +29621,24 @@
 羊叫	yan ciau
 羊圈	yan jioe
 羊舍	yan so
-美人	mhe gnin
-美分	mhe fén
-美加	mhe ká
-美化	mhe ho
-美味	mhe vi
-美夢	mhe maon
-美女	mhe gniu
-美學	mhe ghoq
-美學	mhe yaq
-美差	mhe tshó
-美惡	mhe oq
-美感	mhe koe
-美日	mhe zeq
-美景	mhe cin
-美聲	mhe sén
-美術	mhe zeq
-美言	mhe yi
-美食	mhe zeq
+美人	mé gnin
+美分	mé fén
+美加	mé ká
+美化	mé ho
+美味	mé vi
+美夢	mé maon
+美女	mé gniu
+美學	mé ghoq
+美學	mé yaq
+美差	mé tshó
+美惡	mé oq
+美感	mé koe
+美日	mé zeq
+美景	mé cin
+美聲	mé sén
+美術	mé zeq
+美言	mé yi
+美食	mé zeq
 羞於	siéu yu
 羞死	siéu sy
 羞矜	siéu cín
@@ -29672,7 +29676,7 @@
 翠屏	tshoe bin
 翠微	tshoe vi
 翠華	tshoe gho
-翠鳥	tshoe kniau
+翠鳥	tshoe gniáu
 翹企	chiau chi
 翹出	chiau tsheq
 翹嘴巴	chiau tsy pó
@@ -29749,10 +29753,10 @@
 老長	lau zan
 老阿爹	lau aq tiá
 老鬼失撇	lau ciu seq phiq
-老鳥	lau kniau
+老鳥	lau gniáu
 老硍	lau khen
 老鴉	lau ó
-考了	khau lheq
+考了	khau leq
 考分	khau fén
 考區	khau chiú
 考卷	khau cioe
@@ -29761,7 +29765,7 @@
 考期	khau ji
 考查	khau zo
 考生	khau sén
-考研	khau kni
+考研	khau gní
 者也	tse gha
 耆宿	ji soq
 耆老	ji lau
@@ -29881,7 +29885,7 @@
 耳飾	er seq
 耳馬	gni mo
 耳鬢	er pín
-耳鳴	er mhin
+耳鳴	er mín
 耳麥	er maq
 耳鼓	er ku
 耶律	iá liq
@@ -29889,7 +29893,7 @@
 耶穌	iá sú
 耶誕	iá te
 耶魯	iá lu
-耷拉	taq lha
+耷拉	taq lá
 耽擱	té koq
 耽於	té yu
 耽溺	té gniq
@@ -29969,7 +29973,7 @@
 聲明	sén min
 聲望	sén waon
 聲樂	sén yaq
-聲母	sén mhu
+聲母	sén mú
 聲氣	sán chi
 聲波	sén pú
 聲浪	sén laon
@@ -30079,7 +30083,7 @@
 肥厚	vi gheu
 肥壯	vi tsaon
 肥大	vi da
-肥媽	vi mha
+肥媽	vi má
 肥嫩	vi nen
 肥實	vi zeq
 肥差	vi tshá
@@ -30094,7 +30098,7 @@
 肥碩	vi zaq
 肥缺	vi chiuq
 肥缺	vi chioq
-肥美	vi mhe
+肥美	vi mé
 肥肉	vi gnioq
 肥育	vi yoq
 肥育	vi yuq
@@ -30103,7 +30107,7 @@
 肥膩	vi gni
 肥臀	vi den
 肥豬	vi tsý
-肥貓	vi mhau
+肥貓	vi máu
 肥飽	vi pau
 肥鴨	vi aq
 肥皂	bi zau
@@ -30177,7 +30181,7 @@
 胎生	thé sén
 胖仔	phaon tse
 胖墩	phaon tén
-胖妞	phaon knieu
+胖妞	phaon gniéu
 胖娃	phaon uá
 胖子	phaon tsy
 胖孩	phaon ghe
@@ -30187,7 +30191,7 @@
 胖胖	phaon phaon
 胖臉	phaon li
 胖頭魚	phaon deu ng
-胖貓	phaon mhau
+胖貓	phaon máu
 胞姐	páu tsia
 胞弟	páu di
 胞波	páu pú
@@ -30372,7 +30376,7 @@
 膠狀	káu zaon
 膠皮	káu bi
 膠管	káu kuoe
-膠粘	káu kni
+膠粘	káu gní
 膠紙	káu tsy
 膠結	káu ciq
 膠袋	káu de
@@ -30488,7 +30492,7 @@
 臭水	tsheu sy
 臭汗	tsheu ghoe
 臭罵	tsheu mo
-臭美	tsheu mhe
+臭美	tsheu mé
 臭腳	tsheu ciaq
 臭蟲	tsheu zon
 臭要死	tsheu iau si
@@ -30596,7 +30600,7 @@
 色味	seq vi
 色差	seq tshá
 色拉	seq laq
-色拉	seq lha
+色拉	seq lá
 色澤	seq zeq
 色織	seq tseq
 色衰	seq sé
@@ -30651,7 +30655,7 @@
 花頭景	hó deu cin
 花魚	hó ng
 花鯉魚	hó li ng
-花鳥	hó kniau
+花鳥	hó gniáu
 芳澤	fáon zeq
 芳烴	fáon thin
 芳華	fáon gho
@@ -30692,7 +30696,7 @@
 苦度	khu du
 苦心	khu sín
 苦思	khu sý
-苦悶	khu mhen
+苦悶	khu mén
 苦情	khu zin
 苦惱	khu nau
 苦感	khu koe
@@ -30731,7 +30735,7 @@
 苦難	khu ne
 苦頭	khu deu
 英人	ín gnin
-英哩	ín lhi
+英哩	ín lí
 英日	ín zeq
 英石	ín zaq
 英磅	ín paon
@@ -30809,7 +30813,7 @@
 菜葉	tshe yiq
 菜蔬	tshe sú
 菜譜	tshe pu
-菜鳥	tshe kniau
+菜鳥	tshe gniáu
 菠蘿	pú lu
 菩提	bu di
 華中	gho tsón
@@ -30852,7 +30856,7 @@
 華約	gho iaq
 華納	gho naq
 華縣	gho yoe
-華美	gho mhe
+華美	gho mé
 華聲	gho sén
 華胄	gho zeu
 華興	gho shin
@@ -31057,7 +31061,7 @@
 蒙了	mon liau
 蒙人	mon gnin
 蒙住	mon zy
-蒙眼	mhon ngae
+蒙眼	món ngae
 蒼勁	tsháon cin
 蒼朮	tsháon zeq
 蒼生	tsháon sén
@@ -31156,7 +31160,7 @@
 薔薇樹	zian bi zy
 薩伊	saq í
 薩姆	saq mh
-薩拉	saq lha
+薩拉	saq lá
 薯條	zy diau
 薯莨	zy liaon
 薰染	shiún gni
@@ -31177,7 +31181,7 @@
 藍光	le kuáon
 藍屏	le bin
 藍調	le diau
-藍鳥	le kniau
+藍鳥	le gniáu
 藏人	zaon gnin
 藏南	zaon noe
 藏戲	zaon shi
@@ -31216,7 +31220,7 @@
 蘊藉	ion ziq
 蘚苔	si de
 蘭譜	le pu
-蘿拉	lu lha
+蘿拉	lu lá
 蘿莉	lu li
 蘿蔔	lau boq
 虎仔	hu tse
@@ -31285,7 +31289,7 @@
 蛾子	ngu tsy
 蛾眉	ngu mi
 蜂毒	fón doq
-蜂鳥	fón kniau
+蜂鳥	fón gniáu
 蜈蚣	wu kón
 蜚聲	fi sén
 蜜月	miq yuq
@@ -31331,18 +31335,18 @@
 蠶食	zoe zeq
 蠻力	me liq
 蠻勁	me cin
-蠻多	mhe tú
-蠻大	mhe du
+蠻多	mé tú
+蠻大	mé du
 蠻夷	me yi
-蠻好	mhe hau
+蠻好	mé hau
 蠻子	me tsy
 蠻幹	me koe
-蠻方便	mhe fáon bi
-蠻早	mhe tsau
+蠻方便	mé fáon bi
+蠻早	mé tsau
 蠻橫	me wan
-蠻熱	mhe gniq
+蠻熱	mé gniq
 蠻爭	me tsén
-蠻結棍	mhe ciq kuen
+蠻結棍	mé ciq kuen
 蠻纏	me zoe
 蠻荒	me huáon
 蠻門	man men
@@ -31353,8 +31357,8 @@
 血光	shioq kuáon
 血外紅	shiuq nga ghon
 血外紅	shioq nga ghon
-血尿	shiuq kniau
-血尿	shioq kniau
+血尿	shiuq gniáu
+血尿	shioq gniáu
 血崩	shiuq pán
 血崩	shioq pán
 血拚	shiuq phin
@@ -31659,7 +31663,7 @@
 要叫	iau ciau
 要員	iau yoe
 要問	iau ven
-要啦	iau lha
+要啦	iau lá
 要喝	iau heq
 要塞	iau se
 要大	iau da
@@ -31684,7 +31688,7 @@
 要講	iau kaon
 要長要短	iau zan iau toe
 要麼	iau meq
-覅拿	viau nhe
+覅拿	viau né
 覆亡	foq waon
 覆信	foq sin
 覆去	foq chi
@@ -31692,7 +31696,7 @@
 見了	ci liau
 見仁	ci gnin
 見他	ci thá
-見你	ci nhi
+見你	ci ní
 見光	ci kuáon
 見其	ci ji
 見出	ci tsheq
@@ -31771,7 +31775,7 @@
 親家	tshín ciá
 親家	tshín ká
 親家公	tshín ká kón
-親家母	tshín ká mhu
+親家母	tshín ká mú
 親屬	tshín zoq
 親日	tshín zeq
 親率	tshín liq
@@ -31824,7 +31828,7 @@
 解人	cia gnin
 解他	cia thá
 解任	cia zen
-解你	cia nhi
+解你	cia ní
 解像	cia zian
 解僱	cia ku
 解凍	cia ton
@@ -31844,7 +31848,7 @@
 解山河	ga sé wu
 解恨	cia ghen
 解悟	cia ngu
-解悶	cia mhen
+解悶	cia mén
 解惑	cia ghoq
 解憂	cia iéu
 解懨氣	ka i chi
@@ -32082,7 +32086,7 @@
 認破	gnin phu
 認罪	gnin zoe
 認識	gnin seq
-誏聲	lhaon sán
+誏聲	láon sán
 誓死	zy sy
 誓約	zy iaq
 誓言	zy yi
@@ -32127,7 +32131,7 @@
 說事	seq zy
 說些	seq sí
 說他	seq thá
-說你	seq nhi
+說你	seq ní
 說來	seq le
 說個	seq ku
 說出	seq tsheq
@@ -32193,7 +32197,7 @@
 說通	seq thón
 說過	seq ku
 說道	seq dau
-說那	seq nha
+說那	seq ná
 說錯	seq tshu
 說開	seq khé
 說項	seq ghaon
@@ -32263,13 +32267,13 @@
 調理	diau li
 調用	diau yon
 調皮	diau bi
-調研	diau kni
+調研	diau gní
 調笑	diau siau
 調節	diau tsiq
 調經	diau cín
 調羹	diau kán
 調職	diau tseq
-調脫了	diau theq lheq
+調脫了	diau theq leq
 調色	diau seq
 調花槍	diau hó tshián
 調蓄	diau shioq
@@ -32411,7 +32415,7 @@
 證券	tsen chioe
 證物	tsen veq
 識他	seq thá
-識你	seq nhi
+識你	seq ní
 識別	seq biq
 識到	seq tau
 識字	seq zy
@@ -32481,7 +32485,7 @@
 讀物	doq veq
 讀畢	doq piq
 讀盤	doq boe
-讀研	doq kni
+讀研	doq gní
 讀破	doq phu
 讀秒	doq miau
 讀者	doq tse
@@ -32510,7 +32514,7 @@
 讓人	gnian gnin
 讓人家	gnian gnin ká
 讓伊	gnian yi
-讓伊拉	gnian yi lha
+讓伊拉	gnian yi lá
 讓其	gnian ji
 讓車	gnian tshó
 讕言	le yi
@@ -32567,8 +32571,8 @@
 豬肚	tsý du
 豬肥	tsý vi
 豬舍	tsý so
-貓兒	mhau ér
-貝拉	pe lha
+貓兒	máu ér
+貝拉	pe lá
 負值	veu zeq
 負數	veu su
 財大	ze da
@@ -32859,7 +32863,7 @@
 足月	tsoq yoq
 足見	tsoq ci
 趴下	pha gho
-趿拉	saq lha
+趿拉	saq lá
 跂望	chi maon
 跌下	tiq gho
 跌破	tiq phu
@@ -32870,7 +32874,7 @@
 跑啊	bau á
 跑圈	bau chióe
 跑着	bau zaq
-跑脫了	bau theq lheq
+跑脫了	bau theq leq
 跑調	bau diau
 跑跑光	bau bau kuáon
 跑跳	bau thiau
@@ -32951,7 +32955,7 @@
 蹊徑	chí cin
 蹊蹺	chí chiáu
 蹲下	tén gho
-蹲了	tén lheq
+蹲了	tén leq
 蹲勒	tén leq
 蹲在	tén ze
 蹲坐	tén zu
@@ -33499,7 +33503,7 @@
 連番	li fé
 連翹	li chiau
 連聲	li sén
-連花拉花	li hó lha hó
+連花拉花	li hó lá hó
 連讀	li doq
 連長	li tsan
 連闖	li tshaon
@@ -33660,7 +33664,7 @@
 遮陰	tsó ín
 遵從	tsén zon
 遵行	tsén yin
-選了	si lheq
+選了	si leq
 選區	si chiú
 選單	si té
 選場	si zan
@@ -33682,7 +33686,7 @@
 遺害	yi ghe
 遺容	yi yon
 遺少	yi sau
-遺尿	yi kniau
+遺尿	yi gniáu
 遺志	yi tsy
 遺忘	yi waon
 遺念	yi gni
@@ -33824,30 +33828,30 @@
 邑人	iq gnin
 邕江	ión káon
 邢台	yin de
-那不	nha peq
-那也	nha gha
-那些	nha sí
-那人	nha gnin
-那份	nha ven
-那個	nha ku
-那兒	nha ér
-那副	nha fu
-那又	nha yeu
-那句	nha ciu
-那叫	nha ciau
-那家	nha ciá
-那將	nha tsian
-那日	nha zeq
-那晚	nha ue
-那會	nha we
-那枝	nha tsý
-那條	nha diau
-那番	nha fé
-那能	nha nen
-那般	nha pé
-那還	nha we
-那間	nha ci
-那麼	nha meq
+那不	ná peq
+那也	ná gha
+那些	ná sí
+那人	ná gnin
+那份	ná ven
+那個	ná ku
+那兒	ná ér
+那副	ná fu
+那又	ná yeu
+那句	ná ciu
+那叫	ná ciau
+那家	ná ciá
+那將	ná tsian
+那日	ná zeq
+那晚	ná ue
+那會	ná we
+那枝	ná tsý
+那條	ná diau
+那番	ná fé
+那能	ná nen
+那般	ná pé
+那還	ná we
+那間	ná ci
+那麼	ná meq
 邦交	páon ciáu
 邪僻	zia phiq
 邪心	zia sín
@@ -33932,7 +33936,7 @@
 酒鐺	tsieu tshan
 酣紅	hóe ghon
 酵條	kau diau
-酵母	kau mhu
+酵母	kau mú
 酵素	kau su
 酸化	sóe ho
 酸味	sóe vi
@@ -33967,7 +33971,7 @@
 釋讀	seq doq
 釋迦	seq ka
 里加	li ká
-里拉	li lha
+里拉	li lá
 里長	li tsan
 重任	zon zen
 重合	zon gheq
@@ -33994,14 +33998,14 @@
 野生	ya sén
 野祭	ya tsi
 野蠻	ya me
-野蠻小囝	ya me siau nhoe
+野蠻小囝	ya me siau nóe
 野蠻小鬼	ya me siau ciu
 野趣	ya tshiu
 野雁	ya i
 野食	ya zeq
 野馬	ya mo
 野鬼	ya kue
-野鳥	ya kniau
+野鳥	ya gniáu
 量化	lian ho
 量大福大	lian du foq du
 量能	lian nen
@@ -34131,7 +34135,7 @@
 鍾意	tsón i
 鍾馗	tsón gue
 鍾馗	tsón jiu
-鎂光	mhe kuáon
+鎂光	mé kuáon
 鎖櫃	su gue
 鎖死	su sy
 鎖頭縛頸	su deu boq cin
@@ -34174,7 +34178,7 @@
 鑽勁	tsóe cin
 鑽戒	tsóe ka
 鑽石	tsóe zaq
-鑽研	tsoe kni
+鑽研	tsoe gní
 鑾駕	loe ka
 鑿着法	zoq zaq faq
 長三春	zan sé tshén
@@ -34331,7 +34335,7 @@
 長驅	zan chiú
 長髮	zan faq
 長魚	zan ng
-長鳴	zan mhin
+長鳴	zan mín
 長鼓	tsan ku
 長齋	tsan tsá
 長龍	zan lon
@@ -34386,7 +34390,7 @@
 開拓	khé thoq
 開映	khé ian
 開會	khé we
-開溜	khé lhieu
+開溜	khé liéu
 開炮	khé phau
 開眼烏龜	khé nge ú ciú
 開着	khé zaq
@@ -34432,7 +34436,7 @@
 間隙	cí shiq
 間雜	cí zaq
 間離	cí li
-閔行	mhin ghaon
+閔行	mín ghaon
 閘北	zaq poq
 閣僚	koq liau
 閣員	koq yoe
@@ -34556,7 +34560,7 @@
 阿哥	á kú
 阿哥	aq kú
 阿嚏	á thi
-阿囡	aq nhoe
+阿囡	aq nóe
 阿土生	aq thu sán
 阿壩	á po
 阿大	aq du
@@ -34574,10 +34578,10 @@
 阿娘	aq gnian
 阿婆	á bu
 阿婆	aq bu
-阿媽	á mha
-阿媽	aq mha
+阿媽	á má
+阿媽	aq má
 阿嫂	aq sau
-阿嬤	á mho
+阿嬤	á mó
 阿嬸	á sen
 阿嬸	aq sen
 阿富	aq fu
@@ -34590,11 +34594,11 @@
 阿戇	aq gaon
 阿房	ú vaon
 阿扁	á pi
-阿拉	á lha
+阿拉	á lá
 阿拉	aq laq
 阿拉個	aq laq gheq
 阿拉勿來	aq laq veq le
-阿敏	aq mhin
+阿敏	aq mín
 阿斗	aq teu
 阿昌	aq tshaon
 阿明	aq min
@@ -34606,7 +34610,7 @@
 阿根廷	aq kén din
 阿桑	aq sáon
 阿梅	aq me
-阿母	aq mhu
+阿母	aq mú
 阿比	á pi
 阿毛	aq mau
 阿波	aq pú
@@ -34615,7 +34619,7 @@
 阿父	aq vu
 阿爸	aq paq
 阿爹	aq tiá
-阿爹拉娘	aq tiá lha gnian
+阿爹拉娘	aq tiá lá gnian
 阿爺	á ya
 阿爾	á er
 阿片	á phi
@@ -34626,7 +34630,7 @@
 阿益	aq iq
 阿福	aq foq
 阿紅	aq ghon
-阿美	aq mhe
+阿美	aq mé
 阿義	aq gni
 阿膠	ú káu
 阿舅	á jieu
@@ -34638,8 +34642,8 @@
 阿訇	á hón
 阿諛	á yu
 阿諾	á noq
-阿貓	aq mhau
-阿貓阿狗	aq mhau aq keu
+阿貓	aq máu
+阿貓阿狗	aq máu aq keu
 阿貴	aq kue
 阿里	á li
 阿門	á men
@@ -34944,7 +34948,7 @@
 雌伏	tshy voq
 雌伏雄	tshy bu yon
 雌蕊	tshy zoe
-雌鳥	tshy kniau
+雌鳥	tshy gniáu
 雕塑	tiáu su
 雕砌	tiáu tshi
 雖不	sóe peq
@@ -34973,7 +34977,7 @@
 雙行	sáon yin
 雙解	sáon cia
 雙頰	sáon kaq
-雛鳥	zy kniau
+雛鳥	zy gniáu
 雜交	zaq ciáu
 雜家	zaq ká
 雜念	zaq gni
@@ -35031,7 +35035,7 @@
 難說	ne seq
 難講	ne kaon
 難防	ne vaon
-雨停了	yu din lheq
+雨停了	yu din leq
 雨夾雪	yu kaq siq
 雨景	yu cin
 雨聲	yu sén
@@ -35071,14 +35075,14 @@
 零下	lin gho
 零五	lin ng
 零分	lin fén
-零聲母	lin sén mhu
+零聲母	lin sén mú
 零食	lin zeq
 雷區	le chiú
 雷害	le ghe
 雷射	le zo
 雷炮	le phau
 雷聲	le sén
-雷鳥	le kniau
+雷鳥	le gniáu
 電信	di sin
 電光	di kuáon
 電冶	di yi
@@ -35235,7 +35239,7 @@
 順化	zen ho
 順差	zen tshá
 順從	zen zon
-順溜	zen lhieu
+順溜	zen liéu
 順着	zen zaq
 順祝	zen tsoq
 順耳	zen er
@@ -35349,7 +35353,7 @@
 顱內	lu ne
 風不	fón peq
 風乾	fón kóe
-風停了	fón din lheq
+風停了	fón din leq
 風光	fón kuáon
 風兒	fón ér
 風化	fón ho
@@ -35372,7 +35376,7 @@
 風趣	fón tshiu
 風車	fón tshó
 風鎬	fón kau
-風靜了	fón zin lheq
+風靜了	fón zin leq
 颱風	de fón
 颳去	kuaq chi
 颳着	kuaq zaq
@@ -35394,7 +35398,7 @@
 飛行	fí yin
 飛車	fí tshó
 飛魚	fí ng
-飛鳥	fí kniau
+飛鳥	fí gniáu
 食具	zeq jiu
 食分	zeq fén
 食品	zeq phin
@@ -35449,7 +35453,7 @@
 餅肥	pin vi
 養了	yan liau
 養份	yan ven
-養刁囡	yan tiáu nhoe
+養刁囡	yan tiáu nóe
 養分	yan fén
 養大	yan du
 養女	yan gniu
@@ -35460,7 +35464,7 @@
 養胖	yan phaon
 養陰	yan ín
 養魚	yan ng
-養鳥	yan kniau
+養鳥	yan gniáu
 餐券	tshóe chioe
 餐會	tshóe we
 餐費	tshóe fi
@@ -35557,7 +35561,7 @@
 馬子	mo tsy
 馬季	mo ci
 馬尾	mo vi
-馬尿	mo kniau
+馬尿	mo gniáu
 馬屁	mo phi
 馬市	mo zy
 馬幫	mo páon
@@ -35622,7 +35626,7 @@
 馬駒	mo ciú
 馬騾	mo lu
 馬鬃	mo tsón
-馬鳴	mo mhin
+馬鳴	mo mín
 馬龍	mo lon
 馭夫	gniu fú
 馮如	von zy
@@ -35654,7 +35658,7 @@
 駕齡	cia lin
 駛去	sy chi
 駝背	du pe
-駝鳥	du kniau
+駝鳥	du gniáu
 駭人	ghe gnin
 駿馬	tsin mo
 駿馬	tsiun mo
@@ -35686,7 +35690,7 @@
 驕橫	ciáu wan
 驕矜	ciáu cín
 驗光	gni kuáon
-驗尿	gni kniau
+驗尿	gni gniáu
 驚人	cín gnin
 驚叫	cín ciau
 驚呆	cín te
@@ -35911,39 +35915,39 @@
 鱗爪	lin tsau
 鱷魚	ngoq ng
 鱸魚	lu ng
-鳥人	kniau gnin
-鳥兒	kniau ér
-鳥叫	kniau ciau
-鳥啼	kniau di
-鳥嘴	kniau tsy
-鳥害	kniau ghe
-鳥散	kniau se
-鳥林	kniau lin
-鳥槍	kniau tshián
-鳥氣	kniau chi
-鳥獸	kniau seu
-鳥瞰	kniau khoe
-鳥窩	kniau ú
-鳥籠	kniau lon
-鳥糞	kniau fen
-鳥羣	kniau jiun
-鳥羣	kniau jion
-鳥聲	kniau sén
-鳥蛋	kniau de
-鳥語	kniau gniu
-鳥雀	kniau tshiaq
-鳥類	kniau le
-鳥飛	kniau fí
-鳥鳴	kniau mhin
+鳥人	gniáu gnin
+鳥兒	gniáu ér
+鳥叫	gniáu ciau
+鳥啼	gniáu di
+鳥嘴	gniáu tsy
+鳥害	gniáu ghe
+鳥散	gniáu se
+鳥林	gniáu lin
+鳥槍	gniáu tshián
+鳥氣	gniáu chi
+鳥獸	gniáu seu
+鳥瞰	gniáu khoe
+鳥窩	gniáu ú
+鳥籠	gniáu lon
+鳥糞	gniáu fen
+鳥羣	gniáu jiun
+鳥羣	gniáu jion
+鳥聲	gniáu sén
+鳥蛋	gniáu de
+鳥語	gniáu gniu
+鳥雀	gniáu tshiaq
+鳥類	gniáu le
+鳥飛	gniáu fí
+鳥鳴	gniáu mín
 鳳姐	von tsia
 鳳尾	von vi
 鳳棲	von tshí
 鳳爪	von tsau
 鳳華	von gho
-鳴叫	mhin ciau
-鳴炮	mhin phau
-鳴聲	mhin sén
-鳴鳥	mhin kniau
+鳴叫	mín ciau
+鳴炮	mín phau
+鳴聲	mín sén
+鳴鳥	mín gniáu
 鴆毒	zen doq
 鴉片	iá phi
 鴉牙	iá nga
@@ -35952,7 +35956,7 @@
 鴉髻	iá ciq
 鴉鬢	iá pín
 鴉鵲	iá tshiaq
-鴕鳥	du kniau
+鴕鳥	du gniáu
 鴨叫	aq ciau
 鴨屎臭	aq sy tsheu
 鴨膀	aq paon
@@ -35965,7 +35969,7 @@
 鵲兒	tshiaq ér
 鶻髏	kueq leu
 鷗波	éu pú
-鷗鳥	éu kniau
+鷗鳥	éu gniáu
 鷗鴉	éu iá
 鷹潭	ín de
 鷹爪	ín tsau
@@ -36028,9 +36032,9 @@
 黃魚腦子	waon ng nau tsy
 黃魚車	waon ng tshó
 黃魚鯗	waon ng sian
-黃鳥	waon kniau
-黏着	kni zaq
-黏膠	kni káu
+黃鳥	waon gniáu
+黏着	gní zaq
+黏膠	gní káu
 黑人	heq gnin
 黑光	heq kuáon
 黑屏	heq bin
@@ -36117,7 +36121,7 @@
 齊輝	zi hué
 齊集	zi ziq
 齊魯	zi lu
-齊鳴	zi mhin
+齊鳴	zi mín
 齊齊	zi zi
 齋戒	tsá ka
 齋教	tsá ciau
@@ -36153,7 +36157,7 @@
 淅力索落	siq liq soq loq
 阿胡	á wu
 阿胡一口	á wu iq kheu
-粘支疙瘩	kni tsý keq taq
+粘支疙瘩	gní tsý keq taq
 伏太陽	bu tha yan
 伏蛋	bu de
 秈米	sí mi
@@ -36176,7 +36180,7 @@
 商廈	sáon gho
 商廈	sáon shia
 商廈	sáon sa
-渳老酒	mhi lau tsieu
+渳老酒	mí lau tsieu
 醪酒	lau tsieu
 浪漫	laon me
 瀰漫	mi me
@@ -36259,9 +36263,9 @@
 隨時度勢	zoe zy doq sy
 量時度力	lian zy doq liq
 係數	yi su
-畫眉鳥	gho me kniau
+畫眉鳥	gho me gniáu
 畫眉	gho me
-老師	lhau sý
+老師	láu sý
 分	ven1
 咕	gu1
 圈	jioe1
@@ -36292,22 +36296,14 @@
 鐎	ziau
 鐎	tsiáu
 吘	nk
-呢	nhie
-咩	mhe
-哶	mhe
-唔	nk
+咩	mé
+哶	mé
+唔	ng
 嗯	nk
 噷	mh
-妍	nhie
-嫲	mha
-拈	nhie
-捻	nhie
-撚	nhie
-擔	nhae
-攆	nhie
-猫	mhiau
-瞜	lheu
-碾	nhie
-蹍	nhie
-蹨	nhie
-𣢉	nko
+嫲	má
+擔	náe
+猫	miáu
+瞜	léu
+蹍	gní
+𣢉	ngó

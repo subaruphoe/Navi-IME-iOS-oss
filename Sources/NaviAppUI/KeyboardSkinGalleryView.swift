@@ -93,7 +93,7 @@ struct KeyboardSkinGalleryView: View {
         _output = State(initialValue: out)
         _previewModel = State(initialValue: model)
         let theme = NaviKeyboardTheme.theme(for: model.skin)
-        _keyboardHeight = State(initialValue: theme.height())
+        _keyboardHeight = State(initialValue: model.preferredHeight(for: theme))
     }
 
     private func t(_ key: String) -> String {
@@ -209,9 +209,7 @@ struct KeyboardSkinGalleryView: View {
 
     private func updatePreviewHeight(for skin: KeyboardSkinID) {
         let theme = NaviKeyboardTheme.theme(for: skin, layoutClass: previewModel.layoutClass)
-        keyboardHeight = theme.height(
-            showingDictionaryPopup: previewModel.activePanel == .dictionary
-        )
+        keyboardHeight = previewModel.preferredHeight(for: theme)
     }
 
     private func syncPreviewLayoutClass(for width: CGFloat) {

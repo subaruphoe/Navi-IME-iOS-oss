@@ -13,6 +13,8 @@ struct KeyGridGeometry {
         var mode: KeyboardMode
         var letterLayout: LetterLayout
         var isEnglish: Bool
+        var isMandarinReverseLookup: Bool
+        var isInlineDictionarySearch: Bool
         var showsNextKeyboardKey: Bool
         var showsToneKey: Bool
         var keyHeight: CGFloat
@@ -45,6 +47,8 @@ struct KeyGridGeometry {
             mode: model.mode,
             letterLayout: model.letterLayout,
             isEnglish: model.isEnglish,
+            isMandarinReverseLookup: model.isMandarinReverseLookup,
+            isInlineDictionarySearch: model.activePanel == .dictionary && !model.isMandarinReverseLookup,
             showsNextKeyboardKey: model.showsNextKeyboardKey,
             showsToneKey: model.showsToneKey,
             keyHeight: theme.keyHeight,
@@ -72,7 +76,7 @@ struct KeyGridGeometry {
         }
         self.rowMaxYs = maxYs
         self.keysAreaHeight = theme.keysAreaHeight
-        if model.mode == .letters {
+        if model.mode == .letters && !model.usesT9Grid && model.letterLayout != .t9 {
             self.resolver = KeyAmbiguityResolver(
                 rows: rows,
                 columns: cols,
@@ -135,6 +139,16 @@ struct KeyGridGeometry {
         for c in row.indices where row[c].action != .spacer {
             let col = rowCols[c]
             if clampedX >= col.hitMinX && clampedX <= col.hitMaxX {
+                if row[c].action == .tallReturnBottom,
+                   rowIndex > 0,
+                   let retCol = rows[rowIndex - 1].firstIndex(where: \.spansTwoRows) {
+                    return HitTarget(
+                        row: rowIndex - 1,
+                        col: retCol,
+                        spec: rows[rowIndex - 1][retCol],
+                        column: columns[rowIndex - 1][retCol]
+                    )
+                }
                 return HitTarget(row: rowIndex, col: c, spec: row[c], column: col)
             }
         }
@@ -148,13 +162,27 @@ struct KeyGridGeometry {
         let approxRow = Int(point.y / max(rowStride, 1))
         guard approxRow >= 0, approxRow < rows.count else { return nil }
         let rowTop = CGFloat(approxRow) * rowStride
-        guard point.y >= rowTop, point.y <= rowTop + theme.keyHeight else { return nil }
+        let isInRowGap = point.y > rowTop + theme.keyHeight
         let row = rows[approxRow]
         let rowCols = columns[approxRow]
         for c in row.indices where row[c].action != .spacer {
             let col = rowCols[c]
             let insetX: CGFloat = min(2.5, col.visualWidth * 0.10)
             if point.x >= col.visualMinX + insetX && point.x <= col.visualMinX + col.visualWidth - insetX {
+                if row[c].spansTwoRows {
+                    return HitTarget(row: approxRow, col: c, spec: row[c], column: col)
+                }
+                if isInRowGap { return nil }
+                if row[c].action == .tallReturnBottom,
+                   approxRow > 0,
+                   let retCol = rows[approxRow - 1].firstIndex(where: \.spansTwoRows) {
+                    return HitTarget(
+                        row: approxRow - 1,
+                        col: retCol,
+                        spec: rows[approxRow - 1][retCol],
+                        column: columns[approxRow - 1][retCol]
+                    )
+                }
                 return HitTarget(row: approxRow, col: c, spec: row[c], column: col)
             }
         }
@@ -177,6 +205,8 @@ struct KeyboardKeysView: View {
             mode: model.mode,
             letterLayout: model.letterLayout,
             isEnglish: model.isEnglish,
+            isMandarinReverseLookup: model.isMandarinReverseLookup,
+            isInlineDictionarySearch: model.activePanel == .dictionary && !model.isMandarinReverseLookup,
             showsNextKeyboardKey: model.showsNextKeyboardKey,
             showsToneKey: model.showsToneKey,
             keyHeight: theme.keyHeight,
@@ -219,6 +249,7 @@ struct KeyboardKeysView: View {
                             )
                         }
                     }
+                    .zIndex(row.contains(where: \.spansTwoRows) ? 2 : 0)
                 }
             }
             .frame(width: totalWidth, height: theme.keysAreaHeight, alignment: .top)
@@ -233,6 +264,12 @@ struct KeyboardKeysView: View {
                     SecondaryKeyPicker(model: model, layout: layout)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .offset(x: layout.minX, y: secondaryMenuY(row: model.secondaryMenuRow, menuHeight: layout.height))
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                if let flickPopup = model.t9FlickPopup {
+                    T9FlickCrossOverlay(popup: flickPopup)
+                        .allowsHitTesting(false)
                 }
             }
             // 整塊鍵位區強制清空 transaction 動畫：即使祖先掛有 .animation(_:value:)（如面板彈出的 spring）
@@ -278,6 +315,308 @@ private struct SecondaryKeyPicker: View {
     }
 }
 
+/// 原生 iOS／日語九鍵風格四向十字標點氣泡浮層：
+/// - 長按靜止（`.cross`）：以觸發鍵為中心展開無縫 `+` 字形五格選單（左 `，`、上 `。`、中 `，。?!`、右 `？`、下 `！`）；
+/// - 快速四向滑動（`.directional`）：在滑動方向一側彈出帶五邊形尖頂指向原鍵的放大符號氣泡。
+private struct T9FlickCrossOverlay: View {
+    let popup: T9FlickPopupState
+
+    @Environment(\.naviKeyboardTheme) private var theme
+
+    private var keyMinY: CGFloat {
+        CGFloat(popup.row) * (theme.keyHeight + theme.rowSpacing)
+    }
+
+    private func opticalOffset(for symbol: String, fontSize: CGFloat) -> CGSize {
+        let scale = fontSize / 26.0
+        switch symbol {
+        case "，":
+            return CGSize(width: 5.5 * scale, height: -2.0 * scale)
+        case "。":
+            return CGSize(width: 5.5 * scale, height: -2.5 * scale)
+        default:
+            return .zero
+        }
+    }
+
+    var body: some View {
+        switch popup.mode {
+        case .cross:
+            let w = popup.visualWidth
+            let h = theme.keyHeight
+            let stepX = w + theme.keySpacing
+            let stepY = h + theme.rowSpacing
+            let hasBottom = (popup.spec.down != nil)
+            let crossW = w + stepX * 2
+            let crossH = hasBottom ? (h + stepY * 2) : (h + stepY)
+            let originX = popup.visualMinX - stepX
+            let originY = keyMinY - stepY
+            let armFontSize: CGFloat = popup.spec.displaysUppercase ? 23 : 25
+
+            ZStack(alignment: .topLeading) {
+                T9PlusCrossShape(
+                    armWidth: w,
+                    armHeight: h,
+                    hasBottomArm: hasBottom,
+                    cornerRadius: theme.keyCornerRadius
+                )
+                .fill(theme.secondaryMenuFill)
+                .shadow(color: theme.keyShadowColor, radius: 10, x: 0, y: 3)
+
+                // 中心格淺高亮底色（對齊 iOS 原生九鍵長按選單視覺）
+                RoundedRectangle(cornerRadius: theme.keyCornerRadius, style: .continuous)
+                    .fill(theme.secondaryMenuSelectionFill)
+                    .frame(width: w, height: h)
+                    .offset(x: stepX, y: stepY)
+
+                // 上
+                if let upSym = popup.spec.displaySymbol(for: .up) {
+                    symbolCell(upSym, fontSize: armFontSize)
+                        .frame(width: w, height: stepY)
+                        .offset(x: stepX, y: 0)
+                }
+
+                // 左
+                if let leftSym = popup.spec.displaySymbol(for: .left) {
+                    symbolCell(leftSym, fontSize: armFontSize)
+                        .frame(width: stepX, height: h)
+                        .offset(x: 0, y: stepY)
+                }
+
+                // 中
+                if popup.spec.centerLabel == "，。?!" {
+                    HStack(spacing: 1.5) {
+                        Text(",")
+                        Text("。").frame(width: 9, alignment: .leading)
+                        Text("?!")
+                    }
+                    .font(.system(size: 18, weight: .regular))
+                    .foregroundStyle(.primary)
+                    .frame(width: w, height: h)
+                    .offset(x: stepX, y: stepY)
+                } else {
+                    Text(popup.spec.centerLabel)
+                        .font(.system(size: 18, weight: .regular))
+                        .tracking(popup.spec.centerLabel.count >= 4 ? 1.5 : 2.0)
+                        .foregroundStyle(.primary)
+                        .frame(width: w, height: h)
+                        .offset(x: stepX, y: stepY)
+                }
+
+                // 右
+                if let rightSym = popup.spec.displaySymbol(for: .right) {
+                    symbolCell(rightSym, fontSize: armFontSize)
+                        .frame(width: stepX, height: h)
+                        .offset(x: stepX + w, y: stepY)
+                }
+
+                // 下（僅 4 選項鍵如 `，。?!`、`PQRS`、`WXYZ` 顯示）
+                if hasBottom, let downSym = popup.spec.displaySymbol(for: .down) {
+                    symbolCell(downSym, fontSize: armFontSize)
+                        .frame(width: w, height: stepY)
+                        .offset(x: stepX, y: stepY + h)
+                }
+            }
+            .frame(width: crossW, height: crossH)
+            .offset(x: originX, y: originY)
+
+        case .directional(let dir):
+            let w = popup.visualWidth
+            let h = theme.keyHeight
+            let bubbleW = w + 8
+            let bubbleBodyH = h + 10
+            let tipDepth: CGFloat = 13
+            let symbol = popup.spec.displaySymbol(for: dir) ?? ""
+            let symSize: CGFloat = popup.spec.displaysUppercase ? 26 : 28
+            let keyCenterX = popup.visualMinX + w * 0.5
+            let keyCenterY = keyMinY + h * 0.5
+
+            switch dir {
+            case .down, .center:
+                let totalH = bubbleBodyH + tipDepth
+                ZStack {
+                    T9DirectionalCalloutShape(direction: .down, tipDepth: tipDepth, cornerRadius: theme.keyCornerRadius + 2)
+                        .fill(theme.secondaryMenuFill)
+                        .shadow(color: theme.keyShadowColor, radius: 9, x: 0, y: 3)
+                    symbolCell(symbol, fontSize: symSize)
+                        .padding(.top, tipDepth * 0.68)
+                }
+                .frame(width: bubbleW, height: totalH)
+                .offset(x: keyCenterX - bubbleW * 0.5, y: keyMinY + h - 4)
+
+            case .up:
+                let totalH = bubbleBodyH + tipDepth
+                ZStack {
+                    T9DirectionalCalloutShape(direction: .up, tipDepth: tipDepth, cornerRadius: theme.keyCornerRadius + 2)
+                        .fill(theme.secondaryMenuFill)
+                        .shadow(color: theme.keyShadowColor, radius: 9, x: 0, y: 3)
+                    symbolCell(symbol, fontSize: symSize)
+                        .padding(.bottom, tipDepth * 0.68)
+                }
+                .frame(width: bubbleW, height: totalH)
+                .offset(x: keyCenterX - bubbleW * 0.5, y: keyMinY - totalH + 4)
+
+            case .left:
+                let totalW = bubbleW + tipDepth
+                let boxH = h + 8
+                ZStack {
+                    T9DirectionalCalloutShape(direction: .left, tipDepth: tipDepth, cornerRadius: theme.keyCornerRadius + 2)
+                        .fill(theme.secondaryMenuFill)
+                        .shadow(color: theme.keyShadowColor, radius: 9, x: 0, y: 3)
+                    symbolCell(symbol, fontSize: symSize)
+                        .padding(.trailing, tipDepth * 0.68)
+                }
+                .frame(width: totalW, height: boxH)
+                .offset(x: popup.visualMinX - totalW + 4, y: keyCenterY - boxH * 0.5)
+
+            case .right:
+                let totalW = bubbleW + tipDepth
+                let boxH = h + 8
+                ZStack {
+                    T9DirectionalCalloutShape(direction: .right, tipDepth: tipDepth, cornerRadius: theme.keyCornerRadius + 2)
+                        .fill(theme.secondaryMenuFill)
+                        .shadow(color: theme.keyShadowColor, radius: 9, x: 0, y: 3)
+                    symbolCell(symbol, fontSize: symSize)
+                        .padding(.leading, tipDepth * 0.68)
+                }
+                .frame(width: totalW, height: boxH)
+                .offset(x: popup.visualMinX + w - 4, y: keyCenterY - boxH * 0.5)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func symbolCell(_ symbol: String, fontSize: CGFloat) -> some View {
+        let off = opticalOffset(for: symbol, fontSize: fontSize)
+        Text(symbol)
+            .font(.system(size: fontSize, weight: .regular))
+            .foregroundStyle(.primary)
+            .offset(off)
+    }
+}
+
+/// 一體化 `+` 十字或 `┴` 三向幾何外框（單一路徑繪製，無重疊雙層半透明接縫）。
+private struct T9PlusCrossShape: Shape {
+    let armWidth: CGFloat
+    let armHeight: CGFloat
+    var hasBottomArm: Bool = true
+    let cornerRadius: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width
+        let h = rect.height
+        let x1 = (w - armWidth) * 0.5
+        let x2 = x1 + armWidth
+        let r = min(cornerRadius, min(armWidth, armHeight) * 0.35)
+
+        if hasBottomArm {
+            let y1 = (h - armHeight) * 0.5
+            let y2 = y1 + armHeight
+            let vertices: [(pt: CGPoint, radius: CGFloat)] = [
+                (CGPoint(x: x1, y: 0), r),
+                (CGPoint(x: x2, y: 0), r),
+                (CGPoint(x: x2, y: y1), 0),
+                (CGPoint(x: w, y: y1), r),
+                (CGPoint(x: w, y: y2), r),
+                (CGPoint(x: x2, y: y2), 0),
+                (CGPoint(x: x2, y: h), r),
+                (CGPoint(x: x1, y: h), r),
+                (CGPoint(x: x1, y: y2), 0),
+                (CGPoint(x: 0, y: y2), r),
+                (CGPoint(x: 0, y: y1), r),
+                (CGPoint(x: x1, y: y1), 0),
+            ]
+            return roundedPolygonPath(vertices: vertices)
+        } else {
+            let y1 = h - armHeight
+            let y2 = h
+            let vertices: [(pt: CGPoint, radius: CGFloat)] = [
+                (CGPoint(x: x1, y: 0), r),
+                (CGPoint(x: x2, y: 0), r),
+                (CGPoint(x: x2, y: y1), 0),
+                (CGPoint(x: w, y: y1), r),
+                (CGPoint(x: w, y: y2), r),
+                (CGPoint(x: 0, y: y2), r),
+                (CGPoint(x: 0, y: y1), r),
+                (CGPoint(x: x1, y: y1), 0),
+            ]
+            return roundedPolygonPath(vertices: vertices)
+        }
+    }
+}
+
+/// 五邊形屋脊尖頂方向氣泡（仿 iOS 原生九鍵滑動氣泡：朝向原按鍵的一側呈平滑圓角尖頂）。
+private struct T9DirectionalCalloutShape: Shape {
+    let direction: FlickDirection
+    let tipDepth: CGFloat
+    let cornerRadius: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width
+        let h = rect.height
+        let r = min(cornerRadius, min(w, h) * 0.24)
+        let tipR: CGFloat = 5.0
+
+        let vertices: [(pt: CGPoint, radius: CGFloat)] = switch direction {
+        case .down, .center:
+            [
+                (CGPoint(x: w * 0.5, y: 0), tipR),
+                (CGPoint(x: w, y: tipDepth), r),
+                (CGPoint(x: w, y: h), r),
+                (CGPoint(x: 0, y: h), r),
+                (CGPoint(x: 0, y: tipDepth), r),
+            ]
+        case .up:
+            [
+                (CGPoint(x: 0, y: 0), r),
+                (CGPoint(x: w, y: 0), r),
+                (CGPoint(x: w, y: h - tipDepth), r),
+                (CGPoint(x: w * 0.5, y: h), tipR),
+                (CGPoint(x: 0, y: h - tipDepth), r),
+            ]
+        case .left:
+            [
+                (CGPoint(x: 0, y: 0), r),
+                (CGPoint(x: w - tipDepth, y: 0), r),
+                (CGPoint(x: w, y: h * 0.5), tipR),
+                (CGPoint(x: w - tipDepth, y: h), r),
+                (CGPoint(x: 0, y: h), r),
+            ]
+        case .right:
+            [
+                (CGPoint(x: tipDepth, y: 0), r),
+                (CGPoint(x: w, y: 0), r),
+                (CGPoint(x: w, y: h), r),
+                (CGPoint(x: tipDepth, y: h), r),
+                (CGPoint(x: 0, y: h * 0.5), tipR),
+            ]
+        }
+        return roundedPolygonPath(vertices: vertices)
+    }
+}
+
+private func roundedPolygonPath(vertices: [(pt: CGPoint, radius: CGFloat)]) -> Path {
+    guard vertices.count >= 3 else { return Path() }
+    var path = Path()
+    let n = vertices.count
+    let startMid = CGPoint(
+        x: (vertices[n - 1].pt.x + vertices[0].pt.x) * 0.5,
+        y: (vertices[n - 1].pt.y + vertices[0].pt.y) * 0.5
+    )
+    path.move(to: startMid)
+    for i in 0..<n {
+        let curr = vertices[i]
+        let next = vertices[(i + 1) % n]
+        if curr.radius > 0.01 {
+            path.addArc(tangent1End: curr.pt, tangent2End: next.pt, radius: curr.radius)
+        } else {
+            path.addLine(to: curr.pt)
+        }
+    }
+    path.closeSubpath()
+    return path
+}
+
 #if canImport(UIKit)
 /// 單一原生 UIKit 多點觸控表面：取代 30+ 個獨立 SwiftUI `DragGesture`，
 /// 以 `touchesBegan` / `touchesMoved` / `touchesEnded` 零橋接延遲直達 Taptic Engine 與組字管線，
@@ -305,12 +644,14 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
     private enum TouchKind {
         case standard(token: Int, spec: KeySpec, action: KeyAction)
         case variant(spec: KeySpec, column: KeyHitColumn, longPressed: Bool)
+        case flickCross(spec: FlickCrossSpec, column: KeyHitColumn, longPressed: Bool, direction: FlickDirection)
         case deleteKey
         case spaceKey(lastTrackpadX: CGFloat)
         case returnLongPress
     }
 
     private final class ActiveTouch {
+        weak var touch: UITouch?
         var kind: TouchKind
         var pressedCoord: (row: Int, col: Int)
         let startLocation: CGPoint
@@ -319,7 +660,8 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
         var isOutsideCancelled = false
         var timerTask: Task<Void, Never>?
 
-        init(kind: TouchKind, pressedCoord: (row: Int, col: Int), startLocation: CGPoint, beganUptime: TimeInterval) {
+        init(touch: UITouch, kind: TouchKind, pressedCoord: (row: Int, col: Int), startLocation: CGPoint, beganUptime: TimeInterval) {
+            self.touch = touch
             self.kind = kind
             self.pressedCoord = pressedCoord
             self.startLocation = startLocation
@@ -335,6 +677,8 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
     private var geometry: KeyGridGeometry?
     private weak var model: KeyboardViewModel?
     private var activeTouches: [ObjectIdentifier: ActiveTouch] = [:]
+    private let pressHighlightView = UIView()
+    private var nextKeyboardHighlightedCoord: (row: Int, col: Int)?
     private let nextKeyboardControl = NextKeyboardTouchControl()
 
     override init(frame: CGRect) {
@@ -346,12 +690,24 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
         isAccessibilityElement = false
         accessibilityElementsHidden = true
 
+        pressHighlightView.isHidden = true
+        pressHighlightView.isUserInteractionEnabled = false
+        pressHighlightView.layer.cornerCurve = .continuous
+        pressHighlightView.backgroundColor = UIColor { trait in
+            trait.userInterfaceStyle == .dark
+                ? UIColor(white: 1.0, alpha: 0.24)
+                : UIColor(red: 0.14, green: 0.17, blue: 0.26, alpha: 0.19)
+        }
+        addSubview(pressHighlightView)
+
         nextKeyboardControl.isHidden = true
         nextKeyboardControl.isUserInteractionEnabled = false
         nextKeyboardControl.onPressDown = { [weak self] coord, timestamp in
-            guard let model = self?.model else { return }
+            guard let self, let model = self.model else { return }
+            self.nextKeyboardHighlightedCoord = coord
             model.setKeyPressed(row: coord.row, col: coord.col, at: timestamp)
             model.beginNextKeyboardPress()
+            self.syncPressHighlightOverlay()
         }
         nextKeyboardControl.onInputModeListEvent = { [weak self] control, event in
             self?.model?.onHandleInputModeList?(control, event)
@@ -361,7 +717,10 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
             model.handle(.nextKeyboard)
         }
         nextKeyboardControl.onRelease = { [weak self] coord, timestamp in
-            self?.model?.setKeyReleased(row: coord.row, col: coord.col, at: timestamp)
+            guard let self else { return }
+            self.nextKeyboardHighlightedCoord = nil
+            self.model?.setKeyReleased(row: coord.row, col: coord.col, at: timestamp)
+            self.syncPressHighlightOverlay()
         }
         addSubview(nextKeyboardControl)
     }
@@ -387,6 +746,7 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
                 nextKeyboardControl.isUserInteractionEnabled = true
             }
         } else {
+            nextKeyboardHighlightedCoord = nil
             if !nextKeyboardControl.isHidden {
                 nextKeyboardControl.isHidden = true
             }
@@ -394,12 +754,70 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
                 nextKeyboardControl.isUserInteractionEnabled = false
             }
         }
+        syncPressHighlightOverlay()
+    }
+
+    private func syncPressHighlightOverlay() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+
+        guard let geo = geometry,
+              model?.t9FlickPopup == nil,
+              model?.showsSecondaryMenu != true else {
+            pressHighlightView.isHidden = true
+            return
+        }
+        let activeCoord: (row: Int, col: Int)? = if let latest = activeTouches.values
+            .filter({ !$0.isOutsideCancelled })
+            .max(by: { $0.beganUptime < $1.beganUptime }) {
+            latest.pressedCoord
+        } else {
+            nextKeyboardHighlightedCoord
+        }
+
+        guard let coord = activeCoord,
+              coord.row >= 0, coord.row < geo.rows.count,
+              coord.col >= 0, coord.col < geo.rows[coord.row].count else {
+            pressHighlightView.isHidden = true
+            return
+        }
+
+        let spec = geo.rows[coord.row][coord.col]
+        let col = geo.columns[coord.row][coord.col]
+        let y = CGFloat(coord.row) * (geo.theme.keyHeight + geo.theme.rowSpacing)
+        let h = spec.spansTwoRows ? (geo.theme.keyHeight * 2 + geo.theme.rowSpacing) : geo.theme.keyHeight
+        pressHighlightView.frame = CGRect(x: col.visualMinX, y: y, width: col.visualWidth, height: h)
+        pressHighlightView.layer.cornerRadius = geo.theme.keyCornerRadius
+        pressHighlightView.isHidden = false
     }
 
     override func willMove(toWindow newWindow: UIWindow?) {
         super.willMove(toWindow: newWindow)
         if newWindow == nil {
             cancelAllActiveTouches()
+        }
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        disableAncestorGestureDelays()
+    }
+
+    /// 清除所有祖先視圖（含鍵盤擴展 `_UIHostedWindow` 及主 App 皮膚展廳 `UIWindow`）上 `_UISystemGestureGateGestureRecognizer` 的觸控起點延遲，
+    /// 杜絕連按三下按鍵時被系統手勢閘門扣留或合併丟失 `touchesEnded`。
+    private func disableAncestorGestureDelays() {
+        var current: UIView? = self
+        while let node = current {
+            for recognizer in node.gestureRecognizers ?? [] {
+                if recognizer.delaysTouchesBegan {
+                    recognizer.delaysTouchesBegan = false
+                }
+                if recognizer.delaysTouchesEnded {
+                    recognizer.delaysTouchesEnded = false
+                }
+            }
+            current = node.superview
         }
     }
 
@@ -426,7 +844,7 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
             col: target.col,
             at: location,
             rawInput: model.session.rawInput,
-            enhanced: model.enhancedTypoCorrection,
+            enhanced: model.effectiveEnhancedTypoCorrection,
             engine: model.session.engine
         )
         let resolvedSpec: KeySpec = if resolved.row < geo.rows.count, resolved.col < geo.rows[resolved.row].count {
@@ -439,12 +857,16 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard let geo = geometry, let model else { return }
+        disableAncestorGestureDelays()
+        let fallbackUptime = touches.map(\.timestamp).min() ?? ProcessInfo.processInfo.systemUptime
+        reconcileOrphanedTouches(event: event, at: fallbackUptime)
+
         // 按硬體觸碰時間戳由早到晚處理同批次到達的多指觸點
         let ordered = touches.sorted { $0.timestamp < $1.timestamp }
         for touch in ordered {
             let id = ObjectIdentifier(touch)
             if let stale = activeTouches.removeValue(forKey: id) {
-                stale.cancelTimer()
+                finishTouchState(stale, at: touch.timestamp)
             }
             let loc = touch.location(in: self)
             guard let hit = geo.hitTarget(at: loc) else { continue }
@@ -452,11 +874,64 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
             let beganUptime = touch.timestamp
             let spec = hit.spec
 
-            if !spec.variants.isEmpty {
-                let coord = (row: hit.row, col: hit.col)
+            // 若同一座標仍殘留上一次未收到 touchesEnded 的舊觸點（例如系統多連擊合併），先行結算移除，防止阻擋後續釋放
+            let usesDirectHitCoord = spec.constantHitArea
+                || spec.flickCross != nil
+                || !spec.variants.isEmpty
+                || spec.action == .delete
+                || spec.action == .space
+                || (spec.action == .returnKey && model.usesLongPressReturnForNewline)
+            let resolvedForCoord = usesDirectHitCoord
+                ? (action: spec.action, row: hit.row, col: hit.col, spec: spec, touchSample: nil as KeyTouchSample?)
+                : resolveLetterTouch(target: hit, at: loc, geo: geo, model: model)
+            let targetCoord = (row: resolvedForCoord.row, col: resolvedForCoord.col)
+            let sameCoordIDs = activeTouches.compactMap { key, existing in
+                (existing.pressedCoord.row == targetCoord.row && existing.pressedCoord.col == targetCoord.col) ? key : nil
+            }
+            for oldID in sameCoordIDs {
+                if let oldState = activeTouches.removeValue(forKey: oldID) {
+                    finishTouchState(oldState, at: beganUptime)
+                }
+            }
+
+            let createdState: ActiveTouch
+            if let cross = spec.flickCross {
+                let coord = targetCoord
+                model.setKeyPressed(row: coord.row, col: coord.col, at: beganUptime)
+                model.beginFlickCrossKeyPress(
+                    spec: cross,
+                    primaryAction: spec.action,
+                    row: hit.row,
+                    col: hit.col,
+                    visualMinX: hit.column.visualMinX,
+                    visualWidth: hit.column.visualWidth,
+                    time: touchDate
+                )
+                let state = ActiveTouch(
+                    touch: touch,
+                    kind: .flickCross(spec: cross, column: hit.column, longPressed: false, direction: .center),
+                    pressedCoord: coord,
+                    startLocation: loc,
+                    beganUptime: beganUptime
+                )
+                state.timerTask = Task { @MainActor [weak self, weak state] in
+                    try? await Task.sleep(for: .milliseconds(220))
+                    guard !Task.isCancelled, let self, let state, let model = self.model else { return }
+                    if case .flickCross(let s, let colInfo, _, let dir) = state.kind {
+                        state.kind = .flickCross(spec: s, column: colInfo, longPressed: true, direction: dir)
+                        if dir == .center {
+                            model.showFlickCrossGuide()
+                            self.syncPressHighlightOverlay()
+                        }
+                    }
+                }
+                createdState = state
+            } else if !spec.variants.isEmpty {
+                let coord = targetCoord
                 model.setKeyPressed(row: coord.row, col: coord.col, at: beganUptime)
                 model.beginVariantKeyPress(spec.action, time: touchDate)
                 let state = ActiveTouch(
+                    touch: touch,
                     kind: .variant(spec: spec, column: hit.column, longPressed: false),
                     pressedCoord: coord,
                     startLocation: loc,
@@ -481,13 +956,14 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
                         keyboardWidth: totalWidth,
                         margin: margin
                     )
+                    self.syncPressHighlightOverlay()
                 }
-                activeTouches[id] = state
+                createdState = state
             } else if spec.action == .delete {
-                let coord = (row: hit.row, col: hit.col)
+                let coord = targetCoord
                 model.setKeyPressed(row: coord.row, col: coord.col, at: beganUptime)
                 _ = model.pressBegan(.delete, time: touchDate)
-                let state = ActiveTouch(kind: .deleteKey, pressedCoord: coord, startLocation: loc, beganUptime: beganUptime)
+                let state = ActiveTouch(touch: touch, kind: .deleteKey, pressedCoord: coord, startLocation: loc, beganUptime: beganUptime)
                 state.timerTask = Task { @MainActor [weak self] in
                     try? await Task.sleep(for: .milliseconds(380))
                     while !Task.isCancelled {
@@ -496,48 +972,54 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
                         try? await Task.sleep(for: .milliseconds(62))
                     }
                 }
-                activeTouches[id] = state
+                createdState = state
             } else if spec.action == .space {
-                let coord = (row: hit.row, col: hit.col)
+                let coord = targetCoord
                 model.setKeyPressed(row: coord.row, col: coord.col, at: beganUptime)
-                model.beginSpacePress(time: touchDate)
+                let committedComposing = model.beginSpacePress(time: touchDate)
                 let state = ActiveTouch(
+                    touch: touch,
                     kind: .spaceKey(lastTrackpadX: loc.x),
                     pressedCoord: coord,
                     startLocation: loc,
                     beganUptime: beganUptime
                 )
-                state.timerTask = Task { @MainActor [weak self] in
-                    try? await Task.sleep(for: .milliseconds(300))
-                    guard !Task.isCancelled, let model = self?.model else { return }
-                    model.activateTrackpadMode()
+                if !committedComposing {
+                    state.timerTask = Task { @MainActor [weak self] in
+                        try? await Task.sleep(for: .milliseconds(300))
+                        guard !Task.isCancelled, let model = self?.model else { return }
+                        model.activateTrackpadMode()
+                    }
                 }
-                activeTouches[id] = state
+                createdState = state
             } else if spec.action == .returnKey && model.usesLongPressReturnForNewline {
-                let coord = (row: hit.row, col: hit.col)
+                let coord = targetCoord
                 model.setKeyPressed(row: coord.row, col: coord.col, at: beganUptime)
                 model.beginReturnPress(time: touchDate)
-                let state = ActiveTouch(kind: .returnLongPress, pressedCoord: coord, startLocation: loc, beganUptime: beganUptime)
+                let state = ActiveTouch(touch: touch, kind: .returnLongPress, pressedCoord: coord, startLocation: loc, beganUptime: beganUptime)
                 state.timerTask = Task { @MainActor [weak self] in
                     try? await Task.sleep(for: .milliseconds(350))
                     guard !Task.isCancelled, let model = self?.model else { return }
                     model.triggerLongPressReturnNewline()
                 }
-                activeTouches[id] = state
+                createdState = state
             } else {
-                let resolved = resolveLetterTouch(target: hit, at: loc, geo: geo, model: model)
-                let coord = (row: resolved.row, col: resolved.col)
+                let coord = targetCoord
                 model.setKeyPressed(row: coord.row, col: coord.col, at: beganUptime)
-                let token = model.pressBegan(resolved.action, touchSample: resolved.touchSample, time: touchDate)
-                let state = ActiveTouch(
-                    kind: .standard(token: token, spec: resolved.spec, action: resolved.action),
+                let token = model.pressBegan(resolvedForCoord.action, touchSample: resolvedForCoord.touchSample, time: touchDate)
+                createdState = ActiveTouch(
+                    touch: touch,
+                    kind: .standard(token: token, spec: resolvedForCoord.spec, action: resolvedForCoord.action),
                     pressedCoord: coord,
                     startLocation: loc,
                     beganUptime: beganUptime
                 )
-                activeTouches[id] = state
             }
+
+            activeTouches[id] = createdState
         }
+        reconcileOrphanedTouches(event: event)
+        syncPressHighlightOverlay()
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -552,6 +1034,36 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
             let rawDy = loc.y - state.startLocation.y
 
             switch state.kind {
+            case .flickCross(let cross, let column, let longPressed, let prevDirection):
+                let dist = hypot(rawDx, rawDy)
+                let activateDist: CGFloat = 13
+                let cancelDist: CGFloat = 9
+                let nextDirection: FlickDirection
+                if dist >= activateDist {
+                    state.cancelTimer()
+                    let rawCandidate: FlickDirection
+                    if abs(rawDx) >= abs(rawDy) {
+                        rawCandidate = rawDx < 0 ? .left : .right
+                    } else if rawDy < 0 {
+                        rawCandidate = .up
+                    } else if cross.down != nil {
+                        rawCandidate = .down
+                    } else if abs(rawDx) >= activateDist {
+                        rawCandidate = rawDx < 0 ? .left : .right
+                    } else {
+                        rawCandidate = .center
+                    }
+                    nextDirection = rawCandidate
+                } else if dist <= cancelDist {
+                    nextDirection = .center
+                } else {
+                    nextDirection = prevDirection
+                }
+                if nextDirection != prevDirection {
+                    state.kind = .flickCross(spec: cross, column: column, longPressed: longPressed, direction: nextDirection)
+                    model.updateFlickCrossDirection(nextDirection, isLongPressed: longPressed)
+                }
+
             case .variant(let spec, _, let longPressed):
                 if longPressed {
                     model.updateSecondaryMenu(atX: loc.x)
@@ -629,16 +1141,25 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
                 }
                 guard !outside else { continue }
 
-                // 3. 按住滑指修正（Slide-to-Key）：須滿足停留時間門檻（避免極速盲打離地拖尾誤跳鄰鍵）
+                // 3. 按住滑指修正（Slide-to-Key）：僅於 26 鍵模式啟用（九鍵模式停用觸點糾錯），且須滿足停留時間門檻
+                guard !model.usesT9Grid && model.letterLayout != .t9 else { continue }
                 let dwell = touch.timestamp - state.beganUptime
                 let minDwell: TimeInterval = model.showsKeyCallouts ? 0.065 : 0.095
                 let moveDistSq = rawDx * rawDx + rawDy * rawDy
+                let isSlideableCurrent: Bool = if !currentSpec.constantHitArea, case .character(let s) = currentSpec.action, s.count == 1, s.first?.isLetter == true { true } else { false }
                 if dwell >= minDwell, moveDistSq >= 110,
-                   case .character = currentSpec.action,
+                   isSlideableCurrent,
                    let visualHit = geo.visualTarget(at: loc),
                    (visualHit.row != state.pressedCoord.row || visualHit.col != state.pressedCoord.col),
-                   case .character = visualHit.spec.action,
-                   visualHit.spec.variants.isEmpty {
+                   ({
+                       if !visualHit.spec.constantHitArea,
+                          case .character(let s) = visualHit.spec.action,
+                          s.count == 1,
+                          s.first?.isLetter == true {
+                           return visualHit.spec.variants.isEmpty
+                       }
+                       return false
+                   })() {
                     let prevCoord = state.pressedCoord
                     let nextCoord = (row: visualHit.row, col: visualHit.col)
                     let nextAction = visualHit.spec.action
@@ -668,6 +1189,8 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
                 }
             }
         }
+        reconcileOrphanedTouches(event: event)
+        syncPressHighlightOverlay()
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -675,68 +1198,131 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
         for touch in ordered {
             let id = ObjectIdentifier(touch)
             guard let state = activeTouches.removeValue(forKey: id) else { continue }
-            state.cancelTimer()
-            guard let model else { continue }
-            let flicked = state.isFlickingDown
-            if flicked {
-                model.setKeyFlickingDown(row: state.pressedCoord.row, col: state.pressedCoord.col, isFlicking: false)
-            }
-
-            switch state.kind {
-            case .variant(let spec, _, let longPressed):
-                if longPressed {
-                    model.commitSecondaryMenu()
-                } else if flicked, let flick = spec.flickDown {
-                    model.commitVariantFlickDown(flick)
-                } else {
-                    model.endVariantKeyPress()
-                }
-            case .spaceKey:
-                model.endSpacePress()
-            case .returnLongPress:
-                model.endReturnPress()
-            case .deleteKey:
-                break
-            case .standard(let token, let spec, let action):
-                if state.isOutsideCancelled {
-                    model.pressCancelled(token)
-                } else if flicked, let flick = spec.flickDown {
-                    model.commitFlickDown(token: token, flick: flick)
-                } else {
-                    model.pressEnded(token, action: action)
-                }
-            }
-            model.setKeyReleased(row: state.pressedCoord.row, col: state.pressedCoord.col, at: touch.timestamp)
+            finishTouchState(state, at: touch.timestamp)
         }
+        reconcileOrphanedTouches(event: event)
+        syncPressHighlightOverlay()
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
         for touch in touches {
             let id = ObjectIdentifier(touch)
             guard let state = activeTouches.removeValue(forKey: id) else { continue }
-            cancelTouchState(state)
+            cancelTouchState(state, at: touch.timestamp)
+        }
+        reconcileOrphanedTouches(event: event)
+        syncPressHighlightOverlay()
+    }
+
+    private func finishTouchState(_ state: ActiveTouch, at uptime: TimeInterval) {
+        state.cancelTimer()
+        guard let model else { return }
+        let flicked = state.isFlickingDown
+        if flicked {
+            model.setKeyFlickingDown(row: state.pressedCoord.row, col: state.pressedCoord.col, isFlicking: false)
+        }
+
+        switch state.kind {
+        case .flickCross:
+            model.endFlickCrossKeyPress()
+        case .variant(let spec, _, let longPressed):
+            if longPressed {
+                model.commitSecondaryMenu()
+            } else if flicked, let flick = spec.flickDown {
+                model.commitVariantFlickDown(flick)
+            } else {
+                model.endVariantKeyPress()
+            }
+        case .spaceKey:
+            model.endSpacePress()
+        case .returnLongPress:
+            model.endReturnPress()
+        case .deleteKey:
+            break
+        case .standard(let token, let spec, let action):
+            if state.isOutsideCancelled {
+                model.pressCancelled(token)
+            } else if flicked, let flick = spec.flickDown {
+                model.commitFlickDown(token: token, flick: flick)
+            } else {
+                model.pressEnded(token, action: action)
+            }
+        }
+        syncCoordinateRelease(state.pressedCoord, at: uptime)
+    }
+
+    private func syncCoordinateRelease(_ coord: (row: Int, col: Int), at uptime: TimeInterval) {
+        guard let model else { return }
+        let stillHeldByAnotherTouch = activeTouches.values.contains {
+            !$0.isOutsideCancelled && $0.pressedCoord.row == coord.row && $0.pressedCoord.col == coord.col
+        }
+        if !stillHeldByAnotherTouch {
+            model.setKeyReleased(row: coord.row, col: coord.col, at: uptime)
+        }
+    }
+
+    private func reconcileOrphanedTouches(event: UIEvent? = nil, at uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        if !activeTouches.isEmpty {
+            let liveViewTouches: Set<UITouch>? = if let event, event.type == .touches {
+                event.touches(for: self)
+            } else {
+                nil
+            }
+            let viewStillAttached = self.window != nil
+            var staleIDs: [(ObjectIdentifier, ActiveTouch, Bool)] = []
+            for (id, state) in activeTouches {
+                guard let t = state.touch, t.window != nil else {
+                    let shouldCancel = !viewStillAttached || state.isOutsideCancelled
+                    staleIDs.append((id, state, shouldCancel))
+                    continue
+                }
+                if t.phase == .ended {
+                    staleIDs.append((id, state, false))
+                } else if t.phase == .cancelled {
+                    staleIDs.append((id, state, true))
+                } else if let liveViewTouches, !liveViewTouches.contains(where: { $0 === t }) {
+                    staleIDs.append((id, state, false))
+                }
+            }
+            for (id, state, isCancelled) in staleIDs {
+                activeTouches.removeValue(forKey: id)
+                if isCancelled {
+                    cancelTouchState(state, at: uptime)
+                } else {
+                    finishTouchState(state, at: uptime)
+                }
+            }
+        }
+        if activeTouches.isEmpty && !nextKeyboardControl.isTracking {
+            model?.releaseAllNonPendingKeyPressStates(at: uptime)
         }
     }
 
     private func cancelAllActiveTouches() {
         let all = Array(activeTouches.values)
         activeTouches.removeAll()
+        nextKeyboardHighlightedCoord = nil
+        let now = ProcessInfo.processInfo.systemUptime
         for state in all {
-            cancelTouchState(state)
+            cancelTouchState(state, at: now)
         }
         if !nextKeyboardControl.isHidden {
             let coord = nextKeyboardControl.placementCoord
-            model?.setKeyReleased(row: coord.row, col: coord.col)
+            model?.setKeyReleased(row: coord.row, col: coord.col, at: now)
         }
+        model?.clearAllKeyPressStates()
+        syncPressHighlightOverlay()
     }
 
-    private func cancelTouchState(_ state: ActiveTouch) {
+    private func cancelTouchState(_ state: ActiveTouch, at uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         state.cancelTimer()
         guard let model else { return }
         if state.isFlickingDown {
             model.setKeyFlickingDown(row: state.pressedCoord.row, col: state.pressedCoord.col, isFlicking: false)
         }
         switch state.kind {
+        case .flickCross:
+            model.cancelFlickCrossKeyPress()
         case .variant:
             model.cancelVariantKeyPress()
         case .spaceKey:
@@ -746,11 +1332,14 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
         case .deleteKey:
             break
         case .standard(let token, _, let action):
-            if case .character = action {
+            switch action {
+            case .character, .t9Key:
                 model.pressCancelled(token)
+            default:
+                break
             }
         }
-        model.setKeyReleased(row: state.pressedCoord.row, col: state.pressedCoord.col)
+        syncCoordinateRelease(state.pressedCoord, at: uptime)
     }
 }
 

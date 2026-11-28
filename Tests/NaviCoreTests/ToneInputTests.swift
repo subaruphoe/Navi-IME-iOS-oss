@@ -220,4 +220,201 @@ struct ToneInputTests {
         #expect(model.dictionaryResults.contains { $0.text == "湯" && $0.reading == "tháon" })
         #expect(!model.dictionaryResults.contains { $0.text == "燙" })
     }
+
+    @Test func sonorantDevoicingAndRestoredGnieWordsWorkAcrossSchemesAndT9() throws {
+        let url = try #require(NaviLexiconData.databaseURL)
+        let t9URL = try #require(NaviLexiconData.t9DatabaseURL)
+
+        var unmerged = AccentOptions.middleStyle
+        unmerged.mergesIeI = false
+
+        // 1. 吳語學堂方案（區分 -ie/-i 與新派合流 -i，未開聲調撳鈕）
+        var options = EngineOptions()
+        options.allowsMandarinPinyin = false
+        options.enhancedTypoCorrection = false
+        options.toneKeyEnabled = false
+        options.scheme = .wugniu
+        options.accent = unmerged
+        let engine = try NaviLexiconEngine(databaseURL: url, options: options)
+
+        let gnie = engine.candidates(for: "gnie", limit: 80).map(\.text)
+        for target in ["捻", "粘", "拈", "研", "年"] {
+            #expect(gnie.contains(target), "gnie 應出 \(target)")
+        }
+        let knie = engine.candidates(for: "knie", limit: 80).map(\.text)
+        for target in ["捻", "粘", "拈", "研"] {
+            #expect(knie.contains(target), "knie 應出陰平 \(target)")
+        }
+        for yangOnly in ["年", "嚴", "念", "驗"] {
+            #expect(!knie.contains(yangOnly), "knie 不應出純陽調 \(yangOnly)")
+        }
+        #expect(engine.candidates(for: "gniecieu", limit: 20).contains { $0.text == "研究" })
+        #expect(engine.candidates(for: "kniecieu", limit: 20).contains { $0.text == "研究" })
+        #expect(engine.candidates(for: "tsoe", limit: 40).contains { $0.text == "粘" })
+        #expect(engine.candidates(for: "tsoethiq", limit: 20).contains { $0.text == "粘貼" })
+
+        options.accent = .newStyle
+        engine.options = options
+        #expect(engine.candidates(for: "gni", limit: 80).contains { $0.text == "捻" })
+        #expect(engine.candidates(for: "gni", limit: 80).contains { $0.text == "粘" })
+        let kni = engine.candidates(for: "kni", limit: 80).map(\.text)
+        #expect(kni.contains("捻") && kni.contains("粘") && kni.contains("研"))
+        #expect(!kni.contains("泥") && !kni.contains("年") && !kni.contains("二"))
+        #expect(engine.candidates(for: "gnicieu", limit: 20).contains { $0.text == "研究" })
+        #expect(engine.candidates(for: "knicieu", limit: 20).contains { $0.text == "研究" })
+
+        // 2. 吳語協會式方案（nyie / nhie、nyiecieu / nhiecieu，且 ngh / nk 未規定不派生）
+        options.scheme = .yahwe
+        options.accent = unmerged
+        engine.options = options
+
+        let nyie = engine.candidates(for: "nyie", limit: 80).map(\.text)
+        for target in ["捻", "粘", "拈", "研", "年"] {
+            #expect(nyie.contains(target), "協會 nyie 應出 \(target)")
+        }
+        let nhie = engine.candidates(for: "nhie", limit: 80).map(\.text)
+        for target in ["捻", "粘", "拈", "研"] {
+            #expect(nhie.contains(target), "協會 nhie 應出陰平 \(target)")
+        }
+        for yangOnly in ["年", "嚴", "念", "驗"] {
+            #expect(!nhie.contains(yangOnly), "協會 nhie 不應出純陽調 \(yangOnly)")
+        }
+        #expect(engine.candidates(for: "nyiecieu", limit: 20).contains { $0.text == "研究" })
+        #expect(engine.candidates(for: "nhiecieu", limit: 20).contains { $0.text == "研究" })
+        for unprescribed in ["nk", "nku", "ngh", "nhg", "nhgu"] {
+            #expect(!engine.candidates(for: unprescribed, limit: 20).contains {
+                $0.matchedInput == unprescribed && $0.text.count == 1
+            }, "協會未規定 \(unprescribed)")
+        }
+
+        // 3. 錢乃榮方案（nie / niejiu）
+        options.scheme = .qianNairong
+        options.accent = unmerged
+        engine.options = options
+        let qianNie = engine.candidates(for: "nie", limit: 80).map(\.text)
+        for target in ["捻", "粘", "拈", "研"] {
+            #expect(qianNie.contains(target), "錢拼 nie 應出 \(target)")
+        }
+        #expect(engine.candidates(for: "niejiu", limit: 20).contains { $0.text == "研究" })
+
+        // 4. 九鍵（T9）下 捻、粘、研究 與自成音節 mh / nh
+        var t9Opts = EngineOptions()
+        t9Opts.letterLayout = .t9
+        t9Opts.allowsMandarinPinyin = false
+        t9Opts.accent = unmerged
+        let t9Engine = try NaviLexiconEngine(databaseURL: url, t9DatabaseURL: t9URL, options: t9Opts)
+
+        let t9Gnie = t9Engine.candidates(for: "4643", limit: 80).map(\.text)
+        #expect(t9Gnie.contains("捻") && t9Gnie.contains("粘") && t9Gnie.contains("研"))
+        #expect(t9Engine.candidates(for: "46432438", limit: 20).contains { $0.text == "研究" })
+
+        t9Opts.accent = .newStyle
+        t9Opts.toneKeyEnabled = true
+        t9Engine.options = t9Opts
+        #expect(t9Engine.candidates(for: "464", limit: 250).contains { $0.text == "捻" })
+        #expect(t9Engine.candidates(for: "gni'", limit: 80).contains { $0.text == "捻" })
+        #expect(t9Engine.candidates(for: "4642438", limit: 20).contains { $0.text == "研究" })
+
+        let t9Session = InputSession(engine: t9Engine, output: BufferTextOutput())
+        t9Session.typeT9Digit("6")
+        t9Session.typeT9Digit("4")
+        let t9Syllables64 = t9Session.syllableOptions.map(\.text)
+        #expect(t9Syllables64.contains("mh") && t9Syllables64.contains("nh"))
+        let t9LockedNh = t9Engine.candidates(for: "nh'", limit: 20).map(\.text)
+        #expect(t9LockedNh.contains("嗯") && t9LockedNh.contains("唔"))
+        #expect(!t9LockedNh.contains("俉") && !t9LockedNh.contains("爾"))
+    }
+
+    @Test func sonorantDevoicingHonorsToneKeySwitchAndMatchesAcuteToneInput() throws {
+        #expect(
+            NaviI18n.text("開啓聲調撳鈕之後，弗好再用 mh- / nh- / lh- 打次濁轉清个字，假使要指定，儂需要撳聲調撳鈕", script: .simplified)
+                == "开启声调揿钮之后，弗好再用 mh- / nh- / lh- 打次浊转清个字，假使要指定，侬需要揿声调揿钮"
+        )
+
+        let url = try #require(NaviLexiconData.databaseURL)
+        var unmerged = AccentOptions.middleStyle
+        unmerged.mergesIeI = false
+
+        var options = EngineOptions()
+        options.allowsMandarinPinyin = false
+        options.enhancedTypoCorrection = false
+        options.scheme = .wugniu
+        options.accent = unmerged
+        options.toneKeyEnabled = false
+        let engine = try NaviLexiconEngine(databaseURL: url, options: options)
+
+        // 1. 未開啟「聲調撳鈕」：miau 正常候選不變，mhiau 只出陰平字；nh / mh / nk / lheq / lh 指定清調
+        let miauAll = engine.candidates(for: "miau", limit: 60).map(\.text)
+        #expect(miauAll.contains("瞄") && miauAll.contains("苗") && miauAll.contains("秒") && miauAll.contains("妙"))
+
+        let mhiauDevoiced = engine.candidates(for: "mhiau", limit: 60).map(\.text)
+        #expect(mhiauDevoiced.contains("瞄") && mhiauDevoiced.contains("喵"))
+        #expect(!mhiauDevoiced.contains("苗") && !mhiauDevoiced.contains("秒") && !mhiauDevoiced.contains("妙"))
+
+        let knieDevoiced = engine.candidates(for: "knie", limit: 60).map(\.text)
+        #expect(knieDevoiced.contains("捻") && knieDevoiced.contains("粘"))
+
+        let nhOff = engine.candidates(for: "nh", limit: 20).map(\.text)
+        #expect(nhOff.contains("嗯") && nhOff.contains("唔") && nhOff.contains("儂好"))
+        #expect(!nhOff.contains("俉") && !nhOff.contains("爾"))
+
+        let nkOff = engine.candidates(for: "nk", limit: 20).map(\.text)
+        #expect(nkOff.contains("嗯"))
+        #expect(!nkOff.contains("唔") && !nkOff.contains("五") && !nkOff.contains("魚"))
+
+        let lheqOff = engine.candidates(for: "lheq", limit: 20).map(\.text)
+        #expect(lheqOff.contains("了"))
+        #expect(!lheqOff.contains("勒"))
+
+        let lhSingle = engine.candidates(for: "lh", limit: 20).map(\.text)
+        #expect(lhSingle.contains("了") && lhSingle.contains("拉"))
+
+        // 2. 開啟「聲調撳鈕」：拒絕所有非自成音節次濁轉清打法（不碎裂出「姆要」等），保留 miau 與 miáu（miau´），且自成音節 mh / nh 依然接受
+        options.toneKeyEnabled = true
+        options.strictToneInput = false
+        engine.options = options
+
+        for rejected in ["mhiau", "knie", "nhie", "lha", "lheq", "nk", "nku", "nhau", "lh"] {
+            let cands = engine.candidates(for: rejected, limit: 20)
+            #expect(cands.isEmpty, "開啟聲調撳鈕後應拒絕 \(rejected)，實際得到 \(cands.map(\.text))")
+        }
+
+        // miau 正常候選不變
+        let miauWithToneKey = engine.candidates(for: "miau", limit: 60).map(\.text)
+        #expect(Set(miauWithToneKey) == Set(miauAll))
+        #expect(miauWithToneKey.prefix(20) == miauAll.prefix(20))
+
+        // miau´（miáu）與未開聲調撳鈕時的 mhiau 候選字集一致
+        let miauAcute = engine.candidates(for: "miau´", limit: 60).map(\.text)
+        #expect(miauAcute == mhiauDevoiced)
+
+        let gnieAcute = engine.candidates(for: "gnie´", limit: 60).map(\.text)
+        #expect(gnieAcute == knieDevoiced)
+        #expect(engine.candidates(for: "gnie´cieu", limit: 20).contains { $0.text == "研究" })
+
+        // 自成音節 mh / nh 在開啟聲調撳鈕（含強制打聲調）後依然接受，且與 nh´ 一致只出陰平
+        for strict in [false, true] {
+            options.strictToneInput = strict
+            engine.options = options
+
+            let mhOn = engine.candidates(for: "mh", limit: 15).map(\.text)
+            #expect(mhOn.contains("姆") && !mhOn.contains("嘸"))
+
+            let nhOn = engine.candidates(for: "nh", limit: 15).map(\.text)
+            let nhAcute = engine.candidates(for: "nh´", limit: 15).map(\.text)
+            #expect(nhOn.contains("嗯") && nhOn.contains("唔"))
+            #expect(!nhOn.contains("俉") && !nhOn.contains("爾"))
+            #expect(nhOn.filter { $0.count == 1 } == nhAcute.filter { $0.count == 1 })
+        }
+
+        // 協會式開啟聲調撳鈕同樣拒絕 mhiau / nhie / lheh，保留自成音節 mh / nh
+        options.scheme = .yahwe
+        options.strictToneInput = false
+        engine.options = options
+        for rejected in ["mhiau", "nhie", "lheh", "lha"] {
+            #expect(engine.candidates(for: rejected, limit: 20).isEmpty, "協會開啟聲調撳鈕後應拒絕 \(rejected)")
+        }
+        #expect(engine.candidates(for: "mh", limit: 15).contains { $0.text == "姆" })
+        #expect(engine.candidates(for: "nh", limit: 15).contains { $0.text == "嗯" })
+    }
 }

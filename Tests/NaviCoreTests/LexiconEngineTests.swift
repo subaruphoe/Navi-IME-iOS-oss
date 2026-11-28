@@ -437,16 +437,20 @@ struct LexiconEngineTests {
             #expect(!cands.isEmpty, "全聲母輸入 \(initialsInput) 應有候選詞")
         }
 
-        // 2b. 成音節鼻音：m／n 單打時前幾位就有嘸、姆／嗯；陰平寫法 mh／nh 直接出字，且 nh 仍保留聲母簡拼「儂好」
+        // 2b. 成音節鼻音與次濁轉清：m／n 單打時前幾位就有嘸、姆／嗯；陰平寫法 mh／nh 只出陰平字（嗯、唔／姆）而不出純陽調（俉、爾／嘸），且 nh 仍保留聲母簡拼「儂好」
         #expect(engine.candidates(for: "m", limit: 8).contains { $0.text == "姆" })
         #expect(engine.candidates(for: "m", limit: 8).contains { $0.text == "嘸" })
         #expect(engine.candidates(for: "n", limit: 8).contains { $0.text == "嗯" })
-        #expect(engine.candidates(for: "mh", limit: 3).contains { $0.text == "姆" })
+        let mh = engine.candidates(for: "mh", limit: 10)
+        #expect(mh.contains { $0.text == "姆" })
+        #expect(!mh.contains { $0.text == "嘸" })
         let nh = engine.candidates(for: "nh", limit: 10)
         #expect(nh.first?.text == "嗯")
+        #expect(nh.contains { $0.text == "唔" })
+        #expect(!nh.contains { $0.text == "俉" || $0.text == "爾" })
         #expect(nh.contains { $0.text == "儂好" })
         #expect(engine.candidates(for: "mhma", limit: 3).first?.text == "姆媽")
-        #expect(engine.preeditDisplay(for: "nhau") == "n hau")
+        #expect(engine.syllabifier.segment(Array("nonhsu")).tokens.map(\.text) == ["non", "h", "su"])
 
         // 2c. 貴的白讀 ciu 是口語常用讀音，應排首位
         #expect(engine.candidates(for: "ciu", limit: 3).first?.text == "貴")
@@ -1380,7 +1384,7 @@ struct OnboardingRomanizationExampleTests {
         #expect(localEngine.candidates(for: "zyva", limit: 5).first?.text == "是伐")
         #expect(localEngine.candidates(for: "wesalau", limit: 5).first?.text == "爲啥咾")
         #expect(!localEngine.candidates(for: "wesalau", limit: 10).contains { $0.text == "爲啥嘮" || $0.text == "爲啥佬" })
-        #expect(localEngine.candidates(for: "pasaeqlaqhe", limit: 5).first?.text == "擺煞扗許")
+        #expect(localEngine.candidates(for: "pasaqlaqhe", limit: 5).first?.text == "擺煞扗許")
         #expect(localEngine.candidates(for: "tenleqlaon", limit: 5).first?.text == "登扗丄")
         #expect(localEngine.candidates(for: "khaonleqke", limit: 5).first?.text == "囥扗居")
         // 句尾「勒／垃」轉「了」，處所介詞轉「在」，句尾結構助詞轉「个」，給予 {peq} 收斂（通用吳語為「畀」）
@@ -1442,7 +1446,7 @@ struct OnboardingRomanizationExampleTests {
         #expect(localEngine.candidates(for: "zoepeqnon", limit: 5).first?.text == "傳撥儂")
         #expect(localEngine.candidates(for: "peqgninka", limit: 5).first?.text == "撥人家")
         #expect(localEngine.candidates(for: "peqveqtau", limit: 5).first?.text == "撥勿倒")
-        #expect(localEngine.candidates(for: "pasaeqlaqhe", limit: 5).first?.text == "擺煞辣海")
+        #expect(localEngine.candidates(for: "pasaqlaqhe", limit: 5).first?.text == "擺煞辣海")
         #expect(localEngine.candidates(for: "tenleqlaon", limit: 5).first?.text == "登辣浪")
         #expect(localEngine.candidates(for: "iveqsu", limit: 5).contains { $0.text == "以弗所" })
         #expect(!localEngine.candidates(for: "iveqsu", limit: 10).contains { $0.text == "以勿所" })
@@ -1457,7 +1461,7 @@ struct OnboardingRomanizationExampleTests {
         #expect(localEngine.candidates(for: "ghalitaq", limit: 5).first?.text == "阿里墶")
         #expect(localEngine.candidates(for: "cilashinli", limit: 5).first?.text == "記垃心裏")
         #expect(localEngine.candidates(for: "hauva", limit: 5).first?.text == "好否")
-        #expect(localEngine.candidates(for: "pasaeqlaqhe", limit: 5).first?.text == "擺煞垃壗")
+        #expect(localEngine.candidates(for: "pasaqlaqhe", limit: 5).first?.text == "擺煞垃壗")
 
         // 5. 自訂 {gha li} = 嚡裏：保留「嚡裏」選項並連動複合詞
         opts.preferredVariants = OrthographyPreset.common.selections(for: groups)
@@ -1465,5 +1469,61 @@ struct OnboardingRomanizationExampleTests {
         localEngine.options = opts
         #expect(localEngine.candidates(for: "ghali", limit: 5).first?.text == "嚡裏")
         #expect(localEngine.candidates(for: "ghalitaq", limit: 5).first?.text == "嚡裏𡍲")
+    }
+
+    @Test func ranLiteraryAndColloquialReadingsMatchAuditAcross26KeyT9AndReverseLookup() throws {
+        let dbURL = try #require(NaviLexiconData.databaseURL)
+        let t9URL = try #require(NaviLexiconData.t9DatabaseURL)
+
+        var opts = EngineOptions()
+        opts.scheme = .yahwe
+        opts.distinguishesTsiedoe = true
+        var accent = AccentOptions.middleStyle
+        accent.mergesIeI = false
+        opts.accent = accent
+        opts.enabledDomains = [.medicine]
+        let engine = try NaviLexiconEngine(databaseURL: dbURL, t9DatabaseURL: t9URL, options: opts)
+
+        // 1. 純文讀 zoe：感染、傳染、渲染、染色體，不再接受誤標的 nyie
+        #expect(engine.candidates(for: "koezoe", limit: 5).first?.text == "感染")
+        #expect(!engine.candidates(for: "koenyie", limit: 20).contains { $0.text == "感染" })
+        #expect(engine.candidates(for: "zoezoe", limit: 5).first?.text == "傳染")
+        #expect(!engine.candidates(for: "zoenyie", limit: 20).contains { $0.text == "傳染" })
+        #expect(engine.candidates(for: "siezoe", limit: 5).contains { $0.text == "渲染" })
+        #expect(engine.candidates(for: "zoesehthi", limit: 5).first?.text == "染色體")
+        #expect(engine.wuReadingAnnotation(for: "感染") == "koe zoe")
+        #expect(engine.wuReadingAnnotation(for: "傳染") == "zoe zoe")
+        #expect(engine.wuReadingAnnotation(for: "染色體") == "zoe seh thi")
+
+        // 2. 補收常用詞與俗諺白讀修正
+        #expect(engine.candidates(for: "nyiepu", limit: 5).first?.text == "染布")
+        #expect(engine.candidates(for: "ihzenpehzoe", limit: 5).first?.text == "一塵不染")
+        #expect(engine.candidates(for: "rzymohzoe", limit: 5).first?.text == "耳濡目染")
+        #expect(engine.candidates(for: "nyieghon", limit: 5).first?.text == "染紅")
+        #expect(engine.candidates(for: "nyieso", limit: 5).first?.text == "染紗")
+        #expect(engine.candidates(for: "thiaunyie", limit: 5).first?.text == "挑染")
+        #expect(engine.wuReadingAnnotation(for: "染坊") == "nyie faon")
+
+        // 3. 雙讀保留（1A 文讀優先如「沾染」、1B/1C 白讀優先如「染色／印染／軋染機」）
+        #expect(engine.candidates(for: "tsoezoe", limit: 5).contains { $0.text == "沾染" })
+        #expect(engine.candidates(for: "tsoenyie", limit: 5).contains { $0.text == "沾染" })
+        #expect(engine.wuReadingAnnotation(for: "沾染") == "tsoe zoe / tsoe nyie")
+        #expect(engine.candidates(for: "nyieseh", limit: 5).first?.text == "染色")
+        #expect(engine.candidates(for: "zoeseh", limit: 5).contains { $0.text == "染色" })
+        #expect(engine.wuReadingAnnotation(for: "染色") == "nyie seh / zoe seh")
+        #expect(engine.candidates(for: "innyie", limit: 5).first?.text == "印染")
+        #expect(engine.candidates(for: "inzoe", limit: 5).contains { $0.text == "印染" })
+
+        // 4. 錯字與雜訊已整詞刪除
+        #expect(engine.searchLexicon("染發", limit: 5).isEmpty)
+        #expect(engine.searchLexicon("染不着顏色", limit: 5).isEmpty)
+        #expect(engine.searchLexicon("染干", limit: 5).isEmpty)
+
+        // 5. 九鍵詞庫同步更新（koe zoe = 563963、zoe zoe = 963963、nyie pu = 694378）
+        opts.letterLayout = .t9
+        engine.options = opts
+        #expect(engine.lookup("563963", limit: 10).candidates.contains { $0.text == "感染" })
+        #expect(engine.lookup("963963", limit: 10).candidates.contains { $0.text == "傳染" })
+        #expect(engine.lookup("694378", limit: 10).candidates.contains { $0.text == "染布" })
     }
 }

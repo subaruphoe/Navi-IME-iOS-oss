@@ -42,6 +42,7 @@ final class SQLiteDatabase {
     enum Value {
         case text(String)
         case int(Int)
+        case int64(Int64)
     }
 
     struct Row {
@@ -59,6 +60,33 @@ final class SQLiteDatabase {
         }
 
         func int(_ i: Int32) -> Int { Int(sqlite3_column_int64(stmt, i)) }
+
+        func optionalInt(_ i: Int32) -> Int? {
+            sqlite3_column_type(stmt, i) == SQLITE_NULL ? nil : int(i)
+        }
+
+        /// 將 `build_navi_t9.py` 編碼的 2-byte 大端音節 ID 序列零拷貝解碼為空白分隔讀音字串。
+        func decodeSyllables(_ i: Int32, vocab: [String]) -> (reading: String, count: Int) {
+            guard let ptr = sqlite3_column_blob(stmt, i) else { return ("", 0) }
+            let byteCount = Int(sqlite3_column_bytes(stmt, i))
+            let sylCount = byteCount >> 1
+            guard sylCount > 0 else { return ("", 0) }
+            let bytes = ptr.assumingMemoryBound(to: UInt8.self)
+            if sylCount == 1 {
+                let id = (Int(bytes[0]) << 8) | Int(bytes[1])
+                return (id < vocab.count ? vocab[id] : "", 1)
+            }
+            var out = ""
+            out.reserveCapacity(sylCount * 4)
+            for idx in 0..<sylCount {
+                if idx > 0 { out.append(" ") }
+                let id = (Int(bytes[idx * 2]) << 8) | Int(bytes[idx * 2 + 1])
+                if id < vocab.count {
+                    out += vocab[id]
+                }
+            }
+            return (out, sylCount)
+        }
     }
 
     private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
@@ -90,6 +118,7 @@ final class SQLiteDatabase {
             switch p {
             case .text(let t): sqlite3_bind_text(stmt, idx, t, -1, Self.transient)
             case .int(let v): sqlite3_bind_int64(stmt, idx, Int64(v))
+            case .int64(let v): sqlite3_bind_int64(stmt, idx, v)
             }
         }
         while sqlite3_step(stmt) == SQLITE_ROW {

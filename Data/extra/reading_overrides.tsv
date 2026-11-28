@@ -1,7 +1,8 @@
 # 讀音修正（人工審核）。建庫時在其他步驟之後套用。
-#   action=drop    刪除該詞的這個讀音
-#   action=demote  保留讀音但降權到 weight（仍可打出，排在後面）
-#   action=prefer  把該讀音設爲首選（weight 100），其他讀音保持
+#   action=drop       刪除該詞的這個讀音
+#   action=drop_word  整詞刪除（上游簡轉繁誤轉錯字或語料雜訊）
+#   action=demote     保留讀音但降權到 weight（仍可打出，排在後面）
+#   action=prefer     把該讀音設爲首選（weight 100），其他讀音保持
 # 由 mine_reading_strata.py 產生候選，review_suggestions.py --readings 審核後寫入本檔。
 text	reading	action	weight	note
 貴	ciu	prefer		白讀「老貴」爲口語常用讀音，上游未標比例被校準成 20%
@@ -23,7 +24,7 @@ text	reading	action	weight	note
 閒話	ye gho	drop		審核：保留 ghe gho
 大後日	du gheu zeq	drop		審核：保留 du gheu gniq
 前日	zie zeq	drop		審核：保留 zie gniq
-馬甲	mo ciaeq	drop		審核：保留 mo kaeq
+馬甲	mo ciaq	drop		審核：保留 mo kaq
 味道	vi dau	drop		審核：保留 mi dau
 生日	san zeq	drop		審核：保留 san gniq
 後日	gheu zeq	drop		審核：保留 gheu gniq
@@ -67,7 +68,7 @@ text	reading	action	weight	note
 獨行	doq ghaon	drop		審核：保留 doq yin
 客堂間	khaq daon cie	drop		審核：保留 khaq daon ke
 行當	yin taon	drop		審核：保留 ghaon taon
-甲魚	khaeq ng	drop		審核：保留 ciaeq ng
+甲魚	khaq ng	drop		審核：保留 ciaq ng
 下家	gho cia	drop		審核：保留 gho ka
 對家	te cia	drop		審核：保留 te ka
 日中	zeq tson	drop		審核：保留 gniq tson
@@ -110,3 +111,19 @@ text	reading	action	weight	note
 徐家匯	zi cia we	drop		審核：保留 zi ka we
 徐家彙	zi cia we	drop		審核：保留 zi ka we
 軟耳朵	gnioe er tu	drop		審核：保留 gnioe gni tu
+感染	koe gnie	drop		審核：保留 koe zoe
+傳染	zoe gnie	drop		審核：保留 zoe zoe
+渲染	sie gnie	drop		審核：保留 sie zoe
+染色體	gnie seq thi	drop		審核：保留 zoe seq thi
+有染	yeu gnie	drop		審核：保留 yeu zoe
+染指	gnie tsy	drop		審核：保留 zoe tsy
+染病	gnie bin	drop		審核：保留 zoe bin
+染患	gnie we	drop		審核：保留 zoe we
+染毒	gnie doq	drop		審核：保留 zoe doq
+浸染	tsin gnie	drop		審核：保留 tsin zoe
+盡染	zin gnie	drop		審核：保留 zin zoe
+略染	liaq gnie	drop		審核：保留 liaq zoe
+染坊	zoe faon	drop		審核：保留 gnie faon
+染發		drop_word		審核：上游「染髮」簡轉繁誤轉錯字，整詞刪除
+染不着顏色		drop_word		審核：rime-pred 普通話短語雜訊，整詞刪除
+染干		drop_word		審核：rime-pred 簡轉繁殘片，整詞刪除

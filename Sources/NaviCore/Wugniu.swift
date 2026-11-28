@@ -21,12 +21,18 @@ public enum Wugniu {
         + "岁税睡谁虽随遂隧穗髓锐锤坠缀赘掺籸缞说"
     )
 
-    /// 陰化聲母 → 普通聲母。`kn` 是詞庫中出現、但 siaukasan 聲母表未收錄的 gn 陰化寫法。
+    /// 次濁清化入聲（陰入 7 調，如「了 lheq」「呢 nheq」「咧 lhiq」「喏 nhoq」）字集：
+    /// 未開啟「聲調撳鈕」時允許以 `lh- / nh- / mh-` + 入聲韻尾精準打出，不混入一般陽入字。
+    public static let devoicedCheckedCharacters: Set<Character> = Set(
+        "了呢咧喏啦𧻙孽搚㩉翋菈㕇𣤊𠜖𤛊𦒆"
+    )
+
+    /// 陰化聲母 → 普通聲母。
     static let forcedInitials: [(String, String)] = [
         ("mh", "m"), ("nh", "n"), ("lh", "l"), ("nk", "ng"), ("kn", "gn"),
     ]
 
-    /// 成音節鼻音的陰平寫法（輸入別名）：mh = 陰平 m（姆）、nh = 陰平 n（嗯）。
+    /// 成音節鼻音的陰平寫法（輸入別名，無論是否開啟聲調撳鈕皆接受）：mh = 陰平 m（姆）、nh = 陰平 n（嗯）。
     public static let yinpingNasalAliases: [(plain: String, yinping: String)] = [("m", "mh"), ("n", "nh")]
 
     /// 尖音 → 團音寫法。濁音 zi-／zhi- 音位上不分尖團，但拼寫上照 si-／shi- 的慣例處理：分尖團寫 zi-，不分尖團寫 zhi-。
@@ -37,7 +43,7 @@ public enum Wugniu {
 
     /// 吳語學堂完整聲母表（按長度降序）。
     public static let initialsLongestFirst: [String] = [
-        "tsh", "ph", "mh", "th", "nh", "nk", "lh", "ts", "ch", "gn", "sh", "zh", "kh", "gh", "ng",
+        "tsh", "ph", "mh", "th", "nh", "nk", "kn", "lh", "ts", "ch", "gn", "sh", "zh", "kh", "gh", "ng",
         "p", "b", "m", "f", "v", "t", "d", "n", "l", "s", "z", "c", "j", "k", "g", "h", "y", "w",
     ]
 
@@ -47,22 +53,23 @@ public enum Wugniu {
         "b", "p", "m", "f", "v", "d", "t", "n", "l", "z", "c", "s", "j", "q", "x", "g", "k", "h", "y", "w",
     ]
 
-    /// 吳語學堂單打聲母表（不含協會式 ny；不含陰化記號 nh/mh/lh/nk）。
+    /// 吳語學堂單打聲母表（不含協會式 ny；不含陰化記號 nh/mh/lh/nk/kn）。
     public static let standaloneInitials: [String] = [
         "tsh", "ts", "ch", "sh", "zh", "kh", "gh", "gn", "ng", "ph", "th",
         "p", "b", "m", "f", "v", "t", "d", "n", "l", "s", "z", "c", "j", "k", "g", "h", "y", "w",
     ]
 
-    /// 各拼音方案對應的單打聲母表。
-    public static func standaloneInitials(for scheme: RomanizationScheme) -> [String] {
+    /// 各拼音方案對應的單打聲母表。未開啟「聲調撳鈕」時，學堂額外支援單打 `lh`／`kn`，協會額外支援單打 `lh`。
+    public static func standaloneInitials(for scheme: RomanizationScheme, allowsSonorantDevoiced: Bool = false) -> [String] {
         switch scheme {
         case .wugniu:
-            return standaloneInitials
+            return allowsSonorantDevoiced ? (standaloneInitials + ["lh", "kn"]) : standaloneInitials
         case .yahwe:
-            return [
+            let base = [
                 "tsh", "ts", "ch", "sh", "zh", "kh", "gh", "ny", "ng", "ph", "th",
                 "p", "b", "m", "f", "v", "t", "d", "n", "l", "s", "z", "c", "j", "k", "g", "h", "y", "w",
             ]
+            return allowsSonorantDevoiced ? (base + ["lh"]) : base
         case .qianNairong:
             return qianInitialsLongestFirst
         }
@@ -85,7 +92,7 @@ public enum Wugniu {
     /// 拆分音節為（聲母, 韻母）。零聲母音節的聲母為 `""`。
     public static func splitInitialFinal(_ syllable: String, scheme: RomanizationScheme = .wugniu) -> (initial: String, final: String) {
         let s = syllable.lowercased()
-        if ["m", "n", "ng", "er", "r"].contains(s) {
+        if ["m", "n", "ng", "mh", "nh", "nk", "er", "r"].contains(s) {
             return ("", s)
         }
         let table: [String]
@@ -93,7 +100,7 @@ public enum Wugniu {
         case .wugniu:
             table = initialsLongestFirst
         case .yahwe:
-            table = ["tsh", "ts", "ch", "sh", "zh", "kh", "gh", "ny", "ng", "ph", "th",
+            table = ["tsh", "mh", "nh", "lh", "ts", "ch", "sh", "zh", "kh", "gh", "ny", "ng", "ph", "th",
                      "p", "b", "m", "f", "v", "t", "d", "n", "l", "s", "z", "c", "j", "k", "g", "h", "y", "w"]
         case .qianNairong:
             table = qianInitialsLongestFirst
@@ -109,6 +116,144 @@ public enum Wugniu {
             }
         }
         return ("", s)
+    }
+
+    /// 是否為自成音節鼻音陰平寫法（`mh`／`nh`；錢拼不適用）。
+    public static func isStandaloneSonorantYinping(_ syllable: String, scheme: RomanizationScheme) -> Bool {
+        guard scheme != .qianNairong else { return false }
+        let s = syllable.lowercased()
+        return s == "mh" || s == "nh"
+    }
+
+    /// 是否為非 `mh`／`nh` 自成音節以外的次濁清調拼法（如學堂 `mh- / nh- / lh- / kn- / nk-` 與 `nk`，協會 `mh- / nh- / lh-`）：
+    /// 開啟「聲調撳鈕」（`toneKeyEnabled == true`）後一律不再接受此類清調打法，改由聲調撳鈕「´」指定。
+    public static func isNonStandaloneSonorantDevoiced(_ syllable: String, scheme: RomanizationScheme) -> Bool {
+        let s = syllable.lowercased()
+        if s == "mh" || s == "nh" { return false }
+        switch scheme {
+        case .wugniu:
+            return s == "nk"
+                || s.hasPrefix("mh")
+                || s.hasPrefix("nh")
+                || s.hasPrefix("lh")
+                || s.hasPrefix("kn")
+                || s.hasPrefix("nk")
+        case .yahwe:
+            return s.hasPrefix("mh")
+                || s.hasPrefix("nh")
+                || s.hasPrefix("lh")
+        case .qianNairong:
+            return false
+        }
+    }
+
+    /// 是否為帶入聲韻尾的次濁清化輸入（陰入 7 調，如 `lheq`／`lheh`、`nheq`、`mhaq`）。
+    public static func isCheckedSonorantDevoicedInput(
+        _ syllable: String,
+        scheme: RomanizationScheme,
+        checkedToneCoda: CheckedToneCoda = .followScheme
+    ) -> Bool {
+        guard isNonStandaloneSonorantDevoiced(syllable, scheme: scheme) else { return false }
+        let s = syllable.lowercased()
+        guard s != "nk", s.count >= 3,
+              let codaChar = checkedToneCoda.effective(for: scheme).codaLetter,
+              s.last == codaChar,
+              let prev = s.dropLast().last,
+              "aeiouy".contains(prev) else {
+            return false
+        }
+        return true
+    }
+
+    /// 判斷輸入音節是否本身即指定陰平 1 調（含自成音節 `mh`／`nh` 及舒聲次濁轉清 `mh- / nh- / lh- / kn- / nk-` 與 `nk`，排除入聲）。
+    public static func isSonorantYinpingInput(
+        _ syllable: String,
+        scheme: RomanizationScheme,
+        checkedToneCoda: CheckedToneCoda = .followScheme
+    ) -> Bool {
+        if isStandaloneSonorantYinping(syllable, scheme: scheme) {
+            return true
+        }
+        guard isNonStandaloneSonorantDevoiced(syllable, scheme: scheme) else {
+            return false
+        }
+        return !isCheckedSonorantDevoicedInput(syllable, scheme: scheme, checkedToneCoda: checkedToneCoda)
+    }
+
+    /// 由當前方案下已套用口音合流、簡打與入聲韻尾的普通音節集合 `schemeForms`，推導對應的次濁清調輸入形式。
+    public static func sonorantDevoicedForms(
+        for schemeForms: Set<String>,
+        canonicalDbSyl: String,
+        scheme: RomanizationScheme,
+        includeNonStandalone: Bool
+    ) -> Set<String> {
+        guard scheme != .qianNairong else { return [] }
+        var out = Set<String>()
+        if canonicalDbSyl == "m" {
+            out.insert("mh")
+            return out
+        }
+        if canonicalDbSyl == "n" {
+            out.insert("nh")
+            return out
+        }
+        guard includeNonStandalone else { return out }
+        if canonicalDbSyl == "ng" {
+            if scheme == .wugniu {
+                out.insert("nk")
+            }
+            return out
+        }
+        switch scheme {
+        case .wugniu:
+            if canonicalDbSyl.hasPrefix("m") {
+                for f in schemeForms where f.hasPrefix("m") && !f.hasPrefix("mh") && f.count > 1 {
+                    out.insert("mh" + f.dropFirst())
+                }
+            } else if canonicalDbSyl.hasPrefix("n"), !canonicalDbSyl.hasPrefix("ng") {
+                for f in schemeForms where f.hasPrefix("n") && !f.hasPrefix("ng") && !f.hasPrefix("nh") && !f.hasPrefix("nk") && f.count > 1 {
+                    out.insert("nh" + f.dropFirst())
+                }
+            } else if canonicalDbSyl.hasPrefix("l") {
+                for f in schemeForms where f.hasPrefix("l") && !f.hasPrefix("lh") && f.count > 1 {
+                    out.insert("lh" + f.dropFirst())
+                }
+            } else if canonicalDbSyl.hasPrefix("gn") {
+                for f in schemeForms where f.hasPrefix("gn") && f.count > 2 {
+                    out.insert("kn" + f.dropFirst(2))
+                }
+            } else if canonicalDbSyl.hasPrefix("ng") {
+                for f in schemeForms where f.hasPrefix("ng") && f.count > 2 {
+                    out.insert("nk" + f.dropFirst(2))
+                }
+            }
+        case .yahwe:
+            // 吳語協會式：mh-、nh-（洪音 n- 與細音 ny- 轉清皆寫 nh-）、lh-；ng- 轉清未規定，不派生
+            if canonicalDbSyl.hasPrefix("m") {
+                for f in schemeForms where f.hasPrefix("m") && !f.hasPrefix("mh") && f.count > 1 {
+                    out.insert("mh" + f.dropFirst())
+                }
+            } else if canonicalDbSyl.hasPrefix("n"), !canonicalDbSyl.hasPrefix("ng") {
+                for f in schemeForms where f.hasPrefix("n") && !f.hasPrefix("ng") && !f.hasPrefix("ny") && !f.hasPrefix("nh") && f.count > 1 {
+                    out.insert("nh" + f.dropFirst())
+                }
+            } else if canonicalDbSyl.hasPrefix("l") {
+                for f in schemeForms where f.hasPrefix("l") && !f.hasPrefix("lh") && f.count > 1 {
+                    out.insert("lh" + f.dropFirst())
+                }
+            } else if canonicalDbSyl.hasPrefix("gn") {
+                for f in schemeForms where f.hasPrefix("nyi") {
+                    let rest = String(f.dropFirst(3))
+                    out.insert("nhi" + rest)
+                    if rest.isEmpty || rest == "e" {
+                        out.insert("nhii" + rest)
+                    }
+                }
+            }
+        case .qianNairong:
+            break
+        }
+        return out
     }
 
     /// 是否為尖音音節：
@@ -127,16 +272,21 @@ public enum Wugniu {
         }
     }
 
-    /// 是否為在當前「分尖團」或「衣煙弗分」設定下被禁止輸入的音節：
+    /// 是否為在當前「分尖團」、「衣煙弗分」或「聲調撳鈕」設定下被禁止輸入的音節：
     /// - 未開啟「分尖團」時，禁止清尖音（`tsi-`、`tshi-`、`si-`；錢拼 `zi-`、`ci-`、`si-`、`zyu-`、`cyu-`、`syu-`）
     /// - 開啟「衣煙弗分」（`accent.mergesIeI == true`）時，`-ie` 已併入 `-i`，禁止任何 `-ie`（及 `ye`）音節輸入
+    /// - 開啟「聲調撳鈕」（`toneKeyEnabled == true`）時，禁止除自成音節 `mh`／`nh` 以外的所有次濁清調打法（如 `mhiau`、`knie`、`nhie`、`lha`）
     public static func isDisallowedSyllable(
         _ syllable: String,
         distinguishesTsiedoe: Bool,
         accent: AccentOptions = .newStyle,
         affricateShorthand: Bool = false,
-        scheme: RomanizationScheme = .wugniu
+        scheme: RomanizationScheme = .wugniu,
+        toneKeyEnabled: Bool = false
     ) -> Bool {
+        if toneKeyEnabled, isNonStandaloneSonorantDevoiced(syllable, scheme: scheme) {
+            return true
+        }
         if !distinguishesTsiedoe, isSharpSyllable(syllable, scheme: scheme) {
             // 擦音簡打（學堂／協會）：不分尖團時仍接受 zi- 作為 zhi- 的等價輸入
             let shorthandZi = affricateShorthand && scheme != .qianNairong && syllable.lowercased().hasPrefix("zi")
@@ -686,7 +836,8 @@ public enum Wugniu {
         scheme: RomanizationScheme = .wugniu,
         checkedToneCoda: CheckedToneCoda = .followScheme,
         nasalMedialShorthand: Bool = true,
-        palatalNasalShorthand: Bool = false
+        palatalNasalShorthand: Bool = false,
+        allowsSonorantDevoiced: Bool = false
     ) -> Set<String> {
         let rawBase = fromYahwe(indexSyllable(entrySyllable))
         let baseSyl = distinguishesTsiedoe ? rawBase : toRoundedSyllable(rawBase)
@@ -873,14 +1024,6 @@ public enum Wugniu {
 
         forms = forms.filter { !isDisallowedSyllable($0, distinguishesTsiedoe: distinguishesTsiedoe, accent: accent, scheme: .wugniu) }
 
-        // 成音節鼻音的陰平寫法：上游以 mh／nh 標記陰平的 m／n（姆 mh、嗯 nh、姆媽 mh mha），學堂／協會同樣接受作輸入。
-        // 錢拼的 nh 是 gn 聲母，不加。
-        if scheme != .qianNairong {
-            for (plain, yin) in yinpingNasalAliases where forms.contains(plain) {
-                forms.insert(yin)
-            }
-        }
-
         // 9. 按當前選擇的拼音方案（學堂 -q ／ 協會 -h ／ 錢拼 -k）與自選入聲韻尾輸出該方案的拼法
         // 「鼻介音簡打」與「鼻音省略」互斥（錢拼無鼻音省略）：開啟鼻音省略時不套用鼻介音簡打。
         let usePalatalNasal = scheme != .qianNairong && palatalNasalShorthand
@@ -966,10 +1109,19 @@ public enum Wugniu {
             schemeForms = qianForms.filter { !isDisallowedSyllable($0, distinguishesTsiedoe: distinguishesTsiedoe, accent: accent, scheme: .qianNairong) }
         }
 
-        if checkedToneCoda.effective(for: scheme) == scheme.defaultCheckedToneCoda {
-            return schemeForms
+        let codaAdjusted: Set<String> = if checkedToneCoda.effective(for: scheme) == scheme.defaultCheckedToneCoda {
+            schemeForms
+        } else {
+            Set(schemeForms.map { applyCheckedToneCoda($0, coda: checkedToneCoda, scheme: scheme) })
         }
-        return Set(schemeForms.map { applyCheckedToneCoda($0, coda: checkedToneCoda, scheme: scheme) })
+
+        let devoiced = sonorantDevoicedForms(
+            for: codaAdjusted,
+            canonicalDbSyl: rawBase,
+            scheme: scheme,
+            includeNonStandalone: allowsSonorantDevoiced
+        )
+        return codaAdjusted.union(devoiced)
     }
 
     /// 擦音簡打（學堂／協會）：整套重新映射，原寫法不再接受——
@@ -984,6 +1136,91 @@ public enum Wugniu {
             return f
         })
     }
+
+    // MARK: - T9 九鍵編碼與打包
+
+    /// 將單個英文字母映射為九鍵數字字符（`a-c → 2 ... w-z → 9`）。
+    @inline(__always)
+    public static func toT9Digit(_ ch: Character) -> Character? {
+        guard let ascii = ch.asciiValue else { return nil }
+        let lower = (ascii >= 65 && ascii <= 90) ? (ascii + 32) : ascii
+        switch lower {
+        case 97...99: return "2"   // a b c
+        case 100...102: return "3" // d e f
+        case 103...105: return "4" // g h i
+        case 106...108: return "5" // j k l
+        case 109...111: return "6" // m n o
+        case 112...115: return "7" // p q r s
+        case 116...118: return "8" // t u v
+        case 119...122: return "9" // w x y z
+        default: return nil
+        }
+    }
+
+    /// 將拼音字串轉換為對應九鍵數字串（忽略空白與非字母符號）。
+    public static func toT9Digits(_ s: String) -> String {
+        var out = ""
+        out.reserveCapacity(s.utf8.count)
+        for ch in s {
+            if let d = toT9Digit(ch) {
+                out.append(d)
+            }
+        }
+        return out
+    }
+
+    /// 返回九鍵數字鍵（`"2"..."9"`）對應的小寫字母陣列（按鍵面順序）。
+    public static func t9Letters(for digit: Character) -> [String] {
+        switch digit {
+        case "2": ["a", "b", "c"]
+        case "3": ["d", "e", "f"]
+        case "4": ["g", "h", "i"]
+        case "5": ["j", "k", "l"]
+        case "6": ["m", "n", "o"]
+        case "7": ["p", "q", "r", "s"]
+        case "8": ["t", "u", "v"]
+        case "9": ["w", "x", "y", "z"]
+        default: []
+        }
+    }
+
+    /// 將 `'2'...'9'` 組成的九鍵數字串無損編碼為正 64-bit 整數（與 `Tools/lexicon/build_navi_t9.py` 的 `pack_t9_int64` 嚴格位級對齊）：
+    /// - 長度 `1...19`：`(length << (3 * length)) | oct_digits`（最高佔 61 bits，固定長度下保持字典序連續區間）；
+    /// - 長度 `>= 20`：置 bit 61 並使用 61-bit FNV-1a 雜湊。
+    public static func packT9Key(_ digits: String) -> Int64 {
+        let utf8 = Array(digits.utf8)
+        let n = utf8.count
+        guard n > 0 else { return 0 }
+        if n <= 19 {
+            var val = Int64(n)
+            for b in utf8 {
+                guard b >= 50 && b <= 57 else { return 0 }
+                val = (val << 3) | Int64(b - 50)
+            }
+            return val
+        }
+        var h: UInt64 = 14_695_981_039_346_656_037
+        for b in utf8 {
+            h ^= UInt64(b)
+            h = (h &* 1_099_511_628_211) & 0x1FFF_FFFF_FFFF_FFFF
+        }
+        return Int64(bitPattern: (UInt64(1) << 61) | h)
+    }
+
+    /// 計算指定九鍵數字前綴在固定總長度 `totalLength`（`prefix.count < totalLength <= 19`）下的閉區間 `[lo, hi]`。
+    public static func packT9PrefixRange(prefix: String, totalLength: Int) -> (lo: Int64, hi: Int64)? {
+        let pLen = prefix.utf8.count
+        guard pLen > 0, totalLength > pLen, totalLength <= 19 else { return nil }
+        var base = Int64(totalLength)
+        for b in prefix.utf8 {
+            guard b >= 50 && b <= 57 else { return nil }
+            base = (base << 3) | Int64(b - 50)
+        }
+        let shift = (totalLength - pLen) * 3
+        let lo = base << shift
+        let hi = lo | ((Int64(1) << shift) - 1)
+        return (lo, hi)
+    }
 }
 
 /// 預計算的靜態鍵盤幾何鄰鍵表（對應 `KeyboardLayout` 的 QWERTY 與 Dvorak 真實鍵位中心座標）。
@@ -997,12 +1234,14 @@ public enum KeyboardNeighborMap {
 
     public static let qwerty: [[Neighbor]] = buildTable(for: .qwerty)
     public static let dvorak: [[Neighbor]] = buildTable(for: .dvorak)
+    public static let empty: [[Neighbor]] = Array(repeating: [], count: 26)
 
     @inline(__always)
     public static func table(for layout: LetterLayout) -> [[Neighbor]] {
         switch layout {
         case .qwerty: qwerty
         case .dvorak: dvorak
+        case .t9: empty
         }
     }
 
@@ -1015,7 +1254,7 @@ public enum KeyboardNeighborMap {
             }
         }
         switch layout {
-        case .qwerty:
+        case .qwerty, .t9:
             put("qwertyuiop", xOffset: 0.5, y: 0.5)
             put("asdfghjkl", xOffset: 1.0, y: 1.5)
             put("zxcvbnm", xOffset: 2.0, y: 2.5)
@@ -1307,12 +1546,17 @@ public struct Syllabifier: Sendable {
     }
 
     private static let singleCharBareSyllables: Set<String> = ["a", "e", "i", "o", "u", "y", "m", "n", "r"]
-    /// 陰平成音節鼻音別名 mh／nh 的代價高於「單打聲母 h（36）＋單字母音節」：只在別無他解時才當成音節，
-    /// 以免 non h su 被切成 no nh su、n hau 被切成 nh au。
-    private static let yinpingNasalAliasSyllables: Set<String> = Set(Wugniu.yinpingNasalAliases.map(\.yinping))
+    /// 陰平成音節鼻音別名 mh／nh／nk 的代價高於「單打聲母 h（36）＋單字母音節」：只在別無他解時才當成音節，
+    /// 以免 non h su 被切成 no nh su。帶韻母的次濁清調音節（mhiau、knie、nhie、lha 等）代價略高於普通音節（12 > 10），
+    /// 確保 nonhau 始終切為 non|hau（20 < 22）、nanhau 切為 nan|hau。
+    private static let yinpingNasalAliasSyllables: Set<String> = ["mh", "nh", "nk"]
 
     private static func stepCost(_ syl: String, totalLength n: Int) -> Int {
         if yinpingNasalAliasSyllables.contains(syl) { return 40 }
+        if syl.count >= 3,
+           syl.hasPrefix("mh") || syl.hasPrefix("nh") || syl.hasPrefix("lh") || syl.hasPrefix("kn") || syl.hasPrefix("nk") {
+            return 12
+        }
         return (n > 1 && singleCharBareSyllables.contains(syl)) ? 11 : 10
     }
 

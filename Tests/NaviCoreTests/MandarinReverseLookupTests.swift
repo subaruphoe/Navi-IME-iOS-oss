@@ -312,4 +312,61 @@ struct MandarinReverseLookupTests {
         #expect(session.candidates.first?.traditionalText == "如果")
         #expect(session.preeditReading == "cu guo")
     }
+
+    @Test func reverseLookupIncludesEnabledDomainPacksAndHidesDisabled() throws {
+        let output = BufferTextOutput()
+        var opts = EngineOptions()
+        opts.enabledDomains = []
+        let engine = try #require(NaviLexiconData.makeEngine(options: opts) as? NaviLexiconEngine)
+        let session = InputSession(engine: engine, output: output)
+        let model = KeyboardViewModel(session: session)
+        model.feedback = SilentKeyFeedback()
+
+        model.togglePanel(.dictionary)
+        model.activateMandarinReverseLookup()
+
+        // 1. 未開啟領域詞庫時，純領域詞（如「右美沙芬」「三界唯心」「父類」「區塊鏈」）不出現在普通話反查與詞典反查
+        #expect(!engine.lookup("youmeishafen", limit: 12).candidates.contains { $0.traditionalText == "右美沙芬" })
+        #expect(!engine.lookup("sanjieweixin", limit: 12).candidates.contains { $0.traditionalText == "三界唯心" })
+        #expect(!engine.lookup("fulei", limit: 12).candidates.contains { $0.traditionalText == "父類" })
+        #expect(!engine.lookup("qukuailian", limit: 12).candidates.contains { $0.traditionalText == "區塊鏈" })
+        #expect(!engine.searchLexicon("youmeishafen", limit: 12).contains { $0.text == "右美沙芬" })
+
+        // 2. 開啟「藥品」領域詞庫後，普通話反查支援全拼、前綴、簡拼、6 字藥名、長句組詞與上標上海話讀音，未開啟的其他領域仍隱藏
+        var medOpts = engine.options
+        medOpts.enabledDomains = [.medicine]
+        engine.options = medOpts
+
+        for ch in "youmeishafen" { model.handle(.character(String(ch))) }
+        let dxm = try #require(session.candidates.first)
+        #expect(dxm.traditionalText == "右美沙芬")
+        model.select(dxm)
+        #expect(output.text == "右美沙芬")
+        let dxmBlock = try #require(model.displayedReverseLookupBlocks.last)
+        #expect(dxmBlock.text == "右美沙芬")
+        #expect(dxmBlock.reading == "yeu me so fen" || dxmBlock.reading == "yeu me sa fen")
+
+        #expect(engine.lookup("youmeishaf", limit: 12).candidates.contains { $0.traditionalText == "右美沙芬" })
+        #expect(engine.lookup("ymsf", limit: 12).candidates.contains { $0.traditionalText == "右美沙芬" })
+        #expect(engine.lookup("erjiashuanggua", limit: 12).candidates.first?.traditionalText == "二甲雙胍")
+        #expect(engine.lookup("duiyixiananjifen", limit: 12).candidates.first?.traditionalText == "對乙酰氨基酚")
+        #expect(!engine.wuReadingAnnotation(for: "對乙酰氨基酚").isEmpty)
+        #expect(engine.lookup("youmeishafenzenmechi", limit: 12).candidates.first?.traditionalText.hasPrefix("右美沙芬") == true)
+        #expect(engine.searchLexicon("youmeishafen", limit: 12).contains { $0.text == "右美沙芬" })
+
+        // 未開啟的宗教／電腦領域仍不可見
+        #expect(!engine.lookup("sanjieweixin", limit: 12).candidates.contains { $0.traditionalText == "三界唯心" })
+        #expect(!engine.lookup("fulei", limit: 12).candidates.contains { $0.traditionalText == "父類" })
+
+        // 3. 同時開啟多個領域詞庫時全部生效；關閉「藥品」後立即撤銷
+        var multiOpts = engine.options
+        multiOpts.enabledDomains = [.religion, .computing, .scienceTech]
+        engine.options = multiOpts
+
+        #expect(!engine.lookup("youmeishafen", limit: 12).candidates.contains { $0.traditionalText == "右美沙芬" })
+        #expect(engine.lookup("sanjieweixin", limit: 12).candidates.first?.traditionalText == "三界唯心")
+        #expect(engine.lookup("fulei", limit: 12).candidates.contains { $0.traditionalText == "父類" })
+        #expect(engine.lookup("qukuailian", limit: 12).candidates.first?.traditionalText == "區塊鏈")
+        #expect(engine.lookup("liangzijisuan", limit: 12).candidates.first?.traditionalText == "量子計算")
+    }
 }

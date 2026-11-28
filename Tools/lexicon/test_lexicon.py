@@ -33,6 +33,16 @@ class WugniuCoreTests(unittest.TestCase):
         self.assertEqual(W.apply_tone1_accent("kuaon"), "kuáon")
         self.assertEqual(W.apply_tone1_accent("nhi"), "nhi")
 
+    def test_sonorant_yinping_normalization(self):
+        self.assertEqual(W.normalize_sonorant_yinping("mhiau"), "miáu")
+        self.assertEqual(W.normalize_sonorant_yinping("knie"), "gnié")
+        self.assertEqual(W.normalize_sonorant_yinping("nku"), "ngú")
+        self.assertEqual(W.normalize_sonorant_yinping("lhau"), "láu")
+        self.assertEqual(W.normalize_sonorant_yinping("lheq"), "leq")
+        self.assertEqual(W.normalize_sonorant_yinping("mhoq"), "moq")
+        for standalone in ("mh", "nh", "nk", "m", "n", "ng"):
+            self.assertEqual(W.normalize_sonorant_yinping(standalone), standalone)
+
 
 class ReadingOverrideTests(unittest.TestCase):
     def test_drop_demote_prefer(self):
@@ -43,10 +53,11 @@ class ReadingOverrideTests(unittest.TestCase):
             "拖": [{"pron": "thu", "weight": 100, "pct": True, "source": "zaonhe"},
                    {"pron": "tha", "weight": 2, "pct": True, "source": "zaonhe"}],
             "孤": [{"pron": "ku", "weight": 100, "pct": True, "source": "zaonhe"}],
+            "染發": [{"pron": "gnie faeq", "weight": 100, "pct": True, "source": "zaonhe"}],
         }
         with tempfile.TemporaryDirectory() as d:
             with open(os.path.join(d, "reading_overrides.tsv"), "w", encoding="utf-8") as f:
-                f.write("text\treading\taction\tweight\tnote\n昨日\tzoq zeq\tdrop\t\t\n拖\ttha\tprefer\t\t\n孤\tku\tdrop\t\t\n")
+                f.write("text\treading\taction\tweight\tnote\n昨日\tzoq zeq\tdrop\t\t\n拖\ttha\tprefer\t\t\n孤\tku\tdrop\t\t\n染發\t\tdrop_word\t\t\n")
             old, B.EXTRA = B.EXTRA, d
             try:
                 B.apply_reading_overrides(data)
@@ -55,6 +66,7 @@ class ReadingOverrideTests(unittest.TestCase):
         self.assertEqual([e["pron"] for e in data["昨日"]], ["zoq gniq"])
         self.assertEqual({e["pron"]: e["weight"] for e in data["拖"]}, {"thu": 90.0, "tha": 100.0})
         self.assertEqual(len(data["孤"]), 1)  # 唯一讀音不刪
+        self.assertNotIn("染發", data)
 
 
 class SourceNormalizationTests(unittest.TestCase):
@@ -66,9 +78,9 @@ class SourceNormalizationTests(unittest.TestCase):
             self.assertEqual(B.to_simplified(original, table, invariant, max(map(len, table))), expected)
 
     def test_zaonhe_normalization_is_syllable_scoped(self):
-        # -ae 在源層保留（siaukasan 用），Navi 索引時才併入 -e
-        self.assertEqual(B.normalize_source_reading(B.ZAONHE_SRC, "zhiun mhon ngae"), "ziun mhon ngae")
-        self.assertEqual(W.index_reading("mhon ngae"), ["mon", "ngae"])  # 索引保留 -ae
+        # -ae 在源層保留（siaukasan 用），次濁轉清 mhon 正規化為陰平 món，Navi 索引時去調號保留 -ae
+        self.assertEqual(B.normalize_source_reading(B.ZAONHE_SRC, "zhiun mhon ngae"), "ziun món ngae")
+        self.assertEqual(W.index_reading("món ngae"), ["mon", "ngae"])  # 索引保留 -ae
 
     def test_voiced_tone1_digit_and_sonorant_yinping(self):
         # 允許濁音尾標 1（如 旛 ve1、囡 noe1）與陰化聲母（lh/mh/nh）同視為 1 調，且入聲（mhoq/lheq）不誤算為陰平
@@ -83,8 +95,10 @@ class SourceNormalizationTests(unittest.TestCase):
 class RimeConvertTests(unittest.TestCase):
     def test_rules(self):
         cases = {"tzy": "tsy", "tsy": "tshy", "lih": "liq", "tzeh": "tseq", "nyi": "gni", "nyoe": "gnioe",
-                 "cie": "cie", "lae": "le", "taeh": "taeq", "tzyu": "tsy", "syu": "sy", "zia": "zia", "zhia": "zia",
-                 "yuin": "yun", "ciuih": "ciuq"}
+                 "cie": "cie", "lae": "le", "taeh": "taq", "tzyu": "tsy", "syu": "sy", "zia": "zia", "zhia": "zia",
+                 "yuin": "yun", "ciuih": "ciuq",
+                 "nhiie": "knie", "nhii": "kni", "nhiau": "kniau", "nhian": "knian",
+                 "nhg": "nk", "nhgu": "nku", "nhi": "nhi", "nhiih": "gniq", "lheh": "lheq"}
         for src, want in cases.items():
             self.assertEqual(R.rules(src), want, src)
 
@@ -95,6 +109,15 @@ class RimeConvertTests(unittest.TestCase):
         self.assertEqual(pron, "tsý liq")
         self.assertEqual(W.yinping_mask(pron), 1)
         self.assertEqual(W.display_reading(pron), "tsy liq")
+        pron2, bad2 = conv.reading("nhiie cieu")
+        self.assertEqual(bad2, [])
+        self.assertEqual(pron2, "gnié cieu")
+        self.assertEqual(W.yinping_mask(pron2), 1)
+        self.assertEqual(W.display_reading(pron2), "gnie cieu")
+        pron3, bad3 = conv.reading("lheh")
+        self.assertEqual(bad3, [])
+        self.assertEqual(pron3, "leq")
+        self.assertEqual(W.yinping_mask(pron3), 0)
 
     def test_glides_simplified_in_index(self):
         self.assertEqual(W.index_syllable("ghi"), "yi")
@@ -169,6 +192,25 @@ class BuiltDatabaseTests(unittest.TestCase):
         for dom in ("religion", "names", "computing", "science_tech", "business", "law", "medicine"):
             n = self.db.execute("SELECT COUNT(*) FROM entry WHERE domain LIKE ?", (f"%{dom}%",)).fetchone()[0]
             self.assertGreater(n, 800, dom)
+            mn = self.db.execute("SELECT COUNT(*) FROM mandarin WHERE domain LIKE ?", (f"%{dom}%",)).fetchone()[0]
+            self.assertGreater(mn, 400, f"mandarin:{dom}")
+        # 驗證各領域代表詞已收錄至 mandarin 表且拼音與 domain 標籤正確
+        samples = [
+            ("右美沙芬", "you mei sha fen", "medicine"),
+            ("二甲雙胍", "er jia shuang gua", "medicine"),
+            ("對乙酰氨基酚", "dui yi xian an ji fen", "medicine"),
+            ("三界唯心", "san jie wei xin", "religion"),
+            ("父類", "fu lei", "computing"),
+            ("區塊鏈", "qu kuai lian", "computing"),
+            ("量子計算", "liang zi ji suan", "science_tech"),
+        ]
+        for text, expected_py, expected_dom in samples:
+            row = self.db.execute(
+                "SELECT pinyin, domain FROM mandarin WHERE text = ? LIMIT 1", (text,)
+            ).fetchone()
+            self.assertIsNotNone(row, text)
+            self.assertEqual(row[0], expected_py, text)
+            self.assertIn(expected_dom, (row[1] or "").split(","), text)
 
     def test_no_zh_syllables_and_only_laupha_sibilant_yu(self):
         sibilant_yu = sorted(r[0] for r in self.db.execute(
@@ -218,6 +260,44 @@ class BuiltDatabaseTests(unittest.TestCase):
                             "AND a.reading NOT LIKE '%aeq%' AND b.reading NOT LIKE '%aeq%'").fetchone()[0]
         self.assertEqual(n, 0)
 
+    def test_laupha_aeq_restored_and_yahwe_false_aeq_corrected(self):
+        r = lambda t: {x[0] for x in self.db.execute("SELECT reading FROM entry WHERE text=?", (t,))}
+        # 老派表純 -aeq 字還原（八 paeq、搭 taeq、發/髮 faeq、辣 laeq、鴨 aeq、刮 kuaeq、挖 uaeq）
+        self.assertIn("paeq", r("八"))
+        self.assertNotIn("paq", r("八"))
+        self.assertIn("taeq", r("搭"))
+        self.assertIn("faeq", r("發"))
+        self.assertIn("faeq", r("髮"))
+        self.assertIn("laeq", r("辣"))
+        self.assertIn("aeq", r("鴨"))
+        self.assertIn("kuaeq", r("刮"))
+        self.assertIn("uaeq", r("挖"))
+        # 老派表 -aq 字（含 yahwe 誤標為 -aeh 的 劃、劇、虢、柵、溼、赫、革 等）一律保持 -aq，不混入 -aeq
+        self.assertIn("paq", r("百"))
+        self.assertNotIn("paeq", r("百"))
+        self.assertEqual(r("劃"), {"waq", "gho"}) if "gho" in r("劃") else self.assertEqual(r("劃"), {"waq"})
+        self.assertNotIn("waeq", r("劃"))
+        self.assertEqual(r("計劃"), {"ci waq"})
+        self.assertEqual(r("劃分"), {"waq fen"})
+        self.assertIn("jiaq", r("劇"))
+        self.assertNotIn("jiaeq", r("劇"))
+        self.assertIn("kuaq", r("虢"))
+        self.assertNotIn("kuaeq", r("虢"))
+        self.assertIn("kuaq", r("呱"))
+        self.assertEqual(r("蟈蟈"), {"kuaq kuaq"})
+        self.assertEqual(r("柵欄"), {"saq lae"})
+        self.assertNotIn("haeq", r("赫"))
+        self.assertNotIn("kaeq", r("革"))
+        # 老派表同字兼記 -aq 與 -aeq 時不改（甲 ciaq、阿 aq、煞 saq、拉 laq）
+        self.assertIn("ciaq", r("甲"))
+        self.assertNotIn("ciaeq", r("甲"))
+        # 全庫不應出現只差 -aeq／-aq 的重複讀音
+        dup = self.db.execute(
+            "SELECT COUNT(*) FROM entry a JOIN entry b ON a.text=b.text AND a.fuzzy_key=b.fuzzy_key "
+            "AND a.reading<>b.reading WHERE replace(replace(a.reading,' ',''),'aeq','aq')=replace(replace(b.reading,' ',''),'aeq','aq')"
+        ).fetchone()[0]
+        self.assertEqual(dup, 0)
+
     def test_no_duplicate_text_key(self):
         n = self.db.execute("SELECT COUNT(*) FROM (SELECT text, replace(reading, ' ', '') FROM entry GROUP BY 1, 2 HAVING COUNT(*) > 1)").fetchone()[0]
         self.assertEqual(n, 0)
@@ -247,14 +327,20 @@ class BuiltDatabaseTests(unittest.TestCase):
         keys = {r[0] for r in self.db.execute("SELECT replace(reading, ' ', '') FROM entry WHERE text='勒海'")}
         self.assertTrue({"leqhe", "laqhe", "lehe"} <= keys)
 
-    def test_schema_v3_slimming_and_expression_index(self):
+    def test_schema_v4_oss_clean_and_expression_index(self):
+        tables = {r[0] for r in self.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        self.assertNotIn("suggestion", tables)
         entry_cols = {r[1] for r in self.db.execute("PRAGMA table_info(entry)")}
         self.assertFalse({"key", "era", "register"} & entry_cols)
         mandarin_cols = {r[1] for r in self.db.execute("PRAGMA table_info(mandarin)")}
         self.assertNotIn("key", mandarin_cols)
+        self.assertNotIn("wu_text", mandarin_cols)
+        self.assertIn("domain", mandarin_cols)
+        ver = self.db.execute("SELECT v FROM meta WHERE k = 'schema_version'").fetchone()
+        self.assertEqual(ver, ("4",))
         plan = " ".join(
             str(x) for row in self.db.execute(
-                "EXPLAIN QUERY PLAN SELECT text, COALESCE(simp, text), pinyin, score FROM mandarin WHERE replace(pinyin, ' ', '') = ? ORDER BY score DESC LIMIT 5",
+                "EXPLAIN QUERY PLAN SELECT text, COALESCE(simp, text), pinyin, score, domain FROM mandarin WHERE replace(pinyin, ' ', '') = ? AND domain IS NULL ORDER BY score DESC LIMIT 5",
                 ("ruguo",)
             ) for x in row
         )
@@ -332,6 +418,117 @@ class BuiltDatabaseTests(unittest.TestCase):
         self.assertIsNotNone(ephesus)
         self.assertIsNone(ephesus[2])
         self.assertIsNone(row_for("以勿所"))
+
+    def test_ran_literary_colloquial_audit(self):
+        def readings_for(word):
+            return [r[0] for r in self.db.execute(
+                "SELECT reading FROM entry WHERE text = ? ORDER BY score DESC", (word,)
+            ).fetchall()]
+
+        # 單字與新增常用詞
+        self.assertEqual(readings_for("染"), ["zoe", "gnie"])
+        self.assertEqual(readings_for("染布"), ["gnie pu"])
+        self.assertEqual(readings_for("一塵不染"), ["iq zen peq zoe"])
+        self.assertEqual(readings_for("耳濡目染"), ["er zy moq zoe"])
+
+        # 1A 純文讀（刪誤標 gnie）
+        pure_literary = {
+            "感染": ["koe zoe"],
+            "傳染": ["zoe zoe"],
+            "渲染": ["sie zoe"],
+            "染色體": ["zoe seq thi"],
+            "有染": ["yeu zoe"],
+            "染指": ["zoe tsy"],
+            "染病": ["zoe bin"],
+            "染患": ["zoe we"],
+            "染毒": ["zoe doq"],
+            "浸染": ["tsin zoe"],
+            "盡染": ["zin zoe"],
+            "略染": ["liaq zoe"],
+        }
+        for w, want in pure_literary.items():
+            self.assertEqual(readings_for(w), want, w)
+
+        # 1A 文白兩讀保留（文讀在前）
+        for w, lit, col in (
+            ("沾染", "tsoe zoe", "tsoe gnie"),
+            ("染有", "zoe yeu", "gnie yeu"),
+            ("身染", "sen zoe", "sen gnie"),
+            ("習染", "ziq zoe", "ziq gnie"),
+            ("點染", "tie zoe", "tie gnie"),
+            ("愛染", "e zoe", "e gnie"),
+        ):
+            self.assertEqual(readings_for(w), [lit, col], w)
+        self.assertEqual(set(readings_for("血染")), {"shiuq zoe", "shioq zoe", "shiuq gnie", "shioq gnie"})
+        self.assertEqual(set(readings_for("薰染")), {"shiun zoe", "shion zoe", "shiun gnie", "shion gnie"})
+        self.assertEqual(set(readings_for("熏染")), {"shiun zoe", "shion zoe", "shiun gnie", "shion gnie"})
+
+        # 1B 純白讀與雙讀、1C 工藝詞全部雙讀（白讀在前）
+        self.assertEqual(readings_for("染坊"), ["gnie faon"])
+        self.assertEqual(readings_for("染髮"), ["gnie faeq"])
+        for w, col, lit in (
+            ("染色", "gnie seq", "zoe seq"),
+            ("染上", "gnie zaon", "zoe zaon"),
+            ("印染", "in gnie", "in zoe"),
+            ("洗染", "si gnie", "si zoe"),
+            ("漂染", "phiau gnie", "phiau zoe"),
+            ("染織", "gnie tseq", "zoe tseq"),
+            ("染整", "gnie tsen", "zoe tsen"),
+            ("蠟染", "laeq gnie", "laeq zoe"),
+            ("紮染", "tsaeq gnie", "tsaeq zoe"),
+            ("軋染", "gaeq gnie", "gaeq zoe"),
+            ("烘染", "hon gnie", "hon zoe"),
+            ("軋染機", "gaeq gnie ci", "gaeq zoe ci"),
+        ):
+            self.assertEqual(readings_for(w), [col, lit], w)
+        self.assertEqual(set(readings_for("勻染")), {"yun gnie", "yon gnie", "yun zoe", "yon zoe"})
+
+        # 2A 俗諺與具體染色改白讀、錯字雜訊整詞刪除
+        self.assertEqual(readings_for("染坊裏烏出白布"), ["gnie faon li u tsheq baq pu"])
+        self.assertEqual(readings_for("染缸裏弗出白布"), ["gnie kaon li veq tsheq baq pu"])
+        self.assertEqual(readings_for("染紅"), ["gnie ghon"])
+        self.assertEqual(readings_for("染紗"), ["gnie so"])
+        self.assertEqual(readings_for("挑染"), ["thiau gnie"])
+        self.assertEqual(readings_for("面染"), ["mie zoe"])
+        for dropped in ("染發", "染不着顏色", "染干"):
+            self.assertEqual(readings_for(dropped), [], dropped)
+
+    def test_sonorant_devoicing_and_gnie_restored(self):
+        # 全庫不應再殘留 yahwe 誤轉的 nie 音節
+        bad_nie = self.db.execute(
+            "SELECT COUNT(*) FROM entry WHERE ' ' || reading || ' ' LIKE '% nie %'"
+        ).fetchone()[0]
+        self.assertEqual(bad_nie, 0)
+
+        def rows_for(word):
+            return {
+                r[0]: r[1]
+                for r in self.db.execute("SELECT reading, yinping FROM entry WHERE text = ?", (word,)).fetchall()
+            }
+
+        for ch in ("捻", "拈", "妍", "撚", "攆", "碾", "蹍", "蹨"):
+            rs = rows_for(ch)
+            self.assertIn("gnie", rs, ch)
+            self.assertNotIn("nie", rs, ch)
+        for t1_ch in ("捻", "拈", "妍"):
+            self.assertEqual(rows_for(t1_ch)["gnie"] & 1, 1, t1_ch)
+
+        # 粘（gní / gni + tsóe）、黏（gní / gni）、研（gní / gni）、研究（gní cieu）、瞄（miáu / miau）
+        self.assertEqual(rows_for("粘"), {"gnie": 65537, "tsoe": 1})
+        self.assertEqual(rows_for("黏"), {"gnie": 65537})
+        self.assertEqual(rows_for("研"), {"gnie": 65537})
+        self.assertEqual(rows_for("研究"), {"gnie cieu": 1})
+        self.assertEqual(rows_for("瞄")["miau"], 65537)
+        self.assertEqual(rows_for("苗")["miau"], 0)
+
+        # 成音節鼻音保留各自陰平／陽調狀態
+        self.assertEqual(rows_for("嗯")["n"], 1)
+        self.assertEqual(rows_for("嗯")["ng"], 1)
+        self.assertEqual(rows_for("唔"), {"ng": 0, "n": 1})
+        self.assertEqual(rows_for("俉"), {"n": 0})
+        self.assertEqual(rows_for("爾")["n"], 0)
+        self.assertEqual(rows_for("姆")["m"], 65537)
+        self.assertEqual(rows_for("嘸")["m"], 0)
 
 
 if __name__ == "__main__":

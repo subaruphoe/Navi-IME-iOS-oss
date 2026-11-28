@@ -61,6 +61,7 @@ struct TryoutView: View {
 struct LexiconBrowserView: View {
     var script: ScriptOutput = .traditional
     @State private var query = ""
+    @State private var displayedResults: [LexiconEntry] = []
     @AppStorage(NaviSettingsKey.scheme, store: NaviSettingsStore.defaults)
     private var scheme: RomanizationScheme = .wugniu
     @AppStorage(NaviSettingsKey.distinguishesTsiedoe, store: NaviSettingsStore.defaults)
@@ -106,8 +107,8 @@ struct LexiconBrowserView: View {
     @AppStorage(NaviSettingsKey.strictToneInput, store: NaviSettingsStore.defaults)
     private var strictToneInput = false
 
-    private static let lexiconEngine: NaviLexiconEngine? = NaviLexiconData.databaseURL.flatMap {
-        try? NaviLexiconEngine(databaseURL: $0)
+    nonisolated private static let lexiconEngine: NaviLexiconEngine? = NaviLexiconData.databaseURL.flatMap {
+        try? NaviLexiconEngine(databaseURL: $0, t9DatabaseURL: NaviLexiconData.t9DatabaseURL)
     }
     private let fallbackEngine = SampleLexiconEngine()
 
@@ -137,39 +138,72 @@ struct LexiconBrowserView: View {
         )
     }
 
-    private var results: [LexiconEntry] {
-        let accent = currentAccent
+    nonisolated private static let searchQueue = DispatchQueue(label: "org.noadiah.navi.open.lexiconBrowser", qos: .userInitiated)
+
+    private struct SearchTaskID: Equatable, Sendable {
+        let query: String
+        let script: ScriptOutput
+        let scheme: RomanizationScheme
+        let distinguishesTsiedoe: Bool
+        let checkedToneCoda: CheckedToneCoda
+        let accent: AccentOptions
+        let toneKeyEnabled: Bool
+        let strictToneInput: Bool
+    }
+
+    private var searchTaskID: SearchTaskID {
+        SearchTaskID(
+            query: query,
+            script: script,
+            scheme: scheme,
+            distinguishesTsiedoe: distinguishesTsiedoe,
+            checkedToneCoda: checkedToneCoda,
+            accent: currentAccent,
+            toneKeyEnabled: toneKeyEnabled,
+            strictToneInput: strictToneInput
+        )
+    }
+
+    nonisolated private static func computeResults(for params: SearchTaskID, fallbackEntries: [LexiconEntry]) -> [LexiconEntry] {
         if let engine = Self.lexiconEngine {
             var opts = EngineOptions.load()
-            opts.script = script
-            opts.scheme = scheme
-            opts.distinguishesTsiedoe = distinguishesTsiedoe
-            opts.checkedToneCoda = checkedToneCoda
-            opts.accent = accent
-            opts.toneKeyEnabled = toneKeyEnabled
-            opts.strictToneInput = strictToneInput
+            opts.script = params.script
+            opts.scheme = params.scheme
+            opts.distinguishesTsiedoe = params.distinguishesTsiedoe
+            opts.checkedToneCoda = params.checkedToneCoda
+            opts.accent = params.accent
+            opts.toneKeyEnabled = params.toneKeyEnabled
+            opts.strictToneInput = params.strictToneInput
             engine.options = opts
-            return engine.searchLexicon(query, limit: 150)
+            return engine.searchLexicon(params.query, limit: 150)
         }
-        let entries = fallbackEngine.entries.map { e in
+        let entries = fallbackEntries.map { e in
             LexiconEntry(
                 e.text,
-                Wugniu.displayReading(e.reading, distinguishesTsiedoe: distinguishesTsiedoe, accent: accent, scheme: scheme, checkedToneCoda: checkedToneCoda, text: e.text),
+                Wugniu.displayReading(
+                    e.reading,
+                    distinguishesTsiedoe: params.distinguishesTsiedoe,
+                    accent: params.accent,
+                    scheme: params.scheme,
+                    checkedToneCoda: params.checkedToneCoda,
+                    text: e.text
+                ),
                 e.frequency,
                 comment: e.comment
             )
         }
-        guard !query.isEmpty else { return entries }
-        let q = query.lowercased()
+        guard !params.query.isEmpty else { return entries }
+        let q = params.query.lowercased()
         return entries.filter {
-            $0.text.contains(query) || $0.reading.replacingOccurrences(of: " ", with: "").hasPrefix(q)
-                || ($0.comment?.contains(query) ?? false)
+            $0.text.contains(params.query)
+                || $0.reading.replacingOccurrences(of: " ", with: "").hasPrefix(q)
+                || ($0.comment?.contains(params.query) ?? false)
         }
     }
 
     var body: some View {
         NavigationStack {
-            List(results, id: \.self) { entry in
+            List(displayedResults, id: \.self) { entry in
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(entry.text).font(.title3)
@@ -183,6 +217,24 @@ struct LexiconBrowserView: View {
             }
             .navigationTitle(t("詞庫"))
             .searchable(text: $query, prompt: t("漢字、拼音或釋義"))
+            .task(id: searchTaskID) {
+                let params = searchTaskID
+                let fallback = fallbackEngine.entries
+                // 非空搜尋輸入防抖 180ms，避免連按三下九鍵組字期間每次 setMarkedText 都在宿主主線程觸發 150 列 List 重排阻塞觸控轉發
+                if !params.query.isEmpty {
+                    try? await Task.sleep(for: .milliseconds(180))
+                    guard !Task.isCancelled else { return }
+                }
+                let fetched = await withCheckedContinuation { continuation in
+                    Self.searchQueue.async {
+                        continuation.resume(returning: Self.computeResults(for: params, fallbackEntries: fallback))
+                    }
+                }
+                guard !Task.isCancelled else { return }
+                if displayedResults != fetched {
+                    displayedResults = fetched
+                }
+            }
         }
     }
 }

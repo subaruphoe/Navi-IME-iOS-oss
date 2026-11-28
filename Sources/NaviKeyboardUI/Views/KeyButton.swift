@@ -32,24 +32,29 @@ struct KeyButton: View {
         return theme.keyHeight + insets.top + insets.bottom
     }
 
+    private var capVisualHeight: CGFloat {
+        spec.spansTwoRows ? (theme.keyHeight * 2 + theme.rowSpacing) : theme.keyHeight
+    }
+
     private var keyVisual: some View {
         KeyLabelView(spec: spec, model: model, isFlickingDown: pressState.isFlickingDown)
             .transaction { $0.animation = nil }
-            .frame(width: width, height: theme.keyHeight)
+            .frame(width: width, height: capVisualHeight)
             .background {
                 KeyCapBackground(spec: spec, model: model, pressState: pressState)
             }
             .overlay(alignment: .bottom) {
-                if case .character(let c) = spec.action {
+                if case .character(let c) = spec.action, spec.labelOverride == nil {
                     KeyCalloutOverlay(character: c, keyWidth: width, model: model, pressState: pressState)
                 }
             }
+            .frame(width: width, height: theme.keyHeight, alignment: .top)
             .padding(territoryInsets)
             .frame(width: column.hitWidth, height: rowTerritoryHeight)
     }
 
     var body: some View {
-        if spec.action == .spacer {
+        if spec.action == .spacer || spec.action == .tallReturnBottom {
             Color.clear
                 .frame(width: column.hitWidth, height: rowTerritoryHeight)
                 .allowsHitTesting(false)
@@ -78,7 +83,21 @@ struct KeyButton: View {
 
     private var accessibilityLabel: String {
         switch spec.action {
-        case .character(let c): model.displayText(for: c)
+        case .character(let c): spec.labelOverride ?? model.displayText(for: c)
+        case .t9Key(let digit, let letters): "\(letters)（\(digit)）"
+        case .t9Separator: NaviI18n.text("分隔", script: model.uiScript)
+        case .t9SeparatorOrKaomoji:
+            model.session.isComposing
+                ? NaviI18n.text("分隔", script: model.uiScript)
+                : NaviI18n.text("顏文字", script: model.uiScript)
+        case .t9SelectSyllable:
+            (model.session.isComposing && model.session.hasSyllableOptions)
+                ? NaviI18n.text("選拼音", script: model.uiScript)
+                : "。"
+        case .t9EnglishMode: "ABC"
+        case .exitEnglishMode: NaviI18n.text("上海閑話", script: model.uiScript)
+        case .emojiKeyboard: NaviI18n.text("表情", script: model.uiScript)
+        case .tallReturnBottom: ""
         case .kaomoji: "顏文字"
         case .shift: model.isSeparatorKeyActive ? NaviI18n.text("分詞", script: model.uiScript) : "Shift"
         case .delete: NaviI18n.text("揩脫", script: model.uiScript)
@@ -86,7 +105,7 @@ struct KeyButton: View {
         case .returnKey: model.returnTitle
         case .nextKeyboard: NaviI18n.text("下隻鍵盤", script: model.uiScript)
         case .dismissKeyboard: NaviI18n.text("收起鍵盤", script: model.uiScript)
-        case .mode(let m): m == .letters ? "ABC" : m == .numbers ? "123" : "#+="
+        case .mode(let m): spec.labelOverride ?? (m == .letters ? "ABC" : m == .numbers ? "123" : "#+=")
         case .spacer: ""
         }
     }
@@ -106,14 +125,26 @@ private struct KeyCapBackground: View {
 
     private var isFunctionKey: Bool {
         switch spec.action {
-        case .character, .kaomoji, .space: false
+        case .character, .t9Key, .kaomoji, .space: false
+        case .t9SeparatorOrKaomoji: model.session.isComposing
+        case .t9SelectSyllable: model.session.isComposing && model.session.hasSyllableOptions
         case .shift: model.isSeparatorKeyActive ? true : model.shift == .off
         default: true
         }
     }
 
+    private var visualPressed: Bool {
+        #if canImport(UIKit)
+        // iOS 下鍵帽底板維持純靜態繪製，按壓變暗改由外層 `KeyboardTouchSurfaceView` 的原生 UIKit 圖層直接開關，
+        // 徹底消除 SwiftUI `@Observable` + `CGDrawingLayer` 在擴展視窗跨進程提交時偶發漏掉 `false` 重繪導致按鍵永遠變灰的問題。
+        return false
+        #else
+        return pressState.isPressed
+        #endif
+    }
+
     private var fill: Color {
-        let pressed = pressState.isPressed
+        let pressed = visualPressed
         if isProminentReturnKey {
             return pressed ? theme.prominentReturnKeyPressedFill : theme.prominentReturnKeyFill
         }
@@ -133,7 +164,7 @@ private struct KeyCapBackground: View {
 
     @ViewBuilder
     private var capBody: some View {
-        let pressed = pressState.isPressed
+        let pressed = visualPressed
         let shape = RoundedRectangle(cornerRadius: theme.keyCornerRadius, style: .continuous)
         switch theme.capStyle {
         case .flat:
@@ -183,6 +214,7 @@ private struct KeyLabelView: View {
     var isFlickingDown: Bool = false
 
     @Environment(\.naviKeyboardTheme) private var theme
+    @Environment(\.colorScheme) private var colorScheme
 
     private var isProminentReturnKey: Bool {
         spec.action == .returnKey && model.isReturnKeyProminent
@@ -190,7 +222,9 @@ private struct KeyLabelView: View {
 
     private var isCharacterOrSpaceKey: Bool {
         switch spec.action {
-        case .character, .kaomoji, .space: true
+        case .character, .t9Key, .kaomoji, .space: true
+        case .t9SeparatorOrKaomoji: !model.session.isComposing
+        case .t9SelectSyllable: !(model.session.isComposing && model.session.hasSyllableOptions)
         default: false
         }
     }
@@ -217,30 +251,87 @@ private struct KeyLabelView: View {
         Group {
             switch spec.action {
             case .character(let c):
-                let displayed = model.displayText(for: c)
-                let isLowercaseLetter = displayed.first?.isLowercase == true
-                if let hint = spec.flickDown {
-                    if isFlickingDown {
-                        Text(hint)
-                            .font(theme.uppercaseCharacterFont)
-                    } else {
-                        ZStack {
-                            Text(displayed)
-                                .font(isLowercaseLetter ? theme.characterFont : theme.uppercaseCharacterFont)
-                                .offset(y: theme.layoutClass == .padLandscape ? 6 : 5)
-                            Color.clear.overlay(alignment: .top) {
-                                Text(hint)
-                                    .font(theme.flickHintFont)
-                                    .foregroundStyle((theme.functionTextColor ?? .secondary).opacity(0.66))
-                                    .padding(.top, theme.layoutClass == .padLandscape ? 5.5 : 4.0)
-                            }
+                if let labelOverride = spec.labelOverride {
+                    if spec.id == "t9.1.punct" {
+                        HStack(spacing: 1.5) {
+                            Text(",")
+                            Text("。").frame(width: 8, alignment: .leading)
+                            Text("?!")
                         }
+                        .font(.system(size: 16.5, weight: .regular))
+                    } else {
+                        Text(labelOverride)
+                            .font(.system(size: 16.5, weight: .regular))
+                            .tracking(0.5)
                     }
                 } else {
-                    Text(displayed)
-                        .font(isLowercaseLetter ? theme.characterFont : theme.uppercaseCharacterFont)
-                        .offset(y: isLowercaseLetter ? -1 : 0)
+                    let displayed = model.displayText(for: c)
+                    let isLowercaseLetter = displayed.first?.isLowercase == true
+                    if let hint = spec.flickDown {
+                        if isFlickingDown {
+                            Text(hint)
+                                .font(theme.uppercaseCharacterFont)
+                        } else {
+                            ZStack {
+                                Text(displayed)
+                                    .font(isLowercaseLetter ? theme.characterFont : theme.uppercaseCharacterFont)
+                                    .offset(y: theme.layoutClass == .padLandscape ? 6 : 5)
+                                Color.clear.overlay(alignment: .top) {
+                                    Text(hint)
+                                        .font(theme.flickHintFont)
+                                        .foregroundStyle((theme.functionTextColor ?? .secondary).opacity(0.66))
+                                        .padding(.top, theme.layoutClass == .padLandscape ? 5.5 : 4.0)
+                                }
+                            }
+                        }
+                    } else {
+                        Text(displayed)
+                            .font(isLowercaseLetter ? theme.characterFont : theme.uppercaseCharacterFont)
+                            .offset(y: isLowercaseLetter ? -1 : 0)
+                    }
                 }
+            case .t9Key(_, let letters):
+                Text(letters)
+                    .font(.system(size: 16.5, weight: .regular))
+                    .tracking(letters.count >= 4 ? 1.8 : 2.2)
+            case .t9Separator:
+                Text(NaviI18n.text("分隔", script: model.uiScript))
+                    .font(.system(size: 16.5, weight: .regular))
+                    .opacity(model.session.isComposing ? 1.0 : 0.38)
+            case .t9SeparatorOrKaomoji:
+                if model.session.isComposing {
+                    Text(NaviI18n.text("分隔", script: model.uiScript))
+                        .font(.system(size: 16.5, weight: .regular))
+                } else {
+                    Image("Kaomoji", bundle: .module)
+                        .renderingMode(.template)
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: 28, height: 32)
+                }
+            case .t9SelectSyllable:
+                if model.session.isComposing && model.session.hasSyllableOptions {
+                    Text(NaviI18n.text("選拼音", script: model.uiScript))
+                        .font(.system(size: 16.5, weight: model.session.isSelectingSyllable ? .semibold : .regular))
+                } else {
+                    Text("。")
+                        .font(theme.characterFont)
+                }
+            case .t9EnglishMode:
+                Text("ABC")
+                    .font(.system(size: 16.5, weight: .regular))
+            case .exitEnglishMode:
+                Text(model.script == .traditional ? "滬" : "沪")
+                    .font(theme.functionFont)
+            case .emojiKeyboard:
+                let emojiIconSize: CGFloat = theme.layoutClass == .padLandscape ? 23.0 : (theme.layoutClass == .padPortrait ? 21.5 : 20.0)
+                Image(colorScheme == .dark ? "EmojiKeyDark" : "EmojiKeyLight", bundle: .module)
+                    .renderingMode(.template)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: emojiIconSize, height: emojiIconSize)
+            case .tallReturnBottom:
+                EmptyView()
             case .kaomoji:
                 Image("Kaomoji", bundle: .module)
                     .renderingMode(.template)
@@ -258,16 +349,26 @@ private struct KeyLabelView: View {
                 Image(systemName: "delete.left")
                     .font(theme.symbolFont)
             case .space:
-                Color.clear.overlay(alignment: .bottomTrailing) {
-                    Text(model.isEnglish ? "ABC" : model.script == .traditional ? "滬" : "沪")
-                        .font(.system(size: 15))
-                        .foregroundStyle(Color.primary.opacity(0.24))
-                        .padding(.trailing, 10)
-                        .padding(.bottom, 5)
+                if model.usesT9Grid && model.session.isComposing {
+                    Text(model.spaceTitle)
+                        .font(.system(size: 16.5, weight: .regular))
+                } else {
+                    Color.clear.overlay(alignment: .bottomTrailing) {
+                        Text(model.isEnglish ? "ABC" : model.script == .traditional ? "滬" : "沪")
+                            .font(.system(size: 15))
+                            .foregroundStyle(Color.primary.opacity(0.24))
+                            .padding(.trailing, 10)
+                            .padding(.bottom, 5)
+                    }
                 }
             case .returnKey:
-                Image(systemName: model.returnSymbolName)
-                    .font(.system(size: theme.layoutClass == .padLandscape ? 21.5 : 19.5, weight: isProminentReturnKey ? .medium : .regular))
+                if spec.spansTwoRows && model.session.isComposing && !model.isForcingNewlineReturn {
+                    Text(model.returnTitle)
+                        .font(.system(size: 16.5, weight: isProminentReturnKey ? .medium : .regular))
+                } else {
+                    Image(systemName: model.returnSymbolName)
+                        .font(.system(size: theme.layoutClass == .padLandscape ? 21.5 : 19.5, weight: isProminentReturnKey ? .medium : .regular))
+                }
             case .nextKeyboard:
                 Image(systemName: "globe")
                     .font(theme.symbolFont)
@@ -275,7 +376,10 @@ private struct KeyLabelView: View {
                 Image(systemName: "keyboard.chevron.compact.down")
                     .font(theme.symbolFont)
             case .mode(let m):
-                if m == .symbols {
+                if let labelOverride = spec.labelOverride {
+                    Text(labelOverride)
+                        .font(theme.functionFont)
+                } else if m == .symbols {
                     Image("SymbolsMode", bundle: .module)
                         .renderingMode(.template)
                         .resizable()

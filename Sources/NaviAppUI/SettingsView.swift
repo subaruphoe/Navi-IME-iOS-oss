@@ -193,7 +193,7 @@ struct SettingsView: View {
                         LabeledContent(t("口音"), value: currentAccentPreset.title(for: script))
                     }
                     Picker(t("鍵盤佈局"), selection: $letterLayout) {
-                        ForEach(LetterLayout.allCases) { Text($0.title).tag($0) }
+                        ForEach(LetterLayout.allCases) { Text($0.title(for: script)).tag($0) }
                     }
                     Toggle(t("在輸入框裏向顯示拼音"), isOn: $inlinePreedit)
                     Toggle(t("撳牢 Enter 強制換行"), isOn: $longPressReturnForNewline)
@@ -201,13 +201,18 @@ struct SettingsView: View {
                     if toneKeyEnabled {
                         Toggle(t("強制打聲調"), isOn: $strictToneInput)
                     }
-                    Toggle(t("增強糾錯"), isOn: $enhancedTypoCorrection)
+                    Toggle(
+                        t("增強糾錯"),
+                        isOn: letterLayout == .t9 ? .constant(false) : $enhancedTypoCorrection
+                    )
+                    .disabled(letterLayout == .t9)
                 } header: {
                     Text(t("輸入"))
                 } footer: {
                     let lines = [
                         toneKeyEnabled ? t("儂好撳「´」來指定陰平調个字。") : nil,
-                        enhancedTypoCorrection ? t("增強糾錯開啓个辰光會得動態調整鍵盤響應。") : nil,
+                        toneKeyEnabled ? t("開啓聲調撳鈕之後，弗好再用 mh- / nh- / lh- 打次濁轉清个字，假使要指定，儂需要撳聲調撳鈕") : nil,
+                        (enhancedTypoCorrection && letterLayout != .t9) ? t("增強糾錯開啓个辰光會得動態調整鍵盤響應。") : nil,
                     ].compactMap { $0 }
                     if !lines.isEmpty {
                         Text(lines.joined(separator: "\n"))
@@ -489,6 +494,14 @@ struct AboutInfoView: View {
 
     var body: some View {
         Form {
+            Section {} footer: {
+                Text(t("箇隻 app 獻畀阿拉姆媽，\n讓我張嘴巴講上海閑話个人。\n\n感謝：\n吳語學堂\n吳語協會\n錢乃榮先生\n吳飛得 Federico Demarco\n交關別他貢獻詞表、權重咾啥个人\n\n還有在許箇𡍲个儂\n交所有歡喜上海閑話个人\n\nTikkun Olam \u{2721}\u{FE0E}"))
+                    .font(.subheadline)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.vertical, 8)
+            }
+
             Section {
                 LabeledContent(t("版本"), value: appVersion)
                 LabeledContent(t("版權"), value: "© 2026 / AM 5787 Noadiah ב״ה")
@@ -560,12 +573,6 @@ struct AboutInfoView: View {
                 )
             } header: {
                 Text(t("開源搭詞庫致謝"))
-            } footer: {
-                Text(t("箇隻 app 獻畀阿拉姆媽，\n讓我張嘴巴講上海閑話个人。\n\n感謝：\n吳語學堂\n吳語協會\n錢乃榮先生\n吳飛得 Federico Demarco\n交關別他貢獻詞表、權重咾啥个人\n\n還有在許箇𡍲个儂\n交所有歡喜上海閑話个人\n\nTikkun Olam \u{2721}\u{FE0E}"))
-                    .font(.subheadline)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.top, 16)
             }
         }
         .navigationTitle(t("搭界信息"))

@@ -83,7 +83,7 @@ public enum ReturnKeyKind: Hashable, Sendable {
 public protocol KeyFeedback {
     func keyDown(_ action: KeyAction)
     func keyRepeat(_ action: KeyAction)
-    /// 點選候選詞／推薦詞／詞典詞條／剪貼簿內容上屏（輕脆點觸震動＋清脆 1104 點擊音）。
+    /// 點選候選詞／詞典詞條／剪貼簿內容上屏（輕脆點觸震動＋清脆 1104 點擊音）。
     func candidateSelected()
     /// 展開面板、切換工具列／繁簡／關閉彈窗等輕量 UI 點擊。
     func uiTap()
@@ -373,8 +373,8 @@ public final class HapticKeyFeedback: KeyFeedback {
             rigidImpactGenerator.impactOccurred(intensity: max(0.55, 0.92 * factor))
             rigidImpactGenerator.prepare()
         case .heavyImpact:
-            rigidImpactGenerator.impactOccurred(intensity: max(0.68, 1.0 * factor))
-            rigidImpactGenerator.prepare()
+            heavyImpactGenerator.impactOccurred(intensity: max(0.68, 1.0 * factor))
+            heavyImpactGenerator.prepare()
         }
     }
 
@@ -396,61 +396,28 @@ public final class HapticKeyFeedback: KeyFeedback {
 }
 #endif
 
-/// 單顆鍵帽獨立觀察的按壓狀態：
-/// - 真機手指正常按壓（接觸時長 `>= 18ms`）於抬手瞬間 `0ms` 直接回彈熄滅，零計時器、零 `CADisplayLink`、零隱藏 `UIView`；
-/// - 僅在同幀極短促合成點擊（如觸控板輕拍 `< 18ms`）時短暫補滿 `18ms` 讓視覺閃現，且連打按下後續鍵時自動清理已顯示過的殘留狀態。
+/// 單顆鍵帽狀態（iOS 真機按壓視覺由 `KeyboardTouchSurfaceView` 原生 UIKit 圖層直接驅動，此模型僅供氣泡、下滑提示與非 UIKit 預覽同步）。
 @MainActor
 @Observable
 public final class KeyPressState {
     public var isPressed = false
     public var isFlickingDown = false
 
-    private static let minimumVisibleDuration: TimeInterval = 0.018
-
-    @ObservationIgnored private var pressedAt: TimeInterval = 0
-    @ObservationIgnored private var releasePending = false
-    @ObservationIgnored private var releaseTask: Task<Void, Never>?
-
     public init() {}
 
-    public func pressDown(at time: TimeInterval = ProcessInfo.processInfo.systemUptime) {
-        cancelPendingRelease()
-        pressedAt = time
+    public func pressDown(at _: TimeInterval = 0) {
         if !isPressed {
-            setPressed(true)
+            isPressed = true
         }
     }
 
-    public func releaseUp(at time: TimeInterval = ProcessInfo.processInfo.systemUptime) {
-        setFlickingDown(false)
-        guard isPressed else {
-            cancelPendingRelease()
-            return
+    public func releaseUp(at _: TimeInterval = 0) {
+        if isFlickingDown {
+            isFlickingDown = false
         }
-        let elapsed = time - pressedAt
-        if elapsed >= Self.minimumVisibleDuration {
-            cancelPendingRelease()
-            setPressed(false)
-            return
+        if isPressed {
+            isPressed = false
         }
-        releasePending = true
-        let remainingMs = max(1, Int(((Self.minimumVisibleDuration - max(0, elapsed)) * 1000).rounded(.up)))
-        releaseTask?.cancel()
-        releaseTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(remainingMs))
-            guard !Task.isCancelled, let self, self.releasePending else { return }
-            self.cancelPendingRelease()
-            if self.isPressed {
-                self.setPressed(false)
-            }
-        }
-    }
-
-    /// 連打按下新鍵時，若舊鍵已放開且按下至今已滿約 1 幀（`>= 10ms`），立即回彈熄滅以消除殘影；
-    /// 同毫秒極速雙擊（`< 10ms`）則保留其 `18ms` 閃現。
-    func releasePendingIfElapsed(at time: TimeInterval) {
-        guard releasePending, time - pressedAt >= 0.010 else { return }
-        clearImmediately()
     }
 
     public func setFlickingDown(_ flicking: Bool) {
@@ -463,25 +430,7 @@ public final class KeyPressState {
     }
 
     public func clearImmediately() {
-        cancelPendingRelease()
-        setFlickingDown(false)
-        if isPressed {
-            setPressed(false)
-        }
-    }
-
-    private func setPressed(_ pressed: Bool) {
-        var tx = Transaction()
-        tx.animation = nil
-        withTransaction(tx) {
-            isPressed = pressed
-        }
-    }
-
-    private func cancelPendingRelease() {
-        releasePending = false
-        releaseTask?.cancel()
-        releaseTask = nil
+        releaseUp()
     }
 }
 
@@ -489,6 +438,38 @@ public final class KeyPressState {
 public enum ToolbarPanel: Equatable, Sendable {
     case clipboard
     case dictionary
+    case emoji
+}
+
+/// 九鍵標點鍵（`，。?!`）四向十字滑動／長按十字引導浮層狀態。
+public struct T9FlickPopupState: Equatable, Sendable {
+    public enum Mode: Equatable, Sendable {
+        case cross
+        case directional(FlickDirection)
+    }
+
+    public let spec: FlickCrossSpec
+    public let row: Int
+    public let col: Int
+    public let visualMinX: CGFloat
+    public let visualWidth: CGFloat
+    public var mode: Mode
+
+    public init(
+        spec: FlickCrossSpec,
+        row: Int,
+        col: Int,
+        visualMinX: CGFloat,
+        visualWidth: CGFloat,
+        mode: Mode
+    ) {
+        self.spec = spec
+        self.row = row
+        self.col = col
+        self.visualMinX = visualMinX
+        self.visualWidth = visualWidth
+        self.mode = mode
+    }
 }
 
 /// 詞典「普通話反查」模式下，依用戶實際選字粒度生成的單個注音積木塊（上標上海話讀音、下排漢字）。
@@ -657,6 +638,7 @@ public final class KeyboardViewModel {
         flushPendingSpaceIfNeeded()
         flushPendingReturnIfNeeded()
         flushPendingVariantIfNeeded()
+        flushPendingFlickCrossIfNeeded()
         commitPendingPresses()
         feedback.keyDown(action)
         pendingVariantTap = (action, time)
@@ -680,6 +662,115 @@ public final class KeyboardViewModel {
             pendingVariantTap = nil
             commitPendingPresses()
             handle(tap.action)
+        }
+    }
+
+    public private(set) var t9FlickPopup: T9FlickPopupState? = nil
+
+    /// 按下九鍵三向／四向十字滑動鍵（標點鍵 `，。?!` 與字母鍵 `ABC`–`WXYZ`）：
+    /// - 短按抬起執行 `primaryAction`（如輸入九鍵數字或輸出 `，`）；
+    /// - 朝有效方向滑動輸出對應符號或英文字母並顯示方向氣泡，長按靜止顯示十字引導浮層。
+    public func beginFlickCrossKeyPress(
+        spec: FlickCrossSpec,
+        primaryAction: KeyAction,
+        row: Int,
+        col: Int,
+        visualMinX: CGFloat,
+        visualWidth: CGFloat,
+        time: Date = Date()
+    ) {
+        flushPendingSpaceIfNeeded()
+        flushPendingReturnIfNeeded()
+        flushPendingVariantIfNeeded()
+        flushPendingFlickCrossIfNeeded()
+        commitPendingPresses()
+        showsSecondaryMenu = false
+        feedback.keyDown(primaryAction)
+        if case .t9Key(let digit, _) = primaryAction {
+            prefetchIfComposingT9Digit(digit)
+        }
+        pendingFlickCrossTap = (spec, primaryAction, .center, visualMinX, visualWidth, row, col, time)
+        t9FlickPopup = nil
+    }
+
+    public func showFlickCrossGuide() {
+        guard let tap = pendingFlickCrossTap else { return }
+        if t9FlickPopup == nil {
+            t9FlickPopup = T9FlickPopupState(
+                spec: tap.spec,
+                row: tap.row,
+                col: tap.col,
+                visualMinX: tap.visualMinX,
+                visualWidth: tap.visualWidth,
+                mode: .cross
+            )
+            feedback.secondaryMenuOpened()
+        }
+    }
+
+    public func updateFlickCrossDirection(_ direction: FlickDirection, isLongPressed: Bool) {
+        guard var tap = pendingFlickCrossTap else { return }
+        let resolvedDir: FlickDirection = (direction != .center && tap.spec.symbol(for: direction) == nil) ? .center : direction
+        let changed = tap.direction != resolvedDir
+        tap.direction = resolvedDir
+        pendingFlickCrossTap = tap
+        if resolvedDir != .center {
+            t9FlickPopup = T9FlickPopupState(
+                spec: tap.spec,
+                row: tap.row,
+                col: tap.col,
+                visualMinX: tap.visualMinX,
+                visualWidth: tap.visualWidth,
+                mode: .directional(resolvedDir)
+            )
+            if changed {
+                feedback.secondaryMenuSelectionChanged()
+            }
+        } else if isLongPressed {
+            t9FlickPopup = T9FlickPopupState(
+                spec: tap.spec,
+                row: tap.row,
+                col: tap.col,
+                visualMinX: tap.visualMinX,
+                visualWidth: tap.visualWidth,
+                mode: .cross
+            )
+            if changed {
+                feedback.secondaryMenuSelectionChanged()
+            }
+        } else {
+            t9FlickPopup = nil
+        }
+    }
+
+    public func endFlickCrossKeyPress() {
+        t9FlickPopup = nil
+        commitPendingPresses()
+        if let tap = pendingFlickCrossTap {
+            pendingFlickCrossTap = nil
+            executeFlickCrossTap(spec: tap.spec, primaryAction: tap.primaryAction, direction: tap.direction)
+        }
+    }
+
+    public func cancelFlickCrossKeyPress() {
+        t9FlickPopup = nil
+        pendingFlickCrossTap = nil
+    }
+
+    private func flushPendingFlickCrossIfNeeded() {
+        t9FlickPopup = nil
+        if let tap = pendingFlickCrossTap {
+            pendingFlickCrossTap = nil
+            commitPendingPresses()
+            executeFlickCrossTap(spec: tap.spec, primaryAction: tap.primaryAction, direction: tap.direction)
+        }
+    }
+
+    private func executeFlickCrossTap(spec: FlickCrossSpec, primaryAction: KeyAction, direction: FlickDirection) {
+        if let symbol = spec.symbol(for: direction) {
+            handleFlickLiteral(symbol)
+        } else {
+            handle(primaryAction)
         }
     }
 
@@ -708,6 +799,15 @@ public final class KeyboardViewModel {
     public var showsPreeditInBar = false
     /// 按下字符鍵時的放大氣泡。iOS 27 系統鍵盤默認不顯示，這裡跟隨。
     public var showsKeyCallouts = false
+    /// 計算當前鍵盤狀態對應的精確容器高度（九鍵選讀音欄位於候選欄上方，組字時展開）。
+    public func preferredHeight(for baseTheme: NaviKeyboardTheme) -> CGFloat {
+        let activeTheme = usesT9Grid ? baseTheme.applyingT9CompactMetrics() : baseTheme
+        return activeTheme.height(
+            showingDictionaryPopup: activePanel == .dictionary,
+            isReverseLookup: isMandarinReverseLookup,
+            showingT9Syllables: showsT9SyllableBar
+        )
+    }
     public var skin: KeyboardSkinID = KeyboardSkinPreferences.activeSkin()
     public var layoutClass: KeyboardLayoutClass = .compact {
         didSet {
@@ -719,15 +819,37 @@ public final class KeyboardViewModel {
     public var letterLayout: LetterLayout = .qwerty {
         didSet {
             guard letterLayout != oldValue else { return }
+            clearAllKeyPressStates()
             syncEngineTypoPreferences()
         }
     }
-    /// 是否開啟增強糾錯（交界無形動態寬容區＋多詞音節格動態糾錯與分詞）。
+    /// 當前是否渲染緊湊九鍵（九宮格）鍵位網格（普通話反查下同樣保持九鍵；iPad 全寬、英文模式與常規詞典搜尋欄啟用時自動使用 26 鍵）。
+    public var usesT9Grid: Bool {
+        mode == .letters
+            && letterLayout == .t9
+            && !layoutClass.isPadFull
+            && !isEnglish
+            && !isInlineDictionarySearchActive
+            && activePanel != .clipboard
+            && activePanel != .emoji
+    }
+    /// 九鍵組字時是否於候選列正上方顯示橫向「選讀音列」（如 `mi  ni  m  n  o`，含普通話九鍵反查；組字全程保持開啟直至上屏或清空）。
+    public var showsT9SyllableBar: Bool {
+        usesT9Grid
+            && session.isComposing
+            && !showsKaomoji
+            && (activePanel == nil || isMandarinReverseLookup)
+    }
+    /// 是否開啟增強糾錯（交界無形動態寬容區＋多詞音節格動態糾錯與分詞；九鍵模式下停用）。
     public var enhancedTypoCorrection: Bool = (NaviSettingsStore.defaults.object(forKey: NaviSettingsKey.enhancedTypoCorrection) as? Bool) ?? true {
         didSet {
             guard enhancedTypoCorrection != oldValue else { return }
             syncEngineTypoPreferences()
         }
+    }
+    /// 當前佈局下實際生效的增強糾錯狀態（九鍵模式下固定為 `false`，保留用戶為 26 鍵存儲的設定值）。
+    public var effectiveEnhancedTypoCorrection: Bool {
+        enhancedTypoCorrection && letterLayout != .t9
     }
     /// 是否開啟空白鍵右側的「´」陰平聲調撳鈕。
     public var toneKeyEnabled: Bool = NaviSettingsStore.defaults.bool(forKey: NaviSettingsKey.toneKeyEnabled) {
@@ -760,6 +882,17 @@ public final class KeyboardViewModel {
     @ObservationIgnored private var pendingSpaceTapTime: Date?
     /// 已按下、尚未放開的帶變體符號鍵（如中文逗號 `，`），用於與雙指快打的字母鍵嚴格保持時間先後次序。
     @ObservationIgnored private var pendingVariantTap: (action: KeyAction, time: Date)?
+    /// 已按下、尚未放開的九鍵三向／四向十字滑動鍵（`，。?!` 與 `ABC`–`WXYZ`）。
+    @ObservationIgnored private var pendingFlickCrossTap: (
+        spec: FlickCrossSpec,
+        primaryAction: KeyAction,
+        direction: FlickDirection,
+        visualMinX: CGFloat,
+        visualWidth: CGFloat,
+        row: Int,
+        col: Int,
+        time: Date
+    )?
 
     public var clipboardStore: ClipboardHistoryStore { ClipboardHistoryStore.shared }
 
@@ -775,7 +908,7 @@ public final class KeyboardViewModel {
     #endif
     @ObservationIgnored public var onDismissKeyboard: (() -> Void)?
     @ObservationIgnored public var onOpenSettings: (() -> Void)?
-    /// 鍵盤需要改變高度時（推薦欄彈出／收起）由視圖回調，宿主據此更新高度約束。
+    /// 鍵盤需要改變高度時（九鍵選讀音欄或詞典彈窗變動）由視圖回調，宿主據此更新高度約束。
     @ObservationIgnored public var onPreferredHeightChange: ((CGFloat) -> Void)?
     @ObservationIgnored private var lastShiftTap: Date = .distantPast
     @ObservationIgnored private var pressStatesGrid: [[KeyPressState]] = (0..<4).map { _ in
@@ -934,7 +1067,7 @@ public final class KeyboardViewModel {
 
     private func syncEngineTypoPreferences() {
         let layout = letterLayout
-        let enhanced = enhancedTypoCorrection
+        let enhanced = effectiveEnhancedTypoCorrection
         let toneKey = toneKeyEnabled
         let strictTone = strictToneInput
         let reverseLookup = isMandarinReverseLookup
@@ -954,12 +1087,15 @@ public final class KeyboardViewModel {
         return pressStatesGrid[row][col]
     }
 
-    /// 點亮指定按鍵：已放開且已顯示過變暗幀的舊鍵立即回彈（消除連打殘影），同毫秒極速點擊則保留閃現。
-    public func setKeyPressed(row: Int, col: Int, at time: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+    /// 點亮指定按鍵（單一排他按下狀態，按下新鍵即清除其餘鍵位）。
+    public func setKeyPressed(row: Int, col: Int, at time: TimeInterval = 0) {
         guard row >= 0, row < pressStatesGrid.count, col >= 0, col < pressStatesGrid[row].count else { return }
         for r in pressStatesGrid.indices {
             for c in pressStatesGrid[r].indices where r != row || c != col {
-                pressStatesGrid[r][c].releasePendingIfElapsed(at: time)
+                let other = pressStatesGrid[r][c]
+                if other.isPressed || other.isFlickingDown {
+                    other.clearImmediately()
+                }
             }
         }
         pressStatesGrid[row][col].pressDown(at: time)
@@ -970,15 +1106,25 @@ public final class KeyboardViewModel {
         pressStatesGrid[row][col].setFlickingDown(isFlicking)
     }
 
-    public func setKeyReleased(row: Int, col: Int, at time: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+    public func setKeyReleased(row: Int, col: Int, at time: TimeInterval = 0) {
         guard row >= 0, row < pressStatesGrid.count, col >= 0, col < pressStatesGrid[row].count else { return }
         pressStatesGrid[row][col].releaseUp(at: time)
     }
 
     public func clearAllKeyPressStates() {
+        t9FlickPopup = nil
+        pendingFlickCrossTap = nil
         for row in pressStatesGrid {
             for state in row {
                 state.clearImmediately()
+            }
+        }
+    }
+
+    public func releaseAllNonPendingKeyPressStates(at time: TimeInterval = 0) {
+        for row in pressStatesGrid {
+            for state in row where state.isPressed || state.isFlickingDown {
+                state.releaseUp(at: time)
             }
         }
     }
@@ -990,6 +1136,8 @@ public final class KeyboardViewModel {
             letters: letterLayout,
             isEnglish: isEnglish,
             showsToneKey: showsToneKey,
+            isMandarinReverseLookup: isMandarinReverseLookup,
+            isInlineDictionarySearch: isInlineDictionarySearchActive,
             layoutClass: layoutClass
         )
     }
@@ -1019,10 +1167,15 @@ public final class KeyboardViewModel {
         longPressReturnForNewline && (returnKeyKind != .default || session.isComposing || isInlineDictionarySearchActive)
     }
 
-    /// 回車鍵是否使用系統藍色強調底色（當為 Search / Go / Send / Done 等動作或正在組字時）。
+    /// 回車鍵是否使用系統藍色強調底色：
+    /// - 對齊 iOS 原生九鍵視覺：九鍵模式下「確認」維持與一般鍵帽一致的通透底色，僅在 Search / Go / Send / Done 等明確宿主動作時轉為強調色；
+    /// - 26 鍵模式下組字確認與宿主動作皆顯示強調色。
     public var isReturnKeyProminent: Bool {
         if isInlineDictionarySearchActive {
             return false
+        }
+        if usesT9Grid {
+            return returnKeyKind.isProminent
         }
         return returnKeyKind.isProminent || session.isComposing
     }
@@ -1066,12 +1219,20 @@ public final class KeyboardViewModel {
         return pressBegan(action, touchSample: sample, time: time)
     }
 
+    private static func isDeferredInputAction(_ action: KeyAction) -> Bool {
+        switch action {
+        case .character, .t9Key: true
+        default: false
+        }
+    }
+
     @discardableResult
     func pressBegan(_ action: KeyAction, touchSample: KeyTouchSample?, time: Date = Date()) -> Int {
+        let isInputKey = Self.isDeferredInputAction(action)
         if let spaceTime = pendingSpaceTapTime {
-            if case .character = action, time < spaceTime {
-                // 雙指快打時前一字母觸點更早（time < spaceTime），但因同幀批次或邊緣延遲晚於空白鍵送達：
-                // 先補送該字母，再重新執行這顆空白鍵（組字中即選首選上屏，英文／大寫則維持待命於放開時補空白於字母之後）。
+            if isInputKey, time < spaceTime {
+                // 雙指快打時前一字母／九鍵觸點更早（time < spaceTime），但因同幀批次或邊緣延遲晚於空白鍵送達：
+                // 先補送該按鍵，再重新執行這顆空白鍵（組字中即選首選上屏，英文／大寫則維持待命於放開時補空白於字母之後）。
                 pendingSpaceTapTime = nil
                 pressCounter &+= 1
                 feedback.keyDown(action)
@@ -1087,7 +1248,7 @@ public final class KeyboardViewModel {
             flushPendingSpaceIfNeeded()
         }
         if let returnTime = pendingReturnTapTime {
-            if case .character = action, time < returnTime {
+            if isInputKey, time < returnTime {
                 pendingReturnTapTime = nil
                 pressCounter &+= 1
                 feedback.keyDown(action)
@@ -1099,7 +1260,7 @@ public final class KeyboardViewModel {
             flushPendingReturnIfNeeded()
         }
         if let variant = pendingVariantTap {
-            if case .character = action, time < variant.time {
+            if isInputKey, time < variant.time {
                 pressCounter &+= 1
                 feedback.keyDown(action)
                 commitPendingPresses()
@@ -1108,12 +1269,26 @@ public final class KeyboardViewModel {
             }
             flushPendingVariantIfNeeded()
         }
+        if let flickCross = pendingFlickCrossTap {
+            if isInputKey, time < flickCross.time {
+                pressCounter &+= 1
+                feedback.keyDown(action)
+                commitPendingPresses()
+                handle(action, touchSample: touchSample)
+                return pressCounter
+            }
+            flushPendingFlickCrossIfNeeded()
+        }
         pressCounter &+= 1
         feedback.keyDown(action)
-        if case .character(let c) = action {
+        if isInputKey {
             if pendingPresses.isEmpty {
                 pendingPresses.append((pressCounter, action, touchSample, time))
-                prefetchIfComposingLetter(c, touchSample: touchSample)
+                if case .character(let c) = action {
+                    prefetchIfComposingLetter(c, touchSample: touchSample)
+                } else if case .t9Key(let digit, _) = action {
+                    prefetchIfComposingT9Digit(digit)
+                }
             } else {
                 var due = pendingPresses + [(pressCounter, action, touchSample, time)]
                 due.sort { $0.time == $1.time ? $0.token < $1.token : $0.time < $1.time }
@@ -1134,6 +1309,12 @@ public final class KeyboardViewModel {
         }
     }
 
+    private func prefetchIfComposingT9Digit(_ digit: String) {
+        if usesT9Grid, digit.count == 1, let ch = digit.first, ("2"..."9").contains(ch) {
+            session.prefetchLookup(appending: digit, touchSample: nil)
+        }
+    }
+
     private func commitCharacterPresses(_ due: [(token: Int, action: KeyAction, touchSample: KeyTouchSample?, time: Date)]) {
         guard !due.isEmpty else { return }
         if due.count > 1,
@@ -1143,6 +1324,26 @@ public final class KeyboardViewModel {
            !isEnglish,
            mode == .letters,
            shift == .off {
+            var t9Batch: [String] = []
+            var allT9 = true
+            for press in due {
+                if case .t9Key(let digit, _) = press.action,
+                   digit.count == 1,
+                   let ch = digit.first,
+                   ("2"..."9").contains(ch) {
+                    t9Batch.append(digit)
+                } else {
+                    allT9 = false
+                    break
+                }
+            }
+            if allT9 {
+                showsSecondaryMenu = false
+                session.typeT9DigitBatch(t9Batch)
+                if !session.isComposing { isCandidatePanelExpanded = false }
+                return
+            }
+
             var batch: [(character: String, touchSample: KeyTouchSample?)] = []
             batch.reserveCapacity(due.count)
             var allSimple = true
@@ -1198,6 +1399,8 @@ public final class KeyboardViewModel {
         feedback.secondaryMenuSelectionChanged()
         if case .character(let c) = action {
             prefetchIfComposingLetter(c, touchSample: touchSample)
+        } else if case .t9Key(let digit, _) = action {
+            prefetchIfComposingT9Digit(digit)
         }
         return true
     }
@@ -1262,6 +1465,7 @@ public final class KeyboardViewModel {
         flushPendingSpaceIfNeeded()
         flushPendingReturnIfNeeded()
         flushPendingVariantIfNeeded()
+        flushPendingFlickCrossIfNeeded()
         commitPendingPresses()
         showsSecondaryMenu = false
         feedback.keyDown(.nextKeyboard)
@@ -1271,6 +1475,7 @@ public final class KeyboardViewModel {
     public func beginReturnPress(time: Date = Date()) {
         flushPendingSpaceIfNeeded()
         flushPendingVariantIfNeeded()
+        flushPendingFlickCrossIfNeeded()
         commitPendingPresses()
         feedback.keyDown(.returnKey)
         isForcingNewlineReturn = false
@@ -1314,17 +1519,22 @@ public final class KeyboardViewModel {
         }
     }
 
-    /// 按下空白鍵：若正在組字（或詞典面板中），立即上屏首選候選；否則先記錄觸點時間進入待命狀態，若長按或左右滑動則轉為游標觸控板模式，若直接放開則輸入空白。
-    public func beginSpacePress(time: Date = Date()) {
+    /// 按下空白鍵：若正在組字（或詞典面板中），立即上屏首選候選並回傳 `true`（本次按壓已完成選詞，靜止停留不再自動進入空白鍵觸控板模式）；
+    /// 否則先記錄觸點時間進入待命狀態並回傳 `false`，若長按或左右滑動則轉為游標觸控板模式，若直接放開則輸入空白。
+    @discardableResult
+    public func beginSpacePress(time: Date = Date()) -> Bool {
         flushPendingReturnIfNeeded()
         flushPendingVariantIfNeeded()
+        flushPendingFlickCrossIfNeeded()
         commitPendingPresses()
         feedback.keyDown(.space)
         if isInlineDictionarySearchActive || session.isComposing {
             pendingSpaceTapTime = nil
             handle(.space)
+            return true
         } else {
             pendingSpaceTapTime = time
+            return false
         }
     }
 
@@ -1408,7 +1618,7 @@ public final class KeyboardViewModel {
             handleDictionaryAction(action)
             return
         }
-        if activePanel == .clipboard {
+        if activePanel == .clipboard || (activePanel == .emoji && action != .delete && action != .emojiKeyboard) {
             activePanel = nil
         }
         if showsKaomoji { showsKaomoji = false }
@@ -1417,6 +1627,8 @@ public final class KeyboardViewModel {
             if session.isComposing { session.space() }
             session.clearPredictions()
             showsKaomoji = true
+        case .emojiKeyboard:
+            togglePanel(.emoji)
         case .character(let c):
             if isEnglish {
                 session.insertLiteral(mode == .letters && shift != .off ? c.uppercased() : c)
@@ -1427,6 +1639,38 @@ public final class KeyboardViewModel {
             } else {
                 session.type(c, touchSample: mode == .letters ? touchSample : nil)
             }
+        case .t9Key(let digit, _):
+            session.typeT9Digit(digit)
+        case .t9Separator:
+            if session.isComposing {
+                session.type("'")
+            }
+        case .t9SeparatorOrKaomoji:
+            if session.isComposing {
+                session.type("'")
+            } else {
+                session.clearPredictions()
+                showsKaomoji = true
+            }
+        case .t9SelectSyllable:
+            if session.isComposing && session.hasSyllableOptions {
+                session.toggleOrAdvanceSyllableSelection()
+            } else {
+                session.insertLiteral("。")
+            }
+        case .t9EnglishMode:
+            if session.isComposing { session.space() }
+            session.clearPredictions()
+            clearAllKeyPressStates()
+            shift = .off
+            isEnglish = true
+        case .exitEnglishMode:
+            session.clearPredictions()
+            clearAllKeyPressStates()
+            shift = .off
+            isEnglish = false
+        case .tallReturnBottom:
+            session.returnKey()
         case .shift:
             if isSeparatorKeyActive {
                 session.type("'")
@@ -1502,26 +1746,63 @@ public final class KeyboardViewModel {
                 clearAllKeyPressStates()
             }
             mode = newMode
-        case .kaomoji, .spacer:
+        case .emojiKeyboard:
+            togglePanel(.emoji)
+        case .kaomoji, .spacer, .t9Key, .t9Separator, .t9SeparatorOrKaomoji, .t9SelectSyllable, .t9EnglishMode, .exitEnglishMode, .tallReturnBottom:
             break
+        }
+    }
+
+    public func closeEmojiKeyboard() {
+        feedback.uiTap()
+        clearAllKeyPressStates()
+        if activePanel == .emoji {
+            var tx = Transaction()
+            tx.animation = nil
+            withTransaction(tx) {
+                activePanel = nil
+            }
         }
     }
 
     public func togglePanel(_ panel: ToolbarPanel) {
         feedback.uiTap()
+        showsSecondaryMenu = false
+        clearAllKeyPressStates()
         if activePanel == panel {
             if panel == .dictionary {
                 deactivateMandarinReverseLookup()
             }
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
-                activePanel = nil
+            if panel == .emoji {
+                var tx = Transaction()
+                tx.animation = nil
+                withTransaction(tx) {
+                    activePanel = nil
+                }
+            } else {
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                    activePanel = nil
+                }
             }
             return
         }
         if activePanel == .dictionary {
             deactivateMandarinReverseLookup()
         }
+        showsKaomoji = false
         isCandidatePanelExpanded = false
+        if panel == .emoji {
+            if session.isComposing {
+                session.space()
+            }
+            session.clearPredictions()
+            var tx = Transaction()
+            tx.animation = nil
+            withTransaction(tx) {
+                activePanel = .emoji
+            }
+            return
+        }
         if panel == .clipboard {
             ClipboardHistoryStore.shared.syncNow()
         } else {
@@ -1597,10 +1878,21 @@ public final class KeyboardViewModel {
         }
     }
 
+    public func selectSyllableOption(_ option: SyllableOption) {
+        flushPendingSpaceIfNeeded()
+        flushPendingReturnIfNeeded()
+        flushPendingVariantIfNeeded()
+        flushPendingFlickCrossIfNeeded()
+        commitPendingPresses()
+        feedback.candidateSelected()
+        session.selectSyllableOption(option)
+    }
+
     public func select(_ candidate: Candidate) {
         flushPendingSpaceIfNeeded()
         flushPendingReturnIfNeeded()
         flushPendingVariantIfNeeded()
+        flushPendingFlickCrossIfNeeded()
         commitPendingPresses()
         feedback.candidateSelected()
         if showsKaomoji {

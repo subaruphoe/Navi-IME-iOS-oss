@@ -13,105 +13,108 @@ public struct NaviKeyboardView: View {
     }
 
     private var showsDictionaryPopup: Bool { model.activePanel == .dictionary }
-    private var effectiveTheme: NaviKeyboardTheme {
+    private var showsT9Syllables: Bool { model.showsT9SyllableBar }
+    private var baseTheme: NaviKeyboardTheme {
         (theme.skinID == model.skin && theme.layoutClass == model.layoutClass)
             ? theme
             : .theme(for: model.skin, layoutClass: model.layoutClass)
     }
+    private var effectiveTheme: NaviKeyboardTheme {
+        model.usesT9Grid ? baseTheme.applyingT9CompactMetrics() : baseTheme
+    }
 
     public var body: some View {
+        let currentBaseTheme = baseTheme
         let activeTheme = effectiveTheme
+        let targetHeight = model.preferredHeight(for: currentBaseTheme)
+        let hasTopBars = model.activePanel != .emoji && showsT9Syllables
         VStack(spacing: 2) {
-            TopBar(model: model)
-                .zIndex(0)
+            if model.activePanel == .emoji {
+                EmojiKeyboardView(model: model)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .transaction { $0.animation = nil }
+            } else {
+                TopBar(model: model)
+                    .zIndex(0)
 
-            if showsDictionaryPopup {
-                DictionaryPopupView(model: model)
-                    .padding(.bottom, activeTheme.dictionaryPopupBottomPadding)
-                    .transition(
-                        .asymmetric(
-                            insertion: .opacity
-                                .combined(with: .scale(scale: 0.94, anchor: .top))
-                                .combined(with: .offset(y: -8)),
-                            removal: .opacity
-                                .combined(with: .scale(scale: 0.96, anchor: .top))
-                                .combined(with: .offset(y: -4))
+                if showsDictionaryPopup {
+                    DictionaryPopupView(model: model)
+                        .padding(.bottom, activeTheme.dictionaryPopupBottomPadding)
+                        .transition(
+                            .asymmetric(
+                                insertion: .opacity
+                                    .combined(with: .scale(scale: 0.94, anchor: .top))
+                                    .combined(with: .offset(y: -8)),
+                                removal: .opacity
+                                    .combined(with: .scale(scale: 0.96, anchor: .top))
+                                    .combined(with: .offset(y: -4))
+                            )
                         )
-                    )
-                    .zIndex(2)
-            }
-
-            ZStack {
-                if model.activePanel == .clipboard {
-                    ClipboardPanelView(model: model)
-                        .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
-                } else {
-                    KeyboardKeysView(model: model)
-                        .opacity(model.isCandidatePanelExpanded ? 0 : 1)
-                        .allowsHitTesting(!model.isCandidatePanelExpanded)
-                        .transaction { $0.animation = nil }
+                        .zIndex(2)
                 }
-            }
-            .overlay(alignment: .top) {
-                ZStack(alignment: .top) {
-                    if model.isCandidatePanelExpanded {
-                        CandidatePanel(model: model)
-                            .transition(.move(edge: .top))
+
+                ZStack {
+                    if model.activePanel == .clipboard {
+                        ClipboardPanelView(model: model)
+                            .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
+                    } else {
+                        // 展開候選面板時鍵位區不銷毀，只淡出並停止接收觸控：收起時無需重建整塊鍵盤
+                        KeyboardKeysView(model: model)
+                            .opacity(model.isCandidatePanelExpanded ? 0 : 1)
+                            .allowsHitTesting(!model.isCandidatePanelExpanded)
+                            // 開關詞典框時鍵位區直接移到新位置，不跟隨彈簧動畫：動畫期間觸控按最終位置判定、畫面卻仍在途中，會令按鍵錯位
+                            .transaction { $0.animation = nil }
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .clipped()
+                // 候選面板自頂向下鋪開；只裁切面板自身的容器，不影響首行按鍵向上彈出的放大氣泡或九鍵十字標點浮層
+                .overlay(alignment: .top) {
+                    ZStack(alignment: .top) {
+                        if model.isCandidatePanelExpanded {
+                            CandidatePanel(model: model)
+                                .transition(.move(edge: .top))
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .clipped()
+                }
+                .zIndex((model.showsSecondaryMenu || model.t9FlickPopup != nil) ? 3 : 1)
             }
-            .zIndex(1)
         }
         .animation(.spring(response: 0.28, dampingFraction: 0.85), value: model.activePanel)
-        .padding(.top, 7)
+        .padding(.top, model.activePanel == .emoji ? 2 : 7)
         .padding(.bottom, activeTheme.bottomPadding)
         .scrollEdgeEffectHidden()
         .environment(\.locale, Locale(identifier: model.uiScript.localeIdentifier))
+        // 高度由宿主約束決定；九鍵選讀音欄與詞典彈窗變動時直接更新高度。
         .frame(maxHeight: .infinity, alignment: .bottom)
+        .overlay(alignment: .top) {
+            if hasTopBars {
+                T9SyllableStripView(model: model)
+                    .transaction { $0.animation = nil }
+                    .padding(.top, 7)
+            }
+        }
         .background {
             if let boardBackground = activeTheme.boardBackground {
                 FeatheredSkinBackground(
                     color: boardBackground,
-                    topFeatherHeight: 24,
+                    topFeatherHeight: hasTopBars ? 28 : 24,
                     bottomFeatherHeight: 36
                 )
             }
         }
         .environment(\.naviKeyboardTheme, activeTheme)
-        .onChange(of: showsDictionaryPopup, initial: true) { _, showsDict in
-            model.onPreferredHeightChange?(activeTheme.height(
-                showingDictionaryPopup: showsDict,
-                isReverseLookup: model.isMandarinReverseLookup
-            ))
-        }
-        .onChange(of: model.isMandarinReverseLookup) { _, isReverse in
-            model.onPreferredHeightChange?(activeTheme.height(
-                showingDictionaryPopup: showsDictionaryPopup,
-                isReverseLookup: isReverse
-            ))
-        }
-        .onChange(of: model.skin) { _, newSkin in
-            let nextTheme = NaviKeyboardTheme.theme(for: newSkin, layoutClass: model.layoutClass)
-            model.onPreferredHeightChange?(nextTheme.height(
-                showingDictionaryPopup: showsDictionaryPopup,
-                isReverseLookup: model.isMandarinReverseLookup
-            ))
-        }
-        .onChange(of: model.layoutClass) { _, newClass in
-            let nextTheme = NaviKeyboardTheme.theme(for: model.skin, layoutClass: newClass)
-            model.onPreferredHeightChange?(nextTheme.height(
-                showingDictionaryPopup: showsDictionaryPopup,
-                isReverseLookup: model.isMandarinReverseLookup
-            ))
+        .onChange(of: targetHeight, initial: true) { _, nextHeight in
+            model.onPreferredHeightChange?(nextHeight)
         }
     }
 }
 
+/// 自訂皮膚底色：因 iOS 鍵盤擴展上下外框（頂部圓角帽沿與底部地球／聽寫列）由系統獨立繪製且不可越界覆寫，
+/// 自訂皮膚底部整體抬高 5pt（共 11pt 留白），並於頂部（24–28pt）與底部（36pt：從末列鍵帽後方提前起漸變、在底部 11pt 留白區柔和收尾至全透明）採用高密度餘弦平滑曲線融入系統 Liquid Glass 毛玻璃。
 private struct FeatheredSkinBackground: View {
     let color: Color
-    var topFeatherHeight: CGFloat = 24
+    var topFeatherHeight: CGFloat = 28
     var bottomFeatherHeight: CGFloat = 36
 
     private static let sampleCount = 16
@@ -141,6 +144,7 @@ private struct FeatheredSkinBackground: View {
             let h = max(proxy.size.height, 1)
             let topEnd = min(topFeatherHeight / h, 0.48)
             let bottomStart = max(1.0 - bottomFeatherHeight / h, 0.52)
+            // 直接以 LinearGradient 繪製帶透明度的底色（走原生 CAGradientLayer，不建 CALayer.mask 離屏點陣緩衝區，省下約 10MB 記憶體）
             LinearGradient(
                 stops: Self.gradientStops(color: color, topEnd: topEnd, bottomStart: bottomStart),
                 startPoint: .top,
@@ -152,7 +156,72 @@ private struct FeatheredSkinBackground: View {
     }
 }
 
+/// 九鍵組字期間獨立排在候選欄正上方的橫向「選讀音列」（對齊 iOS 原生九鍵樣式，如按 64 顯示 `mi  ni  ng  m  n  o`）：
+/// 點選任一讀音即鎖定首段拼音並自動插入 `'` 分隔符；配合左下角「選拼音」鍵可循環高亮並以「選定」空白鍵一鍵鎖定。
+struct T9SyllableStripView: View {
+    let model: KeyboardViewModel
+
+    @Environment(\.naviKeyboardTheme) private var theme
+
+    var body: some View {
+        let options = model.session.syllableOptions
+        let isSelecting = model.session.isSelectingSyllable
+        let highlightedIdx = model.session.highlightedSyllableIndex
+
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                HStack(spacing: 6) {
+                    ForEach(Array(options.enumerated()), id: \.element.id) { index, option in
+                        let isHighlighted = isSelecting && index == highlightedIdx
+                        Button {
+                            model.selectSyllableOption(option)
+                        } label: {
+                            Text(option.text)
+                                .font(.system(size: 16.5, weight: isHighlighted ? .semibold : .regular))
+                                .foregroundStyle(isHighlighted ? (theme.primaryCandidateTextColor ?? .primary) : .primary)
+                                .padding(.horizontal, 9)
+                                .frame(height: 24)
+                                .background {
+                                    if isHighlighted {
+                                        Capsule().fill(theme.capsuleFill)
+                                    } else {
+                                        Color.primary.opacity(0.001)
+                                    }
+                                }
+                                .overlay {
+                                    if isHighlighted, theme.capsuleBorderColor != .clear {
+                                        Capsule().strokeBorder(theme.capsuleBorderColor, lineWidth: 1)
+                                    }
+                                }
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .id(index)
+                        .accessibilityLabel("拼音：\(option.text)")
+                    }
+                }
+                .padding(.horizontal, theme.horizontalPadding + 4)
+            }
+            .scrollIndicators(.hidden)
+            .scrollEdgeEffectHidden()
+            .onChange(of: highlightedIdx) { _, newIdx in
+                guard isSelecting, newIdx < options.count else { return }
+                proxy.scrollTo(newIdx, anchor: .center)
+            }
+            .onChange(of: options.first?.id) { _, _ in
+                if !options.isEmpty {
+                    proxy.scrollTo(0, anchor: .leading)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: theme.t9SyllableBarHeight)
+        .background(Color.primary.opacity(0.001))
+    }
+}
+
 #if DEBUG
+/// 獨立可運行的鍵盤遊樂場：桌布 + 模擬輸入框 + 鍵盤。僅供 Xcode Previews 調試使用，不編入 Release 產物。
 struct NaviKeyboardPlayground: View {
     @State private var output: BufferTextOutput
     @State private var model: KeyboardViewModel
@@ -165,7 +234,7 @@ struct NaviKeyboardPlayground: View {
         let model = KeyboardViewModel(session: session)
         _output = State(initialValue: output)
         _model = State(initialValue: model)
-        _keyboardHeight = State(initialValue: NaviKeyboardTheme.standard.height())
+        _keyboardHeight = State(initialValue: model.preferredHeight(for: .standard))
     }
 
     public var body: some View {
@@ -198,10 +267,7 @@ struct NaviKeyboardPlayground: View {
                     }
                     .onAppear {
                         let currentTheme = NaviKeyboardTheme.theme(for: model.skin, layoutClass: model.layoutClass)
-                        keyboardHeight = currentTheme.height(
-                            showingDictionaryPopup: model.activePanel == .dictionary,
-                            isReverseLookup: model.isMandarinReverseLookup
-                        )
+                        keyboardHeight = model.preferredHeight(for: currentTheme)
                         model.onPreferredHeightChange = { height in
                             keyboardHeight = height
                         }
@@ -213,6 +279,7 @@ struct NaviKeyboardPlayground: View {
 }
 
 extension NaviKeyboardPlayground {
+    /// 正文 + 帶下劃線的暫定文字（模擬系統輸入框的 marked text）。
     @ViewBuilder
     fileprivate var playgroundText: some View {
         if output.text.isEmpty, output.markedText.isEmpty {
@@ -225,6 +292,7 @@ extension NaviKeyboardPlayground {
     }
 }
 
+/// 帶顏色層次的背景，讓玻璃折射效果可見。
 struct LiquidWallpaper: View {
     init() {}
 
@@ -246,6 +314,22 @@ struct LiquidWallpaper: View {
                 ]
             )
         }
+    }
+}
+
+#Preview("鍵盤遊樂場") {
+    NaviKeyboardPlayground()
+}
+
+#Preview("組字中") {
+    let output = BufferTextOutput()
+    let session = InputSession(engine: NaviLexiconData.makeEngine(options: EngineOptions()), output: output)
+    for c in "sanchi" { session.type(String(c)) }
+    let model = KeyboardViewModel(session: session)
+    return ZStack(alignment: .bottom) {
+        LiquidWallpaper().ignoresSafeArea()
+        NaviKeyboardView(model: model)
+            .frame(height: model.preferredHeight(for: .standard))
     }
 }
 #endif
