@@ -5,7 +5,7 @@
 
 設計原則：
   1. 與 26 鍵主詞庫 `navi.sqlite` 100% 獨立隔離（主詞庫語料權重零改動）；
-  2. 剔除普通話 11 萬條全表、`t2s`、`function_word` 等已在主引擎常駐的數據，
+  2. 剔除普通話 13 萬條全表、`t2s`、`function_word` 等已在主引擎常駐的數據，
      以 2-byte 音節字典 BLOB + 64-bit 無損整數 T9 鍵 `k_wugniu`（三套方案統一經執行期 `acceptableInputs` 映射至底層粗桶）
      + 2–5 字首字母簡拼 Partial Index（`k_init` / `k_init_qian`），將體積控制在 ~16MB；
   3. 完整支援三套拼音方案（吳語學堂、吳語協會式、錢乃榮方案）、自訂入聲韻尾、簡打與尖團／口音合流；
@@ -13,6 +13,8 @@
 
 用法：python3 Tools/lexicon/build_navi_t9.py
 """
+from __future__ import annotations
+
 import hashlib
 import os
 import sqlite3
@@ -22,8 +24,17 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wugniu_core as W  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-MAIN_DB = os.path.join(ROOT, "Sources", "NaviLexiconData", "Resources", "navi.sqlite")
-T9_DB_OUT = os.path.join(ROOT, "Sources", "NaviLexiconData", "Resources", "navi_t9.sqlite")
+_ANDROID_ASSETS = os.path.join(ROOT, "app", "src", "main", "assets")
+MAIN_DB = (
+    os.path.join(_ANDROID_ASSETS, "navi.sqlite")
+    if os.path.isdir(_ANDROID_ASSETS)
+    else os.path.join(ROOT, "Sources", "NaviLexiconData", "Resources", "navi.sqlite")
+)
+T9_DB_OUT = (
+    os.path.join(_ANDROID_ASSETS, "navi_t9.sqlite")
+    if os.path.isdir(_ANDROID_ASSETS)
+    else os.path.join(ROOT, "Sources", "NaviLexiconData", "Resources", "navi_t9.sqlite")
+)
 
 T9_TRANS = str.maketrans("abcdefghijklmnopqrstuvwxyz", "22233344455566677778889999")
 

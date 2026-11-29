@@ -72,7 +72,13 @@ Navi IME incorporates and builds upon lexical datasets, phonetic schemas, open-s
 - **Website**: http://thuocl.thunlp.org/
 - **Authors**: 清華大學自然語言處理與社會人文計算實驗室 (THUNLP — Tsinghua University Natural Language Processing and Computational Social Science Lab).
 - **Citation**: Han, S., Zhang, Y., Ma, Y., Tu, C., Guo, Z., Liu, Z., & Sun, M. (2016). *THUOCL: Tsinghua Open Chinese Lexicon*.
-- **Usage in Navi IME**: Optional downloadable domain vocabulary packs (`Data/domains/*.tsv`: IT/computing, business, law, medicine, historical/public figures, and religion).
+- **Usage in Navi IME**: Optional downloadable domain vocabulary packs (`Data/domains/*.tsv`: IT/computing, business, law, medicine, science & technology, historical/public figures, and religion).
+
+### 2.4 Rime Ice 霧凇拼音 (`iDvel/rime-ice`) & Wiktionary 維基詞典
+- **Repositories & Sources**:
+  - https://github.com/iDvel/rime-ice (**GPL-3.0**) — Author: iDvel and contributors
+  - https://en.wiktionary.org/ (**CC BY-SA 4.0**) — Wikimedia Foundation and Wiktionary contributors
+- **Usage in Navi IME**: Reference word lists for common Chinese four-character idioms (`Data/extra/idioms.tsv`), internet slang (`Data/domains/slang.tsv`), linguistics terminology (`Data/domains/linguistics.tsv`), and Wu Chinese alternative character spellings (`Data/extra/lexical_variants.tsv`), phonologically mapped and verified against Shanghainese readings.
 
 ---
 

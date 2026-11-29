@@ -147,9 +147,6 @@ tag	category	text	rank	alt_readings	source
 {gha li gheq}		何裏個	0	a li gheq	attested
 {gha li gheq}		阿里個	1	a li gheq	ai
 {gha li gheq}		嚡裏個	2	a li gheq	attested
-{gha li gheq}		何裏个	3	a li gheq	ai
-{gha li gheq}		阿里个	4	a li gheq	ai
-{gha li gheq}		嚡裏个	5	a li gheq	ai
 {gha li taeq}		何裏𡍲	0	a li taeq	attested
 {gha li taeq}		阿里𡍲	1	a li taeq	attested
 {gha li taeq}		嚡裏𡍲	2	a li taeq	attested
@@ -178,3 +175,5 @@ tag	category	text	rank	alt_readings	source
 {peq yi}		畀伊	1		attested
 {fen}		朆	0		ai
 {tse}		哉	0		ai
+{ku}		過	0		user
+{leq}		了	6		user

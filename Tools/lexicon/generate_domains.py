@@ -78,6 +78,7 @@ def build_religion(essay):
         "沙門氏菌", "立法會", "先知先覺", "未卜先知", "菩薩蠻", "伊斯蘭堡", "彌勒縣",
         "彼得堡", "八仙桌", "基督城", "衛道士", "大衛艾登堡", "大衛營", "大衛營和約",
         "大衛營協定", "卡拉比拉", "漢摩拉比", "漢摩拉比法典", "亞伯拉罕林肯",
+        "陰陽怪氣", "陰陽人",
     }
 
     # 0. Preserve existing religion.tsv entries (e.g. Rime shushu_mysticism 1500-weight items)

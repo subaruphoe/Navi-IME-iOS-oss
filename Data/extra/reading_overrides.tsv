@@ -127,3 +127,40 @@ text	reading	action	weight	note
 染發		drop_word		審核：上游「染髮」簡轉繁誤轉錯字，整詞刪除
 染不着顏色		drop_word		審核：rime-pred 普通話短語雜訊，整詞刪除
 染干		drop_word		審核：rime-pred 簡轉繁殘片，整詞刪除
+革頻道		drop_word		審核：zaonhe 誤植詞條（疑為「搿頻道」），整詞刪除
+整句輸入了		drop_word		審核：zaonhe/yahwe 輸入法測試殘留句，整詞刪除
+淮語吧		drop_word		審核：zaonhe/yahwe 百度貼吧名稱殘留，整詞刪除
+本吧		drop_word		審核：zaonhe 百度貼吧用語殘留，整詞刪除
+呢稱		drop_word		審核：zaonhe「暱稱」錯別字詞條，整詞刪除
+生光的滑		drop_word		審核：zaonhe「生光滴滑」誤植詞條，整詞刪除
+懷疑伊呢		drop_word		審核：zaonhe 碎裂口語殘句，整詞刪除
+電腦個問題		drop_word		審核：zaonhe 論壇碎裂短語，整詞刪除
+個	gheq	prefer		「個」作量詞／指示／領屬助詞一律讀 gheq
+個	ku	demote	15	文讀 ku 僅見於「個人／個別／個性／個體／個案」等少數書面複合詞
+女個淮		drop_word		審核：zaonhe 混入江淮官話貼吧語氣詞殘片，整詞刪除
+好個懷		drop_word		審核：zaonhe 混入江淮官話貼吧語氣詞殘片，整詞刪除
+對個淮		drop_word		審核：zaonhe 混入江淮官話貼吧語氣詞殘片，整詞刪除
+是個淮		drop_word		審核：zaonhe 混入江淮官話貼吧語氣詞殘片，整詞刪除
+曉得個懷		drop_word		審核：zaonhe 混入江淮官話貼吧語氣詞殘片，整詞刪除
+中間	tson kae	drop		審核：保留 tson cie
+纔行	ze ghan	drop		審核：保留 ze yin
+纔行	ze ghaon	drop		審核：保留 ze yin
+合算	gheq soe	drop		wuphin 誤取文讀 gheq；滬語僅讀 keq soe / kaq soe
+戇大	gaon da	drop		wuphin 誤取文讀 da；滬語唯一讀音 gaon du
+仔細	tse si	drop		wuphin 誤取仔=tse；保留 tsy si
+垃圾	laq si	drop		wuphin 誤拼；保留口語 la sí 與文讀 laq seq
+汏浴	da yuq	drop		統一保留滬語標準音 da yoq（對齊 extra/lexicon.tsv）
+汏浴間	da yuq kae	drop		統一保留滬語標準音 da yoq káe
+還潮	ghe zau	drop		wuphin 誤取還=ghe；保留 we zau
+鬼畜	ciu tshoq	drop		審核：網絡詞鬼畜僅取 kue，不取文讀 ciu
+鬼畜	ciu shioq	drop		審核：網絡詞鬼畜僅取 kue，不取文讀 ciu
+鬼畜	ciu shiuq	drop		審核：網絡詞鬼畜僅取 kue，不取文讀 ciu
+內鬼	ne ciu	drop		審核：內鬼取 ne kue，不取 ciu
+窮鬼套餐	jion ciu thau tshoe	drop		審核：窮鬼取 jion kue，不取 ciu
+聽覺語音學	thin kau gniu in ghoq	drop		排除「覺」之睏覺音 kau
+不明覺厲	peq min kau li	drop		排除「覺」之睏覺音 kau
+肥宅快樂水	vi zaq khua yaq sy	drop		「快樂」取 khua loq，排除音樂音 yaq
+言語行爲	yie gniu ghaon we	drop		「行爲」取 yin we，排除行業音 ghaon
+言語行爲	yie gniu ghan we	drop		「行爲」取 yin we，排除行走音 ghan
+進行體	tsin ghaon thi	drop		「進行」取 tsin yin，排除行業音 ghaon
+進行體	tsin ghan thi	drop		「進行」取 tsin yin，排除行走音 ghan

@@ -108,5 +108,6 @@ Navi 輸入法的音系規則、基礎字詞讀音、口語詞頻與混打語料
 - **[rime/rime-luna-pinyin](https://github.com/rime/rime-luna-pinyin)** & **[rime/rime-essay](https://github.com/rime/rime-essay)** — Rime 明月拼音與八股文基礎語料（`LGPL-3.0`）
 - **[BYVoid/OpenCC](https://github.com/BYVoid/OpenCC)** — 開放中文繁簡轉換詞表（`Apache-2.0`）
 - **[THUOCL 清華大學開放中文詞庫](http://thuocl.thunlp.org/)** — 專業領域拓展詞庫基礎詞表（清華大學自然語言處理與社會人文計算實驗室）
+- **[iDvel/rime-ice](https://github.com/iDvel/rime-ice)** & **[Wiktionary](https://en.wiktionary.org/)** — 常用四字成語、網絡熱詞、語言學術語及吳語實詞異寫校對參考（`GPL-3.0` / `CC BY-SA 4.0`）
 
 完整授權聲明與條款請參閱 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

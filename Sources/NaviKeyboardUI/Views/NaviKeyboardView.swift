@@ -94,6 +94,18 @@ public struct NaviKeyboardView: View {
                     .padding(.top, 7)
             }
         }
+        .overlay {
+            if let deleteMenu = model.candidateDeleteMenu {
+                CandidateDeleteMenuOverlay(
+                    menu: deleteMenu,
+                    script: model.uiScript,
+                    onDelete: { model.confirmDeleteUserMemoryCandidate() },
+                    onDismiss: { model.dismissCandidateDeleteMenu() }
+                )
+                .transition(.opacity.combined(with: .scale(scale: 0.92)))
+                .zIndex(20)
+            }
+        }
         .background {
             if let boardBackground = activeTheme.boardBackground {
                 FeatheredSkinBackground(
@@ -106,6 +118,75 @@ public struct NaviKeyboardView: View {
         .environment(\.naviKeyboardTheme, activeTheme)
         .onChange(of: targetHeight, initial: true) { _, nextHeight in
             model.onPreferredHeightChange?(nextHeight)
+        }
+    }
+}
+
+/// 長按候選列／候選面板中的用戶記憶詞時，自候選上方彈起的 Liquid Glass「刪脫」浮動按鈕。
+private struct CandidateDeleteMenuOverlay: View {
+    let menu: CandidateDeleteMenuState
+    let script: ScriptOutput
+    let onDelete: () -> Void
+    let onDismiss: () -> Void
+
+    @State private var isPoppedUp = false
+
+    private static let pillWidth: CGFloat = 94
+    private static let pillHeight: CGFloat = 36
+
+    var body: some View {
+        GeometryReader { proxy in
+            let rootGlobal = proxy.frame(in: .global)
+            let size = proxy.size
+            let localRect = menu.anchorGlobalRect.offsetBy(dx: -rootGlobal.minX, dy: -rootGlobal.minY)
+            let halfW = Self.pillWidth * 0.5
+            let halfH = Self.pillHeight * 0.5
+            let minX = min(12 + halfW, size.width * 0.5)
+            let maxX = max(minX, size.width - 12 - halfW)
+            let centerX = min(max(localRect.midX, minX), maxX)
+            // 優先自候選正上方彈起；僅在頂部毫無空間時退回正下方以免完全遮蓋目標詞。
+            let placesAbove = localRect.minY >= 24
+            let desiredY: CGFloat = placesAbove
+                ? max(2 + halfH, localRect.minY - 5 - halfH)
+                : localRect.maxY + 6 + halfH
+            let centerY = min(max(desiredY, 2 + halfH), max(2 + halfH, size.height - 8 - halfH))
+
+            ZStack(alignment: .topLeading) {
+                Color.primary.opacity(0.001)
+                    .contentShape(.rect)
+                    .onTapGesture {
+                        onDismiss()
+                    }
+
+                Button(role: .destructive) {
+                    onDelete()
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "trash")
+                            .font(.system(size: 13.5, weight: .semibold))
+                        Text(NaviI18n.text("刪脫", script: script))
+                            .font(.system(size: 15, weight: .semibold))
+                    }
+                    .foregroundStyle(.red)
+                    .padding(.horizontal, 14)
+                    .frame(minWidth: Self.pillWidth, minHeight: Self.pillHeight)
+                    .contentShape(.capsule)
+                }
+                .buttonStyle(.plain)
+                .glassEffect(.regular.interactive(), in: .capsule)
+                .scaleEffect(isPoppedUp ? 1.0 : 0.55, anchor: placesAbove ? .bottom : .top)
+                .offset(y: isPoppedUp ? 0 : (placesAbove ? 10 : -10))
+                .opacity(isPoppedUp ? 1.0 : 0.0)
+                .position(x: centerX, y: centerY)
+                .accessibilityLabel(NaviI18n.text("刪脫", script: script))
+            }
+            .frame(width: size.width, height: size.height)
+            .onAppear {
+                isPoppedUp = false
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
+                    isPoppedUp = true
+                }
+            }
         }
     }
 }

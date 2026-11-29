@@ -355,6 +355,7 @@ class BuiltDatabaseTests(unittest.TestCase):
         self.assertGreater(self.db.execute("SELECT COUNT(*) FROM entry WHERE source='rime'").fetchone()[0], 1000)
         self.assertGreater(self.db.execute("SELECT COUNT(*) FROM entry WHERE source='rime-pred'").fetchone()[0], 10000)
 
+
     def test_wuphin_phrases_and_map_are_not_penalized(self):
         # 相同詞頻與讀音權重下，wuphin-phrases / wuphin-map 不減分（0.0），高於一般 wuphin（-0.5 -> -500）
         s_word = B.score("測試詞", 50, "wuphin", {"測試詞": 1000}, {}, set())
@@ -405,13 +406,13 @@ class BuiltDatabaseTests(unittest.TestCase):
                          "嘸沒勒", "記垃心裏", "傳畀儂", "畀人家", "好𠲎"):
             self.assertIsNone(row_for(obsolete), obsolete)
 
-        # 書面祈使「勿」（含並存「勿動／勿論」）、時間詞尾「昨日搭」、「𡢿指」、非方位「大衝浪」、專名譯名「以弗所／箇中／調撥」零誤傷
+        # 書面祈使「勿」（含並存「勿動／勿論」）、時間詞尾「昨日搭」、「𡢿指」、非方位「衝浪」、專名譯名「以弗所／箇中／調撥」零誤傷
         for preserved in ("勿擾", "請勿", "切勿", "勿忘", "勿動", "勿論", "少安勿躁",
                           "昨日搭", "前日子搭", "𡢿指", "悲哀", "搭車", "瞎七搭八", "嘮叨", "調撥"):
             r = row_for(preserved)
             self.assertIsNotNone(r, preserved)
             self.assertIsNone(r[2], preserved)
-        surf = row_for("大衝浪")
+        surf = row_for("衝浪")
         self.assertIsNotNone(surf)
         self.assertIsNone(surf[2])
         ephesus = row_for("以弗所")
@@ -493,6 +494,171 @@ class BuiltDatabaseTests(unittest.TestCase):
         for dropped in ("染發", "染不着顏色", "染干"):
             self.assertEqual(readings_for(dropped), [], dropped)
 
+    def test_wanxiao_equal_weights_gepindao_dropped_and_no_zero_one_weights(self):
+        # 1. 「玩笑」woe siau 與 we siau 權重與分數完全一致；「開玩笑」同步一致
+        wx = self.db.execute(
+            "SELECT reading, reading_weight, score FROM entry WHERE text = '玩笑' ORDER BY reading"
+        ).fetchall()
+        self.assertEqual([r[0] for r in wx], ["we siau", "woe siau"])
+        self.assertEqual(wx[0][1], 100)
+        self.assertEqual(wx[1][1], 100)
+        self.assertEqual(wx[0][2], wx[1][2])
+
+        kwx = self.db.execute(
+            "SELECT reading, reading_weight, score FROM entry WHERE text = '開玩笑' ORDER BY reading"
+        ).fetchall()
+        self.assertEqual([r[0] for r in kwx], ["khe we siau", "khe woe siau"])
+        self.assertEqual(kwx[0][1], 100)
+        self.assertEqual(kwx[1][1], 100)
+        self.assertEqual(kwx[0][2], kwx[1][2])
+
+        # 2. 「革頻道」已從詞庫刪除
+        self.assertIsNone(self.db.execute("SELECT 1 FROM entry WHERE text = '革頻道'").fetchone())
+
+        # 3. 詞庫無任何 0 或 1 權重；凡在多字詞出現過的單字讀音權重 >= 5
+        zero_or_one = self.db.execute("SELECT COUNT(*) FROM entry WHERE reading_weight <= 1").fetchone()[0]
+        self.assertEqual(zero_or_one, 0)
+        for ch, rdg in (("會", "kue"), ("單", "zoe"), ("若", "gnia"), ("假", "cia"), ("拉", "laq"), ("去", "chiu")):
+            row = self.db.execute(
+                "SELECT reading_weight FROM entry WHERE text = ? AND reading = ?", (ch, rdg)
+            ).fetchone()
+            self.assertIsNotNone(row, f"{ch} {rdg}")
+            self.assertGreaterEqual(row[0], 5, f"{ch} {rdg}")
+
+    def test_particle_leh_normalized_erhua_and_corpus_cleaned_and_essay_decomposed(self):
+        # 1. 單字「了」：liau 維持 100 主讀音，語助詞 leq (leh) 標記 fw_tag='{leq}' 且分數低於 {leq/laq} 首選 (14500)
+        liao_char = {
+            r[0]: (r[1], r[2], r[3])
+            for r in self.db.execute(
+                "SELECT reading, reading_weight, score, fw_tag FROM entry WHERE text = '了'"
+            ).fetchall()
+        }
+        self.assertIn("liau", liao_char)
+        self.assertIn("leq", liao_char)
+        self.assertEqual(liao_char["liau"][0], 100)
+        self.assertEqual(liao_char["leq"][2], "{leq}")
+        self.assertLess(liao_char["leq"][1], 14500)
+        self.assertGreater(liao_char["leq"][1], 12000)
+
+        guo_row = self.db.execute(
+            "SELECT reading_weight, score, fw_tag FROM entry WHERE text = '過' AND reading = 'ku'"
+        ).fetchone()
+        self.assertIsNotNone(guo_row)
+        self.assertEqual(guo_row[0], 100)
+        self.assertEqual(guo_row[2], "{ku}")
+        self.assertGreaterEqual(guo_row[1], 14500)
+
+        # 「個」單字 ku 降權至 15%，且所有「{數字}個／{指示詞}個／{動詞}個」絕不含 ku 讀音，僅「個人／個別／個性／個體」等保留 ku
+        ge_ku_char = self.db.execute(
+            "SELECT reading_weight FROM entry WHERE text = '個' AND reading = 'ku'"
+        ).fetchone()
+        self.assertEqual(ge_ku_char, (15,))
+        for clf_word in (
+            "一個", "二個", "兩個", "三個", "四個", "五個", "六個", "七個", "八個", "九個", "十個",
+            "半個", "幾個", "這個", "那個", "每個", "整個", "喫個", "去個", "買個", "做個", "每個人",
+        ):
+            rdgs = [r[0] for r in self.db.execute("SELECT reading FROM entry WHERE text = ?", (clf_word,)).fetchall()]
+            self.assertTrue(all("ku" not in r.split() for r in rdgs), f"{clf_word}: {rdgs}")
+        for lit_word, expected_rdg in (
+            ("個人", "ku gnin"),
+            ("個別", "ku biq"),
+            ("個性", "ku sin"),
+            ("個體", "ku thi"),
+            ("非居民個人", "fi ciu min ku gnin"),
+        ):
+            rdgs = [r[0] for r in self.db.execute("SELECT reading FROM entry WHERE text = ?", (lit_word,)).fetchall()]
+            self.assertIn(expected_rdg, rdgs, lit_word)
+
+        # {gha li gheq} 僅收量詞「個」（何裏個／阿里個／嚡裏個），不收助詞「个」系
+        ghali_gheq_forms = {
+            r[0]
+            for r in self.db.execute(
+                "SELECT DISTINCT text FROM entry WHERE fw_tag = '{gha li gheq}'"
+            ).fetchall()
+        }
+        self.assertEqual(ghali_gheq_forms, {"何裏個", "阿里個", "嚡裏個"})
+        for dropped_fw in ("何裏个", "阿里个", "嚡裏个"):
+            self.assertIsNone(
+                self.db.execute("SELECT 1 FROM entry WHERE text = ?", (dropped_fw,)).fetchone(),
+                dropped_fw,
+            )
+
+        # 2. 上游語助詞「了」全部改標 leq（協會式 leh），實詞／可能補語／狀態疊字嚴格保留 liau
+        for w, expected_rdg in (
+            ("到了", "tau leq"),
+            ("買了", "ma leq"),
+            ("做了", "tsu leq"),
+            ("好了", "hau leq"),
+            ("來了", "le leq"),
+            ("算了", "soe leq"),
+            ("爲了", "we leq"),
+            ("除了", "zyu leq"),
+        ):
+            rdgs = [r[0] for r in self.db.execute("SELECT reading FROM entry WHERE text = ?", (w,)).fetchall()]
+            self.assertIn(expected_rdg, rdgs, w)
+            self.assertTrue(all("liau" not in r.split() for r in rdgs), f"{w}: {rdgs}")
+
+        for w, expected_rdg in (
+            ("瞭解", "liau cia"),
+            ("不了解", "peq liau cia"),
+            ("了結", "liau ciq"),
+            ("未了", "vi liau"),
+            ("終了", "tson liau"),
+            ("知了", "tsy liau"),
+            ("秦吉了", "zin ciq liau"),
+            ("白了了", "baq liau liau"),
+            ("受不了", "zeu peq liau"),
+            ("用弗了", "yon veq liau"),
+        ):
+            rdgs = [r[0] for r in self.db.execute("SELECT reading FROM entry WHERE text = ?", (w,)).fetchall()]
+            self.assertIn(expected_rdg, rdgs, w)
+
+        # 3. 非吳語北方兒化（兒=er）與上游碎裂語料已剔除，吳語小稱（ng/gni）與詞彙 er 保留
+        for dropped in (
+            "事兒", "沒事兒", "點兒", "一點兒", "玩兒", "玩意兒", "一會兒", "蹦兒", "女孩兒", "這兒",
+            "整句輸入了", "淮語吧", "呢稱", "生光的滑", "懷疑伊呢", "電腦個問題",
+            "了游", "了戲", "很了", "最了", "日她", "一他", "句你", "說這", "的基礎上",
+        ):
+            self.assertIsNone(
+                self.db.execute("SELECT 1 FROM entry WHERE text = ?", (dropped,)).fetchone(),
+                dropped,
+            )
+        # 這兒 仍保留於 mandarin 反查與 suggestion 地道推薦觸發
+        self.assertIsNotNone(self.db.execute("SELECT 1 FROM mandarin WHERE text = '這兒'").fetchone())
+
+        for wu_dim, expected_rdg in (
+            ("小囡兒", "siau noe ng"),
+            ("貓兒頭生活", "mau gni deu sen weq"),
+            ("隔鑊頭飯兒", "kaq ghoq deu vae ng"),
+            ("扒兒手", "bo ng seu"),
+        ):
+            rdgs = [r[0] for r in self.db.execute("SELECT reading FROM entry WHERE text = ?", (wu_dim,)).fetchall()]
+            self.assertIn(expected_rdg, rdgs, wu_dim)
+            self.assertTrue(all("er" not in r.split() for r in rdgs), f"{wu_dim}: {rdgs}")
+
+        for kept_er in ("兒子", "女兒", "兒童", "嬰兒", "幼兒園", "兒科", "正兒八經"):
+            self.assertIsNotNone(
+                self.db.execute("SELECT 1 FROM entry WHERE text = ?", (kept_er,)).fetchone(),
+                kept_er,
+            )
+
+        # 4. 可拆解 2+2 essay 四字詞（如「一定程度」「一段時間」「有關部門」「這個問題」「工作人員」「主要原因」「生活水平」）不再冗餘佔用 entry；
+        #    而帶專業領域標籤者（如「解決方案」屬 computing,business）保留以完整匯出領域詞包
+        for decomposed in ("一定程度", "一段時間", "有關部門", "這個問題", "工作人員", "主要原因", "生活水平"):
+            self.assertIsNone(
+                self.db.execute("SELECT 1 FROM entry WHERE text = ?", (decomposed,)).fetchone(),
+                decomposed,
+            )
+        self.assertEqual(
+            self.db.execute("SELECT domain FROM entry WHERE text = '解決方案'").fetchone()[0],
+            "computing,business",
+        )
+        for fixed_kept in ("有限公司", "中華民族", "改革開放", "不可思議"):
+            self.assertIsNotNone(
+                self.db.execute("SELECT 1 FROM entry WHERE text = ?", (fixed_kept,)).fetchone(),
+                fixed_kept,
+            )
+
     def test_sonorant_devoicing_and_gnie_restored(self):
         # 全庫不應再殘留 yahwe 誤轉的 nie 音節
         bad_nie = self.db.execute(
@@ -529,6 +695,42 @@ class BuiltDatabaseTests(unittest.TestCase):
         self.assertEqual(rows_for("爾")["n"], 0)
         self.assertEqual(rows_for("姆")["m"], 65537)
         self.assertEqual(rows_for("嘸")["m"], 0)
+
+    def test_mianban_st_preservation_and_non_censoring_cleanup(self):
+        # 1. 「麪」已全部正規化為「麵」，且「面板」未被吞併，與「麵板」皆可用 miepae / mipe 查得；
+        #    「冷面」已併入「冷麵」，「克制」已併入「剋制」，「不准／不準」與「卷子／捲子」各留獨立詞條
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM entry WHERE text LIKE '%麪%'").fetchone()[0], 0)
+        for w in ("面板", "麵板", "冷麵", "剋制", "不准", "不準", "卷子", "捲子", "歌后", "才能"):
+            self.assertIsNotNone(self.db.execute("SELECT 1 FROM entry WHERE text = ?", (w,)).fetchone(), w)
+        for merged_simp in ("冷面", "克制", "蛋卷"):
+            self.assertIsNone(self.db.execute("SELECT 1 FROM entry WHERE text = ?", (merged_simp,)).fetchone(), merged_simp)
+        mianban_r = [r[0] for r in self.db.execute("SELECT reading FROM entry WHERE text = '面板'").fetchall()]
+        self.assertIn("mie pae", mianban_r)
+
+        # 2. 實詞異寫組（[keq_soe] 合算/佮算/格算）帶 [...] fw_tag 且只含正確讀音、同時不寫入 function_word 虛詞表
+        for w in ("合算", "佮算", "格算"):
+            tags = {r[0] for r in self.db.execute("SELECT fw_tag FROM entry WHERE text = ?", (w,)).fetchall()}
+            self.assertIn("[keq_soe]", tags, w)
+            rdgs = {r[0] for r in self.db.execute("SELECT reading FROM entry WHERE text = ?", (w,)).fetchall()}
+            self.assertEqual(rdgs, {"keq soe", "kaq soe"}, f"{w}: {rdgs}")
+        for w in ("戇大", "戇度", "戇徒"):
+            rdgs = {r[0] for r in self.db.execute("SELECT reading FROM entry WHERE text = ?", (w,)).fetchall()}
+            self.assertEqual(rdgs, {"gaon du"}, f"{w}: {rdgs}")
+        self.assertEqual(
+            {r[0] for r in self.db.execute("SELECT reading FROM entry WHERE text = '鬧猛'").fetchall()},
+            {"nau man"},
+        )
+        self.assertEqual(
+            {r[0] for r in self.db.execute("SELECT reading FROM entry WHERE text = '鬧忙'").fetchall()},
+            {"nau maon"},
+        )
+        self.assertIsNone(self.db.execute("SELECT 1 FROM function_word WHERE tag = '[keq_soe]'").fetchone())
+
+        # 3. 不做道德審查：保留基礎詞「支畜」「支那」，僅移除可拆組合、碎裂 *的 及論壇複合詞
+        for kept in ("支畜", "支那", "下載", "地址", "百度", "貼吧", "一的的"):
+            self.assertIsNotNone(self.db.execute("SELECT 1 FROM entry WHERE text = ?", (kept,)).fetchone(), kept)
+        for dropped in ("香港支畜", "台灣支畜", "中的", "最重要的", "要不的", "下載地址", "百度貼吧", "點擊率"):
+            self.assertIsNone(self.db.execute("SELECT 1 FROM entry WHERE text = ?", (dropped,)).fetchone(), dropped)
 
 
 if __name__ == "__main__":

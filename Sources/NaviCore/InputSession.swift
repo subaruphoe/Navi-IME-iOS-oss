@@ -676,8 +676,34 @@ public final class InputSession {
     /// 收起上屏後的聯想候選（切回工具列）。
     public func clearPredictions() {
         guard !isComposing else { return }
+        // 作廢尚未送達的上屏聯想，避免收起後又被背景結果重新填上
         invalidatePendingLookup()
         candidates = []
+    }
+
+    /// 長按候選詞彈出「刪脫」並確認：從用戶打字記憶移除該自組詞，並立即刷新當前候選列表。
+    public func deleteUserMemoryCandidate(_ candidate: Candidate) {
+        guard candidate.isUserMemory else { return }
+        lookupBox.clearPrefetch()
+        candidates.removeAll { $0.id == candidate.id }
+        if usesAsyncLookup {
+            let capturedInput = rawInput
+            let engine = self.engine
+            let box = lookupBox
+            engineQueue.async { [weak self] in
+                box.clearPrefetch()
+                _ = engine.removeUserMemoryCandidate(candidate)
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.isComposing, self.rawInput == capturedInput else { return }
+                    self.refresh()
+                }
+            }
+        } else {
+            _ = engine.removeUserMemoryCandidate(candidate)
+            if isComposing {
+                refresh()
+            }
+        }
     }
 
     /// 字元鍵按下瞬間（尚未抬起）預熱背景查詞快取：利用手指按下到抬起的 40–80ms 空檔提前在引擎佇列算好 `LookupResult` 並存入 `lookupBox`，

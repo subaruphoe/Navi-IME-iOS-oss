@@ -37,9 +37,14 @@ SRC = os.path.join(ROOT, "Data", "sources")
 EXTRA = os.path.join(ROOT, "Data", "extra")
 DOMAINS_DIR = os.path.join(ROOT, "Data", "domains")
 OUT_DIR = os.path.join(ROOT, "Data", "build")
-SQLITE_OUT = os.path.join(ROOT, "Sources", "NaviLexiconData", "Resources", "navi.sqlite")
+_ANDROID_ASSETS = os.path.join(ROOT, "app", "src", "main", "assets")
+SQLITE_OUT = (
+    os.path.join(_ANDROID_ASSETS, "navi.sqlite")
+    if os.path.isdir(_ANDROID_ASSETS)
+    else os.path.join(ROOT, "Sources", "NaviLexiconData", "Resources", "navi.sqlite")
+)
 
-DOMAIN_PACKS = ("religion", "names", "computing", "science_tech", "business", "law", "medicine")
+DOMAIN_PACKS = ("religion", "names", "computing", "science_tech", "business", "law", "medicine", "linguistics", "slang")
 
 ZAONHE_SRC = os.path.join(SRC, "wugniu", "wugniu_zaonhe_dic.yaml")
 # 上海老派單字表（吳飛得，2019）：取 -ae 韻與噝音 -yu 韻，用來還原來蘭、司書之別
@@ -68,16 +73,23 @@ def log(*a):
     print(*a, file=sys.stderr)
 
 
-# 詞表用字標準：傳承字「爲」「裏」（2026-11-08 用戶定）。上游源檔保持原樣，建庫時統一。
-VARIANT_NORMALIZE = str.maketrans({"為": "爲", "裡": "裏"})
+# 詞表用字標準：傳承字「爲」「裏」與統一異體字「麵」（2026-11-08/29 用戶定）。上游源檔保持原樣，建庫時統一。
+VARIANT_NORMALIZE = str.maketrans({"為": "爲", "裡": "裏", "麪": "麵"})
 
-# 上游語料常見簡轉繁誤轉修正（恢復正確繁體正字）
+# 上游語料常見簡轉繁誤轉修正（恢復正確繁體正字；保留「纔行」作吳語區分）
 OVERCONVERTED_WORD_FIXES = {
     "鹹卦": "咸卦",
     "郎鹹平": "郎咸平",
     "餘秋雨": "余秋雨",
     "天後": "天后",
     "後羿": "后羿",
+    "后妃": "后妃",
+    "後妃": "后妃",
+    "歌後": "歌后",
+    "武後": "武后",
+    "影後": "影后",
+    "王後": "王后",
+    "皇後": "皇后",
     "老捨": "老舍",
     "丁醜": "丁丑",
     "周傑": "周杰",
@@ -98,23 +110,121 @@ OVERCONVERTED_WORD_FIXES = {
     "昇降": "升降",
     "昇序": "升序",
     "昇高": "升高",
+    "昇旗": "升旗",
+    "昇空": "升空",
+    "直昇": "直升",
+    "昇官": "升官",
+    "昇任": "升任",
+    "昇格": "升格",
+    "高昇": "高升",
+    "爬昇": "爬升",
+    "擢昇": "擢升",
+    "昇幅": "升幅",
+    "昇力": "升力",
+    "纔能": "才能",
+    "纔子": "才子",
+    "纔幹": "才幹",
+    "纔華": "才華",
+    "纔智": "才智",
+    "矇牛": "蒙牛",
+    "矇特卡洛法": "蒙特卡洛法",
+    "穀底": "谷底",
+    "山穀": "山谷",
+    "矽穀": "矽谷",
+    "天乾": "天干",
     "以勿所": "以弗所",
 }
 
-# 簡繁字形雖滿足 t2s(trad) == simp 但實際為不同詞義的獨立詞條，不可合併
+# 簡繁字形雖滿足 t2s(trad) == simp 但實際為不同詞義或標準詞形的獨立詞條，不可合併
 KEEP_DISTINCT_SIMP_WORDS = {
-    "下面", "光面", "水面", "生面", "面子",
-    "一出", "不干", "相干", "四周", "回合", "制服",
-    "天后", "后羿", "老舍", "丁丑", "周杰", "有云",
-    "居里", "克里", "八里", "巴厘", "余秋雨", "郎咸平", "咸卦",
-    "念佛", "念珠", "上升", "提升", "回升", "攀升", "急升", "升值", "升降", "升序", "升高",
+    "下面", "光面", "水面", "生面", "面子", "面板", "面盆",
+    "不出", "一出", "不干", "相干", "四周", "回合", "制服", "自制",
+    "不准", "准尉", "卷子", "才行",
+    "才能", "才子", "才幹", "才華", "才智",
+    "天后", "后羿", "后妃", "歌后", "武后", "影后", "王后", "皇后",
+    "老舍", "丁丑", "周杰", "有云",
+    "居里", "克里", "八里", "巴厘", "海里", "里根", "里氏", "里加",
+    "余秋雨", "郎咸平", "咸卦",
+    "蒙牛", "蒙特卡洛法", "谷底", "山谷", "矽谷", "天干",
+    "念佛", "念珠",
+    "上升", "提升", "回升", "攀升", "急升", "升值", "升降", "升序", "升高",
+    "升旗", "升空", "直升", "升官", "升任", "升格", "高升", "爬升", "擢升", "升幅", "升力",
+    "彩排", "搜集", "家私", "粽子", "席子", "厚朴", "抱朴",
+    "台山", "跟斗", "阿呆", "心酸", "注音",
 }
 
 NOISY_PREDICTED_SUBSTRS = ("也作", "又作", "亦作", "俗作", "回覆日期", "發表時間", "最後發表", "查看詳細")
 
+DECOMPOSABLE_COMPOUND_DROP = {
+    "香港支畜", "港支畜", "臺灣支畜", "台灣支畜", "台支畜",
+    "香港支那人", "香港支那豚", "香港支那族",
+    "臺灣支那人", "臺灣支那豚", "臺灣支那族",
+    "台灣支那人", "台灣支那豚", "台灣支那族",
+    "港支那", "台支那",
+}
+
+# essay 保留整條四字詞的成語／專名／固定制度詞白名單（即使兩半雙字詞存在亦不拆解）
+FIXED_4_ESSAY_KEEP = {
+    "有限公司", "中華民族", "中華人民", "人民銀行", "人民政府", "人民法院",
+    "改革開放", "社會主義", "資本主義", "共產主義", "中國特色", "一國兩制",
+    "高速公路", "知識產權", "人工智能", "虛擬現實", "電子商務", "搜索引擎",
+    "奧林匹克", "諾貝爾獎", "師範大學", "自由女神", "不好意思", "好不容易",
+    "無論如何", "與此同時", "總而言之", "換句話說", "不可思議", "莫名其妙",
+    "理所當然", "前所未有", "越來越多", "怎麼回事", "版權所有", "變形金剛",
+    "澳大利亞", "巴基斯坦", "摩托羅拉", "卡巴斯基",
+}
+
+ALLOWED_ESSAY_PARTICLE_WORDS = {
+    "目的", "標的", "有的", "是的", "真的", "好的", "對的", "別的",
+    "除了", "爲了", "為了", "算了", "好了", "對了", "來了", "有了", "出了", "看了", "完了", "罷了", "夠了", "錯了", "懂了", "醉了", "累了", "餓了",
+}
+
+BROKEN_ESSAY_EXACT = {
+    "但在", "但他", "但我", "但這", "但卻", "但由於", "而在", "並在", "並不是", "而不是", "不是很",
+    "這是一個", "不是一個", "又是一個", "這是一種", "每一個人", "有一個人", "愛一個人", "另一個人", "創建一個",
+    "這個人", "那個人", "幾個人", "兩個人", "每個人都", "很多人都", "世界上最",
+    "的基礎上", "的幫助下", "並不知道", "並不代表", "並不一定", "或者其他", "兩個方面", "三個方面", "三個代表",
+    "不會吧", "是呀", "時間到了", "是怎麼了", "找不到了", "又回來了", "想你了", "我哭了", "我走了", "我錯了",
+    "錢飛走了", "敗給你了", "死我了", "不用了謝謝", "侵犯了您", "打了個",
+}
+
+
+def is_broken_essay_phrase(word):
+    w = word.replace("為", "爲").replace("裡", "裏")
+    if len(w) >= 3 and len(set(w)) == 1:
+        return True
+    if w in BROKEN_ESSAY_EXACT:
+        return True
+    if w[0] in "的了着嗎呢吧呀哦喔嘞":
+        return True
+    if w[-1] in "的嗎呢吧呀哦喔嘞" and w not in ALLOWED_ESSAY_PARTICLE_WORDS:
+        return True
+    if len(w) == 4 and any(sub in w for sub in ("的是", "上的", "中的", "下的", "裏的", "到的", "出的", "來的", "去的")):
+        return True
+    return False
+
+
+def is_verbose_emoji_description(kw, essay):
+    """過濾 UnicodeEmojiCatalog 中純 CLDR 描述性短語（如『運球的男性』『氣餒的表情』『中白正方形』），保留真實詞彙。"""
+    norm = kw.replace("為", "爲").replace("裡", "裏")
+    if essay.get(kw, 0) > 0 or essay.get(norm, 0) > 0:
+        return False
+    if "的" in norm:
+        return True
+    if len(norm) >= 4 and norm.endswith(("標誌", "符號", "手勢", "表情", "箭嘴", "箭頭", "正方形", "三角形", "圓形", "音符", "胸像", "男性", "女性", "成人", "小孩")):
+        return True
+    if len(norm) >= 4 and norm.startswith(("向上", "向下", "向左", "向右", "中白", "中黑", "兩個", "三個", "白色", "紅色", "黑色", "藍色", "黃色", "綠色", "紫色", "橙色", "棕色")):
+        return True
+    return False
+
 
 def is_noisy_predicted_word(word):
-    if word in ("回覆日期", "發表時間", "最後發表", "查看詳細", "樓主"):
+    if word in (
+        "回覆日期", "發表時間", "最後發表", "查看詳細", "樓主",
+        "小小輸入法", "行列輸入法", "測試和材料協會", "照相打字", "照相打字機",
+        "下載地址", "百度貼吧", "請點擊", "發帖子", "發帖量",
+        "轉載自", "轉載稿", "點擊數", "點擊率",
+    ):
         return True
     if len(word) >= 4 and any(m in word for m in NOISY_PREDICTED_SUBSTRS):
         return True
@@ -297,7 +407,7 @@ def load_zaonhe():
             max_num = max((e["weight"] for e in entries if not e["pct"]), default=0.0)
             for e in entries:
                 if not e["pct"]:
-                    e["weight"] = max(1.0, float(round(e["weight"] / max_num * 100))) if max_num > 0 else 100.0
+                    e["weight"] = max(2.0, float(round(e["weight"] / max_num * 100))) if max_num > 0 else 100.0
                     e["pct"] = True
         for e in entries:
             e.pop("explicit", None)
@@ -465,16 +575,23 @@ def calibrate_char_weights(data, yahwe_syls):
                         e["weight"] = 40.0 if (ch == "拿" and syl == "ne") else 15.0
                 calibrated += 1
 
-        # 4. 復權上游單字被標為 0%、但在人工校對多字詞中實證高頻出現（>= 10 次）的常用構詞文白讀音
-        #    （如 染 gnie/nyie 50 次、問 men 42 次、言 yie 141 次、壯 tsaon 37 次、呆 nge 31 次、望 waon 27 次、月 gnioq/gniuq 19 次、況 khuaon 14 次）；
-        #    上限設為 75（低於 char_primary_readings 自由構詞閾值 80），既恢復單字查音與單字打字權重，又不影響既有合成詞默認音。
+        # 4. 復權上游單字低權重（0/1%）、但在人工校對多字詞中實證出現的構詞讀音：
+        #    - 高頻構詞音（>= 10 次，如 染 gnie/nyie、問 men、言 yie、壯 tsaon）：復權至 35–75（低於自由構詞閾值 80）；
+        #    - 中低頻構詞音（1–9 次，如 會 kue、單 zoe、若 gnia、假 cia、母 m）：至少給 5（5–28），確保候選可見。
         max_word_cnt = max((char_word_counts[ch].get(_cal_key(e["pron"]), 0) for e in entries), default=0)
+        positive_idx = {W.index_syllable(e["pron"]) for e in entries if e["weight"] > 1}
         for e in entries:
-            if e["weight"] == 0:
+            if e["weight"] < 5:
+                if e["weight"] == 0 and W.index_syllable(e["pron"]) in positive_idx:
+                    continue
                 cnt = char_word_counts[ch].get(_cal_key(e["pron"]), 0)
                 if cnt >= 10:
                     denom = max(max_word_cnt, cnt)
-                    e["weight"] = float(min(75, max(35, round(75 * cnt / denom))))
+                    e["weight"] = max(e["weight"], float(min(75, max(35, round(75 * cnt / denom)))))
+                elif cnt >= 5:
+                    e["weight"] = max(e["weight"], float(min(30, 10 + 2 * cnt)))
+                elif cnt >= 1:
+                    e["weight"] = max(e["weight"], float(min(12, 3 + 2 * cnt)))
         entries.sort(key=lambda e: -e["weight"])
     # 針對全 0% 單字（如「言」僅有一組條目或未進入多讀音 r100 分支）同樣按構詞實證復權
     for ch, entries in data.items():
@@ -485,8 +602,57 @@ def calibrate_char_weights(data, yahwe_syls):
                     cnt = char_word_counts[ch].get(_cal_key(e["pron"]), 0)
                     if cnt >= 5:
                         e["weight"] = 100.0 if cnt == max_word_cnt else float(min(75, max(35, round(75 * cnt / max_word_cnt))))
+                    elif cnt >= 1:
+                        e["weight"] = float(max(5, 3 + 2 * cnt))
+                entries.sort(key=lambda e: -e["weight"])
+            elif max_word_cnt >= 1:
+                for e in entries:
+                    cnt = char_word_counts[ch].get(_cal_key(e["pron"]), 0)
+                    if cnt >= 1:
+                        e["weight"] = 100.0 if cnt == max_word_cnt else 5.0
                 entries.sort(key=lambda e: -e["weight"])
     log(f"[calibrate] restored {restored_zero} stripped t1/t7 readings, demoted {demoted_yahwe} yahwe-0% readings, calibrated {calibrated} multi-reading chars")
+
+
+def enforce_minimum_reading_weights(data):
+    """避免詞庫出現 0/1 權重：
+    1. 只要某單字讀音在全庫任一多字詞（含 zaonhe/rime/wuphin/extra）中出現過，權重至少為 5；
+    2. 其餘獨立保留的罕用／古音異讀權重保底為 2（同音異調的 0% 影子行不抬升，以免干擾陰平純度判定）。"""
+    word_char_counts = collections.Counter()
+    for word, entries in data.items():
+        if len(word) >= 2:
+            for e in entries:
+                if e["weight"] <= 0:
+                    continue
+                syls = e["pron"].split(" ")
+                if len(syls) == len(word):
+                    for ch, s in zip(word, syls):
+                        word_char_counts[(ch, _cal_key(s))] += 1
+
+    boosted_word_attested = 0
+    floored_rare = 0
+    for word, entries in data.items():
+        if len(word) == 1:
+            pos_idx = {W.index_syllable(e["pron"]) for e in entries if e["weight"] >= 2}
+            for e in entries:
+                idx = W.index_syllable(e["pron"])
+                if e["weight"] == 0 and idx in pos_idx:
+                    continue
+                cnt = word_char_counts[(word, _cal_key(e["pron"]))]
+                if cnt >= 1 and e["weight"] < 5:
+                    e["weight"] = 5.0
+                    pos_idx.add(idx)
+                    boosted_word_attested += 1
+                elif e["weight"] < 2:
+                    e["weight"] = 2.0
+                    pos_idx.add(idx)
+                    floored_rare += 1
+        else:
+            for e in entries:
+                if 0 < e["weight"] < 2:
+                    e["weight"] = 2.0
+                    floored_rare += 1
+    log(f"[weight-floor] word-attested >=5: {boosted_word_attested}, rare >=2: {floored_rare}")
 
 
 def char_primary_readings(data, char, prefer_literary=False):
@@ -504,9 +670,16 @@ def char_primary_readings(data, char, prefer_literary=False):
     seen_keys = set()
     for p in primary:
         idx = W.index_syllable(p)
+        # 句末疑問助詞「否 = va」僅見於 {va} 語法助詞，不參與多字實詞與成語拼合
+        if char == "否" and idx == "va":
+            continue
         if idx not in seen_keys:
             seen_keys.add(idx)
             seen.append(p)
+    # 「系」在組詞時（如音系、語系、音系學、魂系）兼收 yi 與 shi 雙音
+    if char == "系" and "shi" not in seen_keys:
+        seen_keys.add("shi")
+        seen.append("shi")
     if prefer_literary and len(seen) > 1:
         lit = LITERARY_CHAR_PRIMARY.get(char)
         if lit:
@@ -860,8 +1033,8 @@ def predict_readings(data, word, prefer_literary=False, max_combos=6):
 
 
 def preset_vocabulary_words(essay):
-    """對應 Rime 的 use_preset_vocabulary: true：從 essay.txt 提取所有通用普通話與書面語詞彙，
-    確保用滬語輸入法也能完整打出所有普通話文本（如「你在做什麼」「什麼」「為什麼」「我們」「沒有」等）。"""
+    """對應 Rime 的 use_preset_vocabulary: true：從 essay.txt 提取通用普通話與書面語詞彙，
+    確保用滬語輸入法也能完整打出日常普通話文本。"""
     num_chars = set("〇一二三四五六七八九十百千萬億零")
     out = []
     seen = set()
@@ -878,7 +1051,7 @@ def preset_vocabulary_words(essay):
             seen.add(w)
             out.append(w)
 
-    # 1. 納入高頻普通話構句詞（代詞、疑問詞、常用動詞短語）
+    # 納入高頻普通話構句詞（代詞、疑問詞、常用動詞短語；北方兒化『這兒／那兒／哪兒』僅保留於 mandarin 反查推薦表，不混入吳語 entry）
     core_mandarin_words = [
         ("什麼", 295927), ("為什麼", 51755), ("做什麼", 18000), ("幹什麼", 18000),
         ("沒什麼", 25000), ("有什麼", 28000), ("怎麼", 173763), ("怎麼樣", 35000),
@@ -886,25 +1059,51 @@ def preset_vocabulary_words(essay):
         ("她們", 25000), ("它們", 20000), ("沒有", 326050), ("不要", 85000),
         ("這個", 254002), ("那個", 118070), ("哪個", 35000), ("這裡", 58154),
         ("這裏", 58154), ("那裡", 34029), ("那裏", 34029), ("哪裡", 38748),
-        ("哪裏", 38748), ("這兒", 12000), ("那兒", 12000), ("哪兒", 12000),
+        ("哪裏", 38748),
         ("這麼", 45000), ("那麼", 55000), ("因為", 122134), ("所以", 96797),
         ("但是", 106453), ("可是", 45000), ("如果", 155831), ("雖然", 44009),
         ("已經", 130561), ("現在", 246842), ("時候", 144150), ("東西", 77909),
         ("喜歡", 73564), ("知道", 145224), ("覺得", 84729), ("可以", 304894),
         ("應該", 98472), ("需要", 83596), ("告訴", 34519), ("不是", 120000),
     ]
+    for er_trig in ("這兒", "那兒", "哪兒"):
+        essay.setdefault(er_trig, 12000)
     for w, f in core_mandarin_words:
         if essay.get(w, 0) < f:
             essay[w] = f
         add_word(w)
 
-    # 3. 從 essay.txt 提取通用詞彙
+    # 2.5 納入常駐基礎語言學核心詞（免開領域包即可在吳拼與普通話下直出）與常駐常用成語表（Data/extra/idioms.tsv）
+    for core_ling in ("音系", "音素", "音位", "語素", "元音", "輔音", "聲母", "韻母", "清音", "濁音", "陰平", "陽平"):
+        essay[core_ling] = max(essay.get(core_ling, 0), 1500)
+        add_word(core_ling)
+
+    protected_idioms = set()
+    idioms_path = os.path.join(EXTRA, "idioms.tsv")
+    if os.path.exists(idioms_path):
+        for r in read_tsv(idioms_path):
+            iw = (r.get("text") or "").strip()
+            if not iw:
+                continue
+            try:
+                ifreq = int(r.get("freq") or 800)
+            except ValueError:
+                ifreq = 800
+            norm_iw = normalize_variants(iw)
+            essay[norm_iw] = max(essay.get(norm_iw, 0), ifreq)
+            sw_iw = iw.replace("爲", "為")
+            essay[sw_iw] = max(essay.get(sw_iw, 0), ifreq)
+            protected_idioms.add(norm_iw)
+            protected_idioms.add(sw_iw)
+            add_word(iw)
+
+    # 3. 從 essay.txt 提取通用詞彙（過濾跨界碎裂 n-gram，四字雙詞組合於 absorb_words 階段按既有雙字詞拆解）
     for w, f in list(essay.items()):
         n = len(w)
         if n < 2 or n > 4:
             continue
         min_f = 600 if n == 2 else 800
-        if f < min_f:
+        if f < min_f or is_broken_essay_phrase(w):
             continue
         add_word(w)
     # 納入全部 258 個 Unicode RGI 國家與地區旗幟的繁體名稱（含陸港澳台譯名），確保所有國旗皆可直接輸入觸發
@@ -952,7 +1151,20 @@ def preset_vocabulary_words(essay):
         essay.setdefault(place, 1800)
         out.append(place)
 
-    return out, set(unicode_flag_places)
+    # 自動納入 UnicodeEmojiCatalog.swift 中每個 Emoji 的真實名詞關鍵詞（跳過『運球的男性』『中白正方形』等冗長 CLDR 圖標描述短語）
+    emoji_catalog_path = os.path.join(ROOT, "Sources", "NaviCore", "UnicodeEmojiCatalog.swift")
+    if os.path.exists(emoji_catalog_path):
+        with open(emoji_catalog_path, encoding="utf-8") as f:
+            cat_src = f.read()
+        for m in re.finditer(r'keywords:\s*\[([^\]]+)\]', cat_src):
+            kws = re.findall(r'"([^"]+)"', m.group(1))
+            for kw in kws[:3]:
+                if 2 <= len(kw) <= 5 and all('\u4e00' <= c <= '\u9fff' for c in kw):
+                    if is_verbose_emoji_description(kw, essay):
+                        continue
+                    essay.setdefault(kw, 1200)
+                    out.append(kw)
+    return out, set(unicode_flag_places), protected_idioms
 
 
 def load_domains():
@@ -977,12 +1189,28 @@ def load_domains():
     return word_domains, domain_freqs
 
 
-def absorb_words(data, extra_words, preset_words=(), domain_words=(), word_domains=None, proper_places=()):
-    added = alts = skipped = 0
+def _has_known_word(data, w):
+    return bool(data.get(w) or data.get(normalize_variants(w)) or data.get(w.replace("爲", "為").replace("裏", "裡")))
+
+
+def _essay_word_freq(essay, w):
+    nw = normalize_variants(w)
+    sw = nw.replace("爲", "為").replace("裏", "裡")
+    return max(essay.get(w, 0), essay.get(nw, 0), essay.get(sw, 0))
+
+
+def absorb_words(data, extra_words, preset_words=(), domain_words=(), word_domains=None, proper_places=(), protected_idioms=(), essay=None):
+    added = alts = skipped = decomposed_4 = 0
     seen = set()
+    essay = essay or {}
+    # 先吸收 rime-pred 與 2–3 字 essay 詞，使全部雙字基礎詞先行就位，再判定非專名 4 字 essay 詞是否可由 2+2 語義引擎組合；
+    # domain_words 必須維持在最後，避免同時見於基礎 essay 的常用詞（如「方案」「部門」「時間」「觀音」「太極」「十字架」）被標為僅開啟領域才顯示的 domain 來源
+    preset_short = [w for w in preset_words if len(w.replace("爲", "為")) != 4]
+    preset_four = [w for w in preset_words if len(w.replace("爲", "為")) == 4]
     words = []
     words += [(w, "rime-pred") for w in extra_words]
-    words += [(w, "essay") for w in preset_words]
+    words += [(w, "essay") for w in preset_short]
+    words += [(w, "essay") for w in preset_four]
     words += [(w, "domain") for w in domain_words]
     multi_pron_mandarin_chars = set("什麼怎這那哪個們沒")
     for word, label in words:
@@ -1004,6 +1232,17 @@ def absorb_words(data, extra_words, preset_words=(), domain_words=(), word_domai
                         existing_keys.add(rk)
                         alts += 1
             continue
+        norm_w = normalize_variants(word)
+        if (label == "essay" and len(norm_w) == 4 and not prefer_lit
+                and norm_w not in FIXED_4_ESSAY_KEEP
+                and word not in protected_idioms and norm_w not in protected_idioms
+                and word not in proper_places and norm_w not in proper_places
+                and (not word_domains or (word not in word_domains and norm_w not in word_domains))):
+            p1, p2 = norm_w[:2], norm_w[2:]
+            if (_has_known_word(data, p1) and _has_known_word(data, p2)
+                    and _essay_word_freq(essay, p1) >= 1200 and _essay_word_freq(essay, p2) >= 1200):
+                decomposed_4 += 1
+                continue
         preds = predict_readings(data, word, prefer_literary=prefer_lit)
         if not preds:
             skipped += 1
@@ -1012,7 +1251,7 @@ def absorb_words(data, extra_words, preset_words=(), domain_words=(), word_domai
                       for pron, w in preds]
         added += 1
         alts += len(preds) - 1
-    log(f"[predict] {added} words got predicted readings ({alts} 文白 alternates), skipped {skipped}")
+    log(f"[predict] {added} words got predicted readings ({alts} 文白 alternates), decomposed_4={decomposed_4}, skipped {skipped}")
 
 
 # ---------------------------------------------------------------- 4.8 虛詞
@@ -1038,14 +1277,18 @@ def apply_function_words(data, pure_t1_map=None):
             for rd in readings
         ]
         entries = data.setdefault(text, [])
+        # 語助詞「了 (leh/leq)」保留主讀音 liau = 100，leq 設為 45（高於構詞保底 5、低於自由拼合閾值 80）
+        target_weight = 45.0 if (base_tag == "{leq}" and text == "了") else 100.0
         for rd in readings:
             key = reading_key(rd)
             ex = next((e for e in entries if reading_key(e["pron"]) == key), None)
             if not ex:
-                entries.append({"pron": rd, "weight": 100, "pct": True, "source": "fw"})
+                entries.append({"pron": rd, "weight": target_weight, "pct": True, "source": "fw"})
                 synthesized += 1
+            elif base_tag == "{leq}" and text == "了":
+                ex["weight"] = target_weight
             else:
-                ex["weight"] = max(ex["weight"], 100)
+                ex["weight"] = max(ex["weight"], target_weight)
             tagged[(text, key.replace(" ", ""))] = (base_tag, fw_rank)
         # 多字虛詞只表示這個虛詞：去掉預測出來的其他讀音（如 扗許 leq shiu），保留的人工讀音也一併標記
         if len(text) >= 2:
@@ -1059,18 +1302,84 @@ def apply_function_words(data, pure_t1_map=None):
     return ui_rows, tagged
 
 
+def apply_lexical_variants(data, meta, pure_t1_map=None):
+    """讀 Data/extra/lexical_variants.tsv：為非助詞滬語實詞異寫組（如 [keq_soe] 合算|佮算|格算）
+    補齊共用讀音或關聯既有近音（如 鬧忙 nau maon 與 鬧猛 nau man）並寫入 [...] 分組標記，不寫入 function_word 虛詞表。"""
+    pure_t1_map = pure_t1_map or {}
+    path = os.path.join(EXTRA, "lexical_variants.tsv")
+    if not os.path.exists(path):
+        return {}
+    rows = read_tsv(path)
+    lex_tagged = {}
+    synthesized = 0
+    for r in rows:
+        tag = normalize_variants((r.get("tag") or "").strip())
+        if not (tag.startswith("[") and tag.endswith("]")):
+            continue
+        variants = [normalize_variants(v.split("=", 1)[0].strip()) for v in (r.get("variants") or "").split("|") if v.strip()]
+        group_readings = [rd.strip() for rd in (r.get("readings") or "").split("|") if rd.strip()]
+        if not variants or not group_readings:
+            continue
+        variants = variants[:3]
+        for rank_idx, word in enumerate(variants):
+            if not word:
+                continue
+            entries = data.setdefault(word, [])
+            target_weight = 100.0 if rank_idx == 0 else max(90.0, 96.0 - rank_idx)
+            if len(group_readings) == 1:
+                rd = upgrade_word_pure_tone1(word, group_readings[0], pure_t1_map)
+                key = reading_key(rd)
+                target_fuzzy = "".join(W.fuzzy_syllable(s) for s in W.index_reading(rd))
+                ex_exact = next((e for e in entries if reading_key(e["pron"]) == key), None)
+                if ex_exact is not None:
+                    ex_exact["weight"] = max(ex_exact["weight"], target_weight)
+                    if W.yinping_mask(rd) and (ex_exact["source"] in SYNTHETIC_SOURCES or not W.yinping_mask(ex_exact["pron"])):
+                        ex_exact["pron"] = rd
+                        ex_exact["source"] = "extra"
+                    lex_tagged[(word, key.replace(" ", ""))] = (tag, rank_idx)
+                else:
+                    ex_fuzzy = next(
+                        (e for e in entries if "".join(W.fuzzy_syllable(s) for s in W.index_reading(e["pron"])) == target_fuzzy),
+                        None,
+                    )
+                    if ex_fuzzy is not None:
+                        ex_fuzzy["weight"] = max(ex_fuzzy["weight"], target_weight)
+                        fk_flat = reading_key(ex_fuzzy["pron"]).replace(" ", "")
+                        lex_tagged[(word, fk_flat)] = (tag, rank_idx)
+                    else:
+                        entries.append({"pron": rd, "weight": target_weight, "pct": True, "source": "extra"})
+                        synthesized += 1
+                        lex_tagged[(word, key.replace(" ", ""))] = (tag, rank_idx)
+            else:
+                for raw_rd in group_readings:
+                    rd = upgrade_word_pure_tone1(word, raw_rd, pure_t1_map)
+                    key = reading_key(rd)
+                    ex = next((e for e in entries if reading_key(e["pron"]) == key), None)
+                    if not ex:
+                        entries.append({"pron": rd, "weight": target_weight, "pct": True, "source": "extra"})
+                        synthesized += 1
+                    else:
+                        ex["weight"] = max(ex["weight"], target_weight)
+                        if W.yinping_mask(rd) and (ex["source"] in SYNTHETIC_SOURCES or not W.yinping_mask(ex["pron"])):
+                            ex["pron"] = rd
+                            ex["source"] = "extra"
+                    lex_tagged[(word, key.replace(" ", ""))] = (tag, rank_idx)
+    log(f"[lexical variants] {len({v[0] for v in lex_tagged.values()})} groups, {len(lex_tagged)} tagged entries, {synthesized} readings synthesized")
+    return lex_tagged
+
+
 def apply_manual(data):
     for key, rs in MANUAL_ENTRIES.items():
         data[key] = [{"pron": p, "weight": w, "pct": True, "source": "manual"} for p, w in rs]
 
 
 def normalize_weights(data):
-    """把非百分比權重（絕對頻次）按同詞內最高頻次歸一化為百分比（最高者為 100）。"""
+    """把非百分比權重（絕對頻次）按同詞內最高頻次歸一化為百分比（最高者為 100，次要讀音最低保底為 2）。"""
     for entries in data.values():
         max_num = max((e["weight"] for e in entries if not e["pct"]), default=0)
         for e in entries:
             if not e["pct"]:
-                e["weight"] = max(1, round(e["weight"] / max_num * 100)) if max_num > 0 else 100
+                e["weight"] = max(2, round(e["weight"] / max_num * 100)) if max_num > 0 else 100
                 e["pct"] = True
 
 
@@ -1096,6 +1405,7 @@ def read_tsv(path):
 def apply_extra(data, meta, yahwe_syls=None, pure_t1_map=None):
     pure_t1_map = pure_t1_map or {}
     n = 0
+    replaced_synthetic = set()
     for r in read_tsv(os.path.join(EXTRA, "lexicon.tsv")):
         word, pron = r["text"], r["reading"]
         if not word:
@@ -1106,18 +1416,25 @@ def apply_extra(data, meta, yahwe_syls=None, pure_t1_map=None):
         weight = float(r.get("weight") or 100)
         if word not in data and pron:
             data[word] = [{"pron": pron, "weight": weight, "pct": True, "source": "extra"}]
+            replaced_synthetic.add(word)
         elif word in data and pron:
+            synthetic_only = all(
+                e["source"] in ("wuphin", "wuphin-phrases", "wuphin-map", "rime-pred", "essay", "domain")
+                for e in data[word]
+            )
             rk = reading_key(pron)
             ex = next((e for e in data[word] if reading_key(e["pron"]) == rk), None)
-            if ex:
-                ex["weight"] = max(ex["weight"], weight)
-                if ex["source"] in ("wuphin", "wuphin-phrases", "wuphin-map", "rime-pred", "essay", "domain"):
-                    ex["source"] = "extra"
-            elif r.get("add_reading") == "1":
-                # 明確指定保留該人工讀音時，追加而非取代現有字詞的其他讀音。
-                data[word].append({"pron": pron, "weight": weight, "pct": True, "source": "extra"})
-            elif all(e["source"] in ("wuphin", "wuphin-phrases", "wuphin-map", "rime-pred", "essay", "domain") for e in data[word]):
+            if r.get("add_reading") != "1" and synthetic_only and word not in replaced_synthetic:
+                # 非 add_reading 的人工精校首條直接取代純合成預測讀音（如「耳濡目染」僅留 er zy moq zoe），同詞在 lexicon.tsv 的後續行照常追加
                 data[word] = [{"pron": pron, "weight": weight, "pct": True, "source": "extra"}]
+                replaced_synthetic.add(word)
+            elif ex:
+                ex["weight"] = max(ex["weight"], weight)
+                if ex["source"] in ("rime", "wuphin", "wuphin-phrases", "wuphin-map", "rime-pred", "essay", "domain"):
+                    ex["source"] = "extra"
+            elif r.get("add_reading") == "1" or word in replaced_synthetic:
+                # 明確指定保留該人工讀音，或同詞在 lexicon.tsv 多行並列定義（如「門檻精」雙讀）時，追加而非丟棄
+                data[word].append({"pron": pron, "weight": weight, "pct": True, "source": "extra"})
         m = meta.setdefault(word, {})
         for k in ("era", "register", "gloss"):
             if r.get(k):
@@ -1152,13 +1469,13 @@ def load_essay():
     return freq
 
 
-# ---------------------------------------------------------------- 10. 口語常用詞加權
+# ---------------------------------------------------------------- 10. wu_colloquial_boost
 def load_wu_boost_forms():
     boost_path = os.path.join(EXTRA, "wu_colloquial_boost.txt")
-    if not os.path.exists(boost_path):
-        return set()
-    with open(boost_path, encoding="utf-8") as f:
-        return {line.strip() for line in f if line.strip() and not line.startswith("#")}
+    if os.path.exists(boost_path):
+        with open(boost_path, encoding="utf-8") as f:
+            return {line.strip() for line in f if line.strip() and not line.startswith("#")}
+    return set()
 
 
 # ---------------------------------------------------------------- 9. mandarin
@@ -1329,7 +1646,316 @@ def is_locative_laon_entry(word, idx, tag, dom):
     return True
 
 
-# ---------------------------------------------------------------- 吳語口語正字法正規化
+# ---------------------------------------------------------------- 語料精調：語助詞「了」、非吳語兒化與碎裂語料清理
+# 實詞／可能補語／狀態疊字中真讀 liau 的「了」白名單
+LIAU_LEXICAL_EXACT = {
+    "了解", "不了解", "了結", "沒了結處", "了得", "還了得", "這還了得",
+    "了弗起", "了不起", "了弗得", "了不得", "可了不得", "了不成",
+    "了了", "不甚了了", "小時了了", "白了了", "面白了了", "光了了",
+    "了斷", "了事", "敷衍了事", "草草了事", "大不了事", "了事帕", "了事環",
+    "了當", "了當弗得", "了當不得", "沒了當", "脆快了當",
+    "直截了當", "直接了當", "直捷了當", "簡截了當",
+    "了卻", "了卻此生", "了清", "了案", "了願", "一了心願",
+    "了賬", "了帳", "了債", "了償", "了局", "弗了局", "不了之局",
+    "了無", "了無牽掛", "了無生趣", "了無新意", "了無生機", "了無罣礙", "無了無休",
+    "了悟", "了然", "一目了然", "了然不惑", "了手", "了收", "了畢", "了決", "了訖",
+    "了身達命", "了家了命", "了落", "沒了落", "了食肚",
+    "了方弗得", "了反弗得", "了番弗得", "了泛弗得",
+    "未了", "未了情", "未了因", "未了公案", "前緣未了",
+    "終了", "實行終了未遂", "公了", "私了", "官了", "自了",
+    "知了", "胡知了", "秦吉了", "明了", "明瞭", "末了", "臨了", "末末了", "好了歌",
+    "不了", "弗了", "大不了", "不了了之", "不了了當", "不了情", "不了漢",
+    "沒完沒了", "一了百了", "一了百當", "千了百當", "七了八當", "百了千當",
+    "一走了之", "一笑了之", "不是了處", "沒了期", "嘸了日",
+}
+
+BROKEN_LIAO_DROP = {
+    "了個", "了這", "了而", "了又", "了呀", "了它", "了嗎", "了錢", "了家",
+    "了些", "了兩", "了戲", "了游", "了吧", "了的", "了如", "了之",
+    "了一", "了新的", "了一場", "了去", "很了", "最了", "那了", "個了",
+    "哪了", "子了", "仔了", "我了", "他了", "一了", "死我了", "敗給你了", "錢飛走了",
+    "了緊", "了亮", "了勁", "了話", "了鳥", "了納", "了語", "了劣",
+    "不了了", "了得了", "學了個不留", "嚴了眼兒", "褶子了", "看終了",
+    "爲舍了", "爲奢了", "舍了", "奢了", "蘭了",
+}
+
+# wuphin 吳語小稱詞「兒」（原無注音被 LITERARY_CHAR_PRIMARY["兒"]="er" 誤拼為北方 er，修正為地道吳語小稱音 ng / gni）
+WU_DIMINUTIVE_ER_REWRITES = {
+    "小囡兒": "siau noe ng",
+    "外甥囡兒": "nga san noe ng",
+    "侄囡兒": "zeq noe ng",
+    "寄囡兒": "ci noe ng",
+    "娘囡兒": "gnian noe ng",
+    "小囝兒": "siau noe ng",
+    "小囝兒家": "siau noe ng ka",
+    "碎囝兒": "se noe ng",
+    "囝兒": "noe ng",
+    "兒子囡兒": "gni tsy noe ng",
+    "耳朵兒熱": "gni tu ng gniq",
+    "貓兒頭": "mau gni deu",
+    "貓兒頭生活": "mau gni deu sen weq",
+    "貓兒口中挖食": "mau gni kheu tson uaeq zeq",
+    "三腳貓兒": "sae ciaq mau gni",
+    "初出貓兒": "tshu tsheq mau gni",
+    "貓兒戲": "mau gni shi",
+    "髦兒戲": "mau gni shi",
+    "毛兒戲": "mau gni shi",
+    "長線放遠鷂兒": "zan sie faon yoe yau gni",
+    "磚兒能厚瓦兒能薄": "tsoe ng nen gheu ngo ng nen boq",
+    "隔鑊頭飯兒": "kaq ghoq deu vae ng",
+    "秤鉤兒打釘": "tshen keu ng tan tin",
+    "硫黃髮焠兒": "lieu waon faeq tshoe ng",
+    "扒兒手": "bo ng seu",
+    "茭兒菜": "kau ng tshe",
+    "帽兒光光": "mau ng kuaon kuaon",
+    "鞋兒腳手": "gha ng ciaq seu",
+    "兔兒不喫窠邊草": "thu gni peq chiq khu pie tshau",
+    "咬人狗兒不露齒": "ngau gnin keu gni peq lu tshy",
+}
+
+LEXICAL_ER_SUBSTRS = (
+    "兒童", "嬰兒", "幼兒", "胎兒", "小兒", "少兒", "新生兒", "早產兒", "低體重兒", "雙生兒",
+    "孤兒", "棄兒", "患兒", "病兒", "產兒", "育兒", "託兒", "托兒",
+    "兒子", "女兒", "兒女", "兒孫", "兒媳", "妻兒", "愛兒", "嬌兒", "寵兒",
+    "健兒", "男兒", "乞兒", "義兒", "侄兒", "姪兒", "孫兒", "麟兒", "佳兒", "癡兒", "痴兒",
+    "兒科", "兒歌", "兒戲", "兒時", "兒郎", "兒茶", "兒化", "兒馬", "兒臣", "兒皇帝",
+    "弄潮兒", "混血兒", "幸運兒", "模特兒", "正兒八經", "正兒巴緊", "吊兒郎當", "忒兒郎當",
+    "倒繃孩兒", "紅孩兒", "婉兒", "容祖兒", "艾薇兒", "香奈兒",
+    "伊兒汗", "塔塔兒", "奴兒干", "帖木兒", "莫臥兒", "蒙兀兒", "笛卡兒",
+)
+
+LEXICAL_ER_EXACT = {
+    "孩兒", "各兒各女", "生兒育女", "生兒", "養兒", "養兒防老", "養兒待老", "護兒窮",
+    "賣兒鬻女", "鬻兒賣女", "賣了兒子招女婿", "兒寬", "兒息", "和尚無兒孝子多", "黃髮兒齒",
+    "挖兒思", "豁兒思", "把都兒", "巴都兒", "八都兒",
+    "雪兒", "靈兒", "寶兒", "菲兒", "飛兒", "泳兒", "可兒",
+}
+
+BROKEN_BIGRAM_EXACT = {
+    "這說", "這晚", "那番", "於於", "於在", "是於", "間都", "窮又", "黨又", "特又", "現又", "纔又",
+    "時又", "上又", "下又", "們又", "又都", "又最", "又未", "解剛", "反更", "看更", "上更", "都更",
+    "能更", "更給", "更飯", "個很", "個最", "個不", "事不", "很不", "最不", "後不", "時不", "出不",
+    "萬不", "便不", "道不", "不阿", "風不", "素不", "慘不", "頗不", "會就", "能和", "說沒", "下就",
+    "能就", "沒個", "說與", "就大", "在無", "也找", "也及", "人或", "之也", "跟個", "人最", "其對",
+    "也搞", "會及", "但被", "將再", "們會", "下或", "也聽", "大但", "也分", "將讓", "也早", "家給",
+    "只到", "又發", "化和", "及大", "但比", "法也", "而叫", "從開", "長沒", "長對", "也受", "加被",
+    "日或", "並着", "都曾", "也變", "強對", "未對", "與女", "說誰", "將無", "也指", "也仍", "未與",
+    "未給", "前於", "也唱", "因被", "讓車", "將因", "或分", "還草", "曾把", "難被", "被稱", "把信",
+    "更老", "放於", "也必", "又象", "單被", "越將", "麼喝", "所無", "被佔", "從盤", "更見", "系於",
+    "又懂", "從南", "被調", "化及", "橫對", "被派", "對校", "催還", "屬和", "凡被", "而望", "往家",
+    "雖大", "影從", "又兼", "須於", "所教", "又訊", "於田", "於思", "也妨", "所惡", "也懈", "更綠",
+    "且因", "被訪", "更純", "肯於", "橫於", "更弱", "被阻", "更穩", "又燃", "越壞", "更嚴", "被噓",
+    "棄於", "雖長", "頻於", "因防", "賦於", "更移", "只搜", "慎於", "向豎", "越慘", "更醜", "越盛",
+    "更臻", "雖屬", "對弗", "而弗", "從弗", "但弗", "並弗", "雖弗", "弗的", "呢有", "有呢",
+    "呢呢", "呢衣", "呢料", "呢介", "嗎呼", "呀然", "吧吧", "曉得呢",
+    "個以", "個分", "個多", "個字", "個弗", "個是", "個有", "個系", "個網", "個錢", "個沒", "個嘿",
+}
+
+BROKEN_DE_EXACT = {
+    "人的", "說的", "南的", "般的", "大的", "長的", "下的", "間的", "夾的", "住的", "講的", "乾的",
+    "去的", "喝的", "斷的", "假的", "壞的", "紅的", "問的", "樂的", "叫的", "胖的", "破的", "肥的",
+    "剩的", "戴的", "查的", "圍的", "射的", "橫的", "玩的", "不的", "內的", "呆的", "夢的", "惡的",
+    "戲的", "淺的", "負的",
+    "中的", "要不的", "落不的", "最重要的", "最美的", "地下的", "倒水的", "手長的", "倒頭的", "什麼的", "肯分的", "呆呆的",
+}
+
+
+def is_lexical_liau_word(word):
+    if word == "了介":
+        return False
+    if word in LIAU_LEXICAL_EXACT:
+        return True
+    if "不了" in word or "得了" in word or "弗了" in word or "勿了" in word:
+        return True
+    return False
+
+
+def is_lexical_or_proper_er_word(word):
+    if word in ("女孩兒", "男孩兒", "小孩兒"):
+        return False
+    if word in LEXICAL_ER_EXACT:
+        return True
+    return any(sub in word for sub in LEXICAL_ER_SUBSTRS)
+
+
+def is_broken_corpus_ngram(word, essay):
+    if word in BROKEN_BIGRAM_EXACT or word in BROKEN_DE_EXACT or word in BROKEN_ESSAY_EXACT or word in DECOMPOSABLE_COMPOUND_DROP:
+        return True
+    if is_noisy_predicted_word(word):
+        return True
+    if len(word) == 2:
+        c0, c1 = word[0], word[1]
+        if c1 in "他她它你" and word not in {
+            "其他", "其它", "無他", "排他", "利他", "他媽", "迷你",
+            "愛你", "想你", "謝你", "請你", "幫你", "給你", "找你", "看你", "問你",
+        }:
+            return True
+        if c0 in "他她它" and _essay_word_freq(essay, word) == 0 and word not in {
+            "他們", "她們", "它們", "他人", "他鄉", "他日", "他國", "他處", "他山", "他年", "他姓", "他事",
+        }:
+            return True
+        if c1 == "這" and word not in {"在這"}:
+            return True
+        if word in {"下那", "無那", "說那", "從那"}:
+            return True
+        if c1 in "嗎呢" and word not in {
+            "幹嗎", "好嗎", "是嗎", "對嗎", "行嗎", "喇嘛", "嗎啡", "嗎哪",
+            "毛呢", "線呢", "花呢", "呢喃", "呢絨",
+        }:
+            return True
+        if c0 == "的" and word not in {"的確", "的當", "的士", "的哥", "的盧", "的皪"}:
+            return True
+        if c1 == "的" and _essay_word_freq(essay, word) <= 1 and word not in {
+            "目的", "標的", "有的", "是的", "真的", "好的", "對的", "別的",
+            "女的", "男的", "吃的", "穿的", "用的", "打的", "摩的", "兀的",
+        }:
+            return True
+    return False
+
+
+def is_strict_literary_ku_position(word, idx):
+    """『個』必讀文讀 ku 的書面詞素位置（如『個人／個別／個性／個體／個案／個股／非居民個人』）。"""
+    pair = word[idx:idx + 2]
+    if pair in {
+        "個別", "個性", "個體", "個案", "個例", "個股", "個稅",
+        "個展", "個唱", "個數", "個位", "個中", "個舊",
+    }:
+        return True
+    if pair == "個人":
+        if idx == 0:
+            return True
+        if word in {"非居民個人", "修行在個人", "獨自個人"} or word.endswith("居民個人"):
+            return True
+    return False
+
+
+def is_allowed_ku_position(word, idx):
+    """允許『個』保留 ku 讀音的位置；量詞（如所有『{數字}個』『{指示詞}個』『{動詞}個』）與領屬助詞一律禁止 ku。"""
+    if is_strict_literary_ku_position(word, idx):
+        return True
+    if word in {"個子", "個頭", "高個子", "矮個子", "大個子", "小個子", "各個", "逐個", "單個"}:
+        return True
+    if word.startswith("個個") and idx in (0, 1):
+        return True
+    return False
+
+
+def clean_and_normalize_corpus(data, meta, essay, word_domains):
+    """統一處理：
+    1. 上游所有語助詞／體助詞『了』標為 leq（協會式 leh），嚴格保留實詞／可能補語／狀態疊字之真 liau，並清除碎裂『了*』殘片；
+    2. 修正 wuphin 吳語小稱『兒』誤拼 er → ng/gni，並移除全部非吳語北方兒化詞（兒=er）；
+    3. 校準『個』文白讀音：清除『一個／七個／這個／喫個』等量詞／助詞誤標的 ku，並確保『個人／個體』等書面詞讀 ku；
+    4. 清除上游滑動視窗誤入的跨界碎裂語料與測試殘留詞。"""
+    liao_converted = liao_dropped = erhua_dropped = wu_er_rewritten = broken_dropped = ge_ku_fixed = 0
+
+    for word in list(data.keys()):
+        if len(word) < 2:
+            continue
+        in_domain = word in word_domains
+        if not in_domain:
+            if word in BROKEN_LIAO_DROP:
+                data.pop(word, None)
+                meta.pop(word, None)
+                liao_dropped += 1
+                continue
+            if is_broken_corpus_ngram(word, essay):
+                data.pop(word, None)
+                meta.pop(word, None)
+                broken_dropped += 1
+                continue
+
+        entries = data[word]
+
+        # 1. 吳語小稱詞「兒」修正與北方兒化（兒=er）過濾
+        if "兒" in word and not in_domain:
+            if word in WU_DIMINUTIVE_ER_REWRITES:
+                target_pron = WU_DIMINUTIVE_ER_REWRITES[word]
+                kept_non_er = [
+                    e for e in entries
+                    if not (len(e["pron"].split()) == len(word) and any(
+                        W.index_syllable(s) == "er" for ch, s in zip(word, e["pron"].split()) if ch == "兒"
+                    ))
+                ]
+                max_w = max((e["weight"] for e in entries), default=50.0)
+                src = entries[0]["source"] if entries else "wuphin"
+                _merge_normalized_entry(kept_non_er, {"pron": target_pron, "weight": max_w, "pct": True, "source": src})
+                data[word] = kept_non_er
+                entries = kept_non_er
+                wu_er_rewritten += 1
+            elif not is_lexical_or_proper_er_word(word):
+                filtered = []
+                for e in entries:
+                    syls = e["pron"].split(" ")
+                    if len(syls) == len(word) and any(
+                        W.index_syllable(s) == "er" for ch, s in zip(word, syls) if ch == "兒"
+                    ):
+                        continue
+                    filtered.append(e)
+                if len(filtered) != len(entries):
+                    if not filtered:
+                        data.pop(word, None)
+                        meta.pop(word, None)
+                        erhua_dropped += 1
+                        continue
+                    data[word] = filtered
+                    entries = filtered
+                    erhua_dropped += 1
+
+        # 2. 語助詞／體助詞「了」統一改標 leq（協會式 leh）
+        if "了" in word and not is_lexical_liau_word(word):
+            changed = False
+            merged = []
+            for e in entries:
+                syls = e["pron"].split(" ")
+                if len(syls) == len(word):
+                    new_syls = [
+                        "leq" if (ch == "了" and W.index_syllable(s) == "liau") else s
+                        for ch, s in zip(word, syls)
+                    ]
+                    if new_syls != syls:
+                        updated = dict(e)
+                        updated["pron"] = " ".join(new_syls)
+                        _merge_normalized_entry(merged, updated)
+                        changed = True
+                        continue
+                _merge_normalized_entry(merged, e)
+            if changed:
+                data[word] = merged
+                entries = merged
+                liao_converted += 1
+
+        # 3. 「個」文白讀音校準（量詞／助詞嚴禁讀 ku；書面「個人／個別／個性／個體／個案」強制讀 ku）
+        if "個" in word:
+            ge_changed = False
+            ge_merged = []
+            for e in entries:
+                syls = e["pron"].split(" ")
+                if len(syls) == len(word):
+                    new_syls = list(syls)
+                    for pos, (ch, s) in enumerate(zip(word, syls)):
+                        if ch != "個":
+                            continue
+                        idx_s = W.index_syllable(s)
+                        if is_strict_literary_ku_position(word, pos):
+                            if idx_s == "gheq":
+                                new_syls[pos] = "ku"
+                        elif not is_allowed_ku_position(word, pos):
+                            if idx_s == "ku":
+                                new_syls[pos] = "gheq"
+                    if new_syls != syls:
+                        updated = dict(e)
+                        updated["pron"] = " ".join(new_syls)
+                        _merge_normalized_entry(ge_merged, updated)
+                        ge_changed = True
+                        continue
+                _merge_normalized_entry(ge_merged, e)
+            if ge_changed:
+                data[word] = ge_merged
+                ge_ku_fixed += 1
+
+    log(f"[corpus-clean] 了->leq={liao_converted}, broken_liao_dropped={liao_dropped}, "
+        f"wu_er_rewritten={wu_er_rewritten}, non_wu_erhua_dropped={erhua_dropped}, "
+        f"ge_ku_fixed={ge_ku_fixed}, broken_ngram_dropped={broken_dropped}")
 # 祈使／文言／成語／標語中的真「勿」（wù），以及文白邊界雙字詞與疑義詞頭（保留不動，避免誤傷）
 PRESERVED_VEQ_WORDS = {
     "勿擾", "勿忘", "勿丟垃圾", "勿喝", "勿入", "勿悲", "勿濫",
@@ -1687,14 +2313,23 @@ def is_fw_phrase_entry(word, idx, tag, dom, source, normalized_targets):
     return False
 
 
+WU_CHAR_FREQ_PROXY = {
+    "个": "個", "𡍲": "搭", "㑚": "那", "弗": "不", "嘸": "無",
+    "覅": "不要", "汏": "洗", "囥": "藏", "咾": "老", "𠲎": "吧", "扗": "在", "丄": "上",
+}
+
+
 def score(word, reading_weight, source, essay, meta, wu_forms, domain_freqs=None):
     """排序分數（越大越前）。v0 啟發式，之後由 AI 管線／用戶詞頻修正。"""
     f = essay.get(word, 0)
     if f == 0 and domain_freqs and word in domain_freqs:
         f = min(domain_freqs[word], 5000)
     if f == 0 and len(word) >= 2:
-        # 語料沒有的詞：用各字頻次的幾何平均打折估計
-        cf = [essay.get(c, 0) for c in word]
+        # 語料沒有的詞：用各字頻次的幾何平均打折估計（吳語專用字先以常用字頻代理，避免全詞掉到 0）
+        cf = [
+            essay.get(c, 0) or max((essay.get(p, 0) for p in WU_CHAR_FREQ_PROXY.get(c, "")), default=0)
+            for c in word
+        ]
         f = math.exp(sum(math.log(1 + x) for x in cf) / len(cf)) * 0.02 if all(cf) else 0
     s = math.log(1 + f)
     s += math.log(max(reading_weight, 1) / 100.0) * 2.0  # 非默認讀音明顯降權
@@ -1707,8 +2342,8 @@ def score(word, reading_weight, source, essay, meta, wu_forms, domain_freqs=None
     return int(round(s * 1000))
 
 
-def merge_simplified_duplicates(data, meta, t2s, invariant, t2s_max, fw_tagged):
-    """全庫合併同音純簡體重複詞條為繁體（保留 {gheq} 的『个』系正字法與『下面／下麵』等真異義詞）。"""
+def merge_simplified_duplicates(data, meta, t2s, invariant, t2s_max, fw_tagged, essay=None):
+    """全庫合併同音純簡體重複詞條為繁體（保留 {gheq} 的『个』系正字法、『下面／面板／不准／克制』等真異義與標準繁體詞）。"""
     fw_words = {w for (w, _k) in fw_tagged}
     by_simp = collections.defaultdict(list)
     for w in list(data.keys()):
@@ -1724,8 +2359,6 @@ def merge_simplified_duplicates(data, meta, t2s, invariant, t2s_max, fw_tagged):
             continue
         if simp_word in fw_words or "个" in simp_word or simp_word in KEEP_DISTINCT_SIMP_WORDS:
             continue
-        if simp_word.startswith("台支"):
-            continue
         simp_entries = data[simp_word]
         simp_keys = {reading_key(e["pron"]) for e in simp_entries}
         matching_trads = [
@@ -1738,6 +2371,8 @@ def merge_simplified_duplicates(data, meta, t2s, invariant, t2s_max, fw_tagged):
         matching_trads.sort(key=lambda tw: ("麪" not in tw, len(data[tw]), tw), reverse=True)
         target = matching_trads[0]
         dst = data[target]
+        if essay is not None and essay.get(simp_word, 0) > essay.get(target, 0):
+            essay[target] = essay[simp_word]
         for e in data.pop(simp_word):
             rtk = reading_tone_key(e["pron"])
             ex = next((x for x in dst if reading_tone_key(x["pron"]) == rtk), None)
@@ -1767,7 +2402,7 @@ def main():
     essay = load_essay()
     wu_forms = load_wu_boost_forms()
     word_domains, domain_freqs = load_domains()
-    preset_words, proper_places = preset_vocabulary_words(essay)
+    preset_words, proper_places, protected_idioms = preset_vocabulary_words(essay)
 
     yahwe_syls = build_unmerge_pools()
     dropped_words = load_dropped_words()
@@ -1785,18 +2420,23 @@ def main():
     curated_words = set(data.keys()) | dropped_words
     rime_unread, rime_invalid = merge_rime(data, yahwe_syls, curated_words=curated_words, pure_t1_map=pure_t1_map)
     absorb_words(data, rime_unread, preset_words=preset_words, domain_words=list(word_domains.keys()),
-                 word_domains=word_domains, proper_places=proper_places)
+                 word_domains=word_domains, proper_places=proper_places, protected_idioms=protected_idioms, essay=essay)
     meta = {}
     apply_extra(data, meta, yahwe_syls=yahwe_syls, pure_t1_map=pure_t1_map)
     fw_rows, fw_tagged = apply_function_words(data, pure_t1_map=pure_t1_map)
+    lex_tagged = apply_lexical_variants(data, meta, pure_t1_map=pure_t1_map)
+    all_tagged = dict(fw_tagged)
+    all_tagged.update(lex_tagged)
     normalize_weights(data)
     merge_variant_entries(data, meta)
     apply_reading_overrides(data, applied=applied_overrides, warn_missing=True)
+    clean_and_normalize_corpus(data, meta, essay, word_domains)
+    enforce_minimum_reading_weights(data)
 
     t2s, invariant = load_t2s()
     t2s_max = max(len(k) for k in t2s)
     normalized_fw_targets = normalize_wu_orthography_entries(data, meta, essay, wu_forms, fw_tagged, word_domains)
-    merge_simplified_duplicates(data, meta, t2s, invariant, t2s_max, fw_tagged)
+    merge_simplified_duplicates(data, meta, t2s, invariant, t2s_max, all_tagged, essay=essay)
 
     if os.path.exists(SQLITE_OUT):
         os.remove(SQLITE_OUT)
@@ -1823,15 +2463,19 @@ def main():
                 continue
             raw_syllables.update(e["pron"].split())
             key = "".join(idx)
-            tag_info = fw_tagged.get((word, key))
+            tag_info = all_tagged.get((word, key))
             tag = tag_info[0] if tag_info else None
             if tag is None and is_locative_laon_entry(word, idx, tag, dom):
                 tag = "{laon_loc}"
             elif tag is None and is_fw_phrase_entry(word, idx, tag, dom, e["source"], normalized_fw_targets):
                 tag = "{fw_phrase}"
             sc = score(word, e["weight"], e["source"], essay, meta, wu_forms, domain_freqs)
-            if tag_info:
-                sc = max(sc, 14500 - tag_info[1] * 300)  # 虛詞是高頻詞，語料（普通話）頻次不可靠，並按預設 rank 保底排序
+            if tag_info and tag.startswith("{"):
+                if tag == "{leq}" and word == "了":
+                    # 語助詞「了 (leh/leq)」錨定於 {leq/laq} 首選 (14500) 之下、生僻字 (8354) 之上，保證單打絕不搶 {leq/laq} 首位
+                    sc = 12900
+                else:
+                    sc = max(sc, 14500 - tag_info[1] * 300)  # 虛詞是高頻詞，語料（普通話）頻次不可靠，並按預設 rank 保底排序
             ymask = W.yinping_mask(e["pron"]) & 0x7FFF
             span_mask = (1 << min(len(idx), 15)) - 1
             tk = (word, key)
@@ -1857,6 +2501,20 @@ def main():
             ]
             if tk not in best or row[4] > best[tk][4]:
                 best[tk] = row
+    # 讓實詞異寫組（fw_tag 以 [...] 開頭）共用該組最高分 group_max 作為錨點，同組生僻本字異寫不被語料詞頻壓死
+    lex_group_max = {}
+    for row in best.values():
+        tg = row[11]
+        if tg and tg.startswith("["):
+            lex_group_max[tg] = max(lex_group_max.get(tg, -999999), row[4])
+    for tk, row in best.items():
+        tg = row[11]
+        if tg and tg.startswith("["):
+            info = lex_tagged.get(tk)
+            rank_idx = info[1] if info else 1
+            floor = lex_group_max[tg] - rank_idx * 300
+            if row[4] < floor:
+                row[4] = floor
     rows = []
     for tk, row in best.items():
         cur_t1, cur_nont1, has_cur, w_str, idx_list, zero_t1, zero_nont1, has_zero = tone_acc[tk]
@@ -1962,7 +2620,7 @@ def main():
                 "syllable_count": r[9],
             })
     remote_base = "https://kasan.noadiah.com/packs"
-    pack_version = 2
+    pack_version = 3
     manifest = {"version": pack_version, "base_url": remote_base, "packs": {}}
     for d in DOMAIN_PACKS:
         items = sorted(by_domain.get(d, []), key=lambda x: (-x["score"], x["text"]))
@@ -1984,9 +2642,18 @@ def main():
     samples = sorted(raw_syllables)
     vectors = [{"in": s, "index": W.index_syllable(s), "fuzzy": W.fuzzy_syllable(W.index_syllable(s))}
                for s in samples]
-    with open(os.path.join(ROOT, "Tests", "NaviCoreTests", "Resources", "wugniu_vectors.json"), "w",
-              encoding="utf-8") as f:
+    vectors_out = (
+        os.path.join(ROOT, "core", "src", "test", "resources", "wugniu_vectors.json")
+        if os.path.isdir(os.path.join(ROOT, "core", "src", "test", "resources"))
+        else os.path.join(ROOT, "Tests", "NaviCoreTests", "Resources", "wugniu_vectors.json")
+    )
+    os.makedirs(os.path.dirname(vectors_out), exist_ok=True)
+    with open(vectors_out, "w", encoding="utf-8") as f:
         json.dump(vectors, f, ensure_ascii=False, indent=0)
+    test_db_out = os.path.join(ROOT, "core", "src", "test", "resources", "navi.sqlite")
+    if os.path.isdir(os.path.dirname(test_db_out)) and os.path.abspath(SQLITE_OUT) != os.path.abspath(test_db_out):
+        import shutil
+        shutil.copy2(SQLITE_OUT, test_db_out)
     # 陰平字表（審閱用）
     with open(os.path.join(OUT_DIR, "yinping_chars.tsv"), "w", encoding="utf-8") as f:
         for r in sorted(rows, key=lambda r: r[2].replace(" ", "")):

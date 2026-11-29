@@ -167,6 +167,9 @@ struct CandidateStrip: View {
             isPanelExpanded: model.isCandidatePanelExpanded,
             skinID: theme.skinID,
             onSelect: { candidate in model.select(candidate) },
+            onLongPressUserMemory: { candidate, globalRect in
+                model.presentCandidateDeleteMenu(for: candidate, anchorGlobalRect: globalRect, isFromPanel: false)
+            },
             onFullyVisibleIDsChange: { ids in
                 model.updateCandidateStripVisibleIDs(ids)
             }
@@ -189,6 +192,15 @@ struct CandidateStrip: View {
                             )
                         }
                         .buttonStyle(.plain)
+                        .contextMenu {
+                            if candidate.isUserMemory {
+                                Button(role: .destructive) {
+                                    model.session.deleteUserMemoryCandidate(candidate)
+                                } label: {
+                                    Label(NaviI18n.text("刪脫", script: model.uiScript), systemImage: "trash")
+                                }
+                            }
+                        }
                     }
                 }
                 .padding(.horizontal, 2)
@@ -265,6 +277,7 @@ private struct NativeCandidateStripView: UIViewRepresentable {
     let isPanelExpanded: Bool
     let skinID: KeyboardSkinID
     let onSelect: (Candidate) -> Void
+    let onLongPressUserMemory: (Candidate, CGRect) -> Void
     let onFullyVisibleIDsChange: ([String]) -> Void
 
     func makeUIView(context: Context) -> CandidateStripScrollView {
@@ -279,6 +292,7 @@ private struct NativeCandidateStripView: UIViewRepresentable {
 
     private func update(_ scrollView: CandidateStripScrollView) {
         scrollView.onSelect = onSelect
+        scrollView.onLongPressUserMemory = onLongPressUserMemory
         scrollView.onFullyVisibleIDsChange = onFullyVisibleIDsChange
         scrollView.setSkin(skinID)
         scrollView.update(
@@ -299,6 +313,7 @@ private final class CandidateStripScrollView: UIScrollView, UIScrollViewDelegate
     private static let edgeInset: CGFloat = 2
 
     var onSelect: ((Candidate) -> Void)?
+    var onLongPressUserMemory: ((Candidate, CGRect) -> Void)?
     var onFullyVisibleIDsChange: (([String]) -> Void)?
 
     private var candidates: [Candidate] = []
@@ -338,6 +353,12 @@ private final class CandidateStripScrollView: UIScrollView, UIScrollViewDelegate
         let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
         tap.cancelsTouchesInView = false
         addGestureRecognizer(tap)
+
+        let longPress = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress(_:)))
+        longPress.minimumPressDuration = 0.38
+        longPress.allowableMovement = 10
+        longPress.cancelsTouchesInView = true
+        addGestureRecognizer(longPress)
     }
 
     @available(*, unavailable)
@@ -569,7 +590,8 @@ private final class CandidateStripScrollView: UIScrollView, UIScrollViewDelegate
         )
     }
 
-    private func clearHighlightedChip() {
+    private func clearHighlightedChip(animated: Bool = true) {
+        highlightedChip?.setLongPressSinking(false, animated: animated)
         highlightedChip?.setTouchHighlighted(false)
         highlightedChip = nil
     }
@@ -578,10 +600,13 @@ private final class CandidateStripScrollView: UIScrollView, UIScrollViewDelegate
         super.touchesBegan(touches, with: event)
         guard !isDragging, !isDecelerating, let touch = touches.first else { return }
         let point = touch.location(in: self)
-        clearHighlightedChip()
+        clearHighlightedChip(animated: false)
         for (index, chip) in visibleChips where index < candidates.count {
             if chip.frame.insetBy(dx: 0, dy: -2).contains(point) {
                 chip.setTouchHighlighted(true)
+                if candidates[index].isUserMemory {
+                    chip.setLongPressSinking(true, animated: true)
+                }
                 highlightedChip = chip
                 break
             }
@@ -621,6 +646,29 @@ private final class CandidateStripScrollView: UIScrollView, UIScrollViewDelegate
             }
         }
     }
+
+    @objc private func handleLongPress(_ recognizer: UILongPressGestureRecognizer) {
+        guard recognizer.state == .began else { return }
+        let point = recognizer.location(in: self)
+        for (index, chip) in visibleChips where index < candidates.count {
+            if chip.frame.insetBy(dx: 0, dy: -2).contains(point) {
+                let candidate = candidates[index]
+                guard candidate.isUserMemory else {
+                    clearHighlightedChip(animated: true)
+                    recognizer.isEnabled = false
+                    recognizer.isEnabled = true
+                    return
+                }
+                let globalRect = convert(chip.frame, to: nil)
+                clearHighlightedChip(animated: true)
+                onLongPressUserMemory?(candidate, globalRect)
+                return
+            }
+        }
+        clearHighlightedChip(animated: true)
+        recognizer.isEnabled = false
+        recognizer.isEnabled = true
+    }
 }
 
 @MainActor
@@ -633,6 +681,7 @@ private final class CandidateChipUIView: UIView {
     private var lastSkinID: KeyboardSkinID?
     private var lastWidth: CGFloat = 0
     private var isTouchHighlighted = false
+    private var isLongPressSinking = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -675,6 +724,39 @@ private final class CandidateChipUIView: UIView {
         }
     }
 
+    /// 長按記憶詞時模擬 iOS 系統元素按壓下凹（微縮＋微暗），放開或彈出「刪脫」時以彈性曲線回彈。
+    func setLongPressSinking(_ sinking: Bool, animated: Bool) {
+        guard isLongPressSinking != sinking || (!sinking && (transform != .identity || alpha != 1.0)) else { return }
+        isLongPressSinking = sinking
+        guard animated else {
+            layer.removeAllAnimations()
+            transform = sinking ? CGAffineTransform(scaleX: 0.88, y: 0.88) : .identity
+            alpha = sinking ? 0.82 : 1.0
+            return
+        }
+        if sinking {
+            UIView.animate(
+                withDuration: 0.24,
+                delay: 0.06,
+                options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]
+            ) {
+                self.transform = CGAffineTransform(scaleX: 0.88, y: 0.88)
+                self.alpha = 0.82
+            }
+        } else {
+            UIView.animate(
+                withDuration: 0.34,
+                delay: 0,
+                usingSpringWithDamping: 0.62,
+                initialSpringVelocity: 0.8,
+                options: [.beginFromCurrentState, .allowUserInteraction]
+            ) {
+                self.transform = .identity
+                self.alpha = 1.0
+            }
+        }
+    }
+
     private func refreshAppearance(skinID: KeyboardSkinID, isPrimary: Bool) {
         let theme = NaviKeyboardTheme.theme(for: skinID)
         if isTouchHighlighted {
@@ -707,6 +789,9 @@ private final class CandidateChipUIView: UIView {
         skinID: KeyboardSkinID,
         width: CGFloat
     ) {
+        if isLongPressSinking || transform != .identity || alpha != 1.0 {
+            setLongPressSinking(false, animated: false)
+        }
         if isTouchHighlighted || lastIsPrimary != isPrimary || lastSkinID != skinID {
             isTouchHighlighted = false
             lastIsPrimary = isPrimary
@@ -804,7 +889,10 @@ struct CandidatePanel: View {
             horizontalPadding: theme.horizontalPadding,
             showsMandarinBadge: !model.isMandarinReverseLookup,
             skinID: theme.skinID,
-            onSelect: { candidate in model.select(candidate) }
+            onSelect: { candidate in model.select(candidate) },
+            onLongPressUserMemory: { candidate, globalRect in
+                model.presentCandidateDeleteMenu(for: candidate, anchorGlobalRect: globalRect, isFromPanel: true)
+            }
         )
         .scrollEdgeEffectHidden()
         .frame(height: theme.keysAreaHeight)
@@ -843,6 +931,15 @@ struct CandidatePanel: View {
                                 .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
+                        .contextMenu {
+                            if items[index].isUserMemory {
+                                Button(role: .destructive) {
+                                    model.session.deleteUserMemoryCandidate(items[index])
+                                } label: {
+                                    Label(NaviI18n.text("刪脫", script: model.uiScript), systemImage: "trash")
+                                }
+                            }
+                        }
                         .offset(x: frames[index].minX, y: frames[index].minY)
                     }
                 }
@@ -974,6 +1071,7 @@ private struct NativeCandidatePanelView: UIViewRepresentable {
     let showsMandarinBadge: Bool
     let skinID: KeyboardSkinID
     let onSelect: (Candidate) -> Void
+    let onLongPressUserMemory: (Candidate, CGRect) -> Void
 
     func makeUIView(context: Context) -> CandidatePanelScrollView {
         let view = CandidatePanelScrollView()
@@ -987,6 +1085,7 @@ private struct NativeCandidatePanelView: UIViewRepresentable {
 
     private func update(_ view: CandidatePanelScrollView) {
         view.onSelect = onSelect
+        view.onLongPressUserMemory = onLongPressUserMemory
         view.setSkin(skinID)
         view.columns = columns
         view.rowHeight = rowHeight
@@ -1001,6 +1100,7 @@ private final class CandidatePanelScrollView: UIScrollView {
     static let hitTestableClear = UIColor(white: 1, alpha: 0.001)
     private static let pageSize = 60
     var onSelect: ((Candidate) -> Void)?
+    var onLongPressUserMemory: ((Candidate, CGRect) -> Void)?
     var columns: Int = CandidatePanel.columnsCount {
         didSet { if oldValue != columns { invalidateGrid() } }
     }
@@ -1022,6 +1122,7 @@ private final class CandidatePanelScrollView: UIScrollView {
     private var gridWidth: CGFloat = -1
     private var visibleCells: [Int: CandidatePanelCellUIView] = [:]
     private var reusePool: [CandidatePanelCellUIView] = []
+    private weak var sinkingCell: CandidatePanelCellUIView?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -1042,6 +1143,12 @@ private final class CandidatePanelScrollView: UIScrollView {
         let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
         tap.cancelsTouchesInView = false
         addGestureRecognizer(tap)
+
+        let longPress = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress(_:)))
+        longPress.minimumPressDuration = 0.38
+        longPress.allowableMovement = 10
+        longPress.cancelsTouchesInView = true
+        addGestureRecognizer(longPress)
     }
 
     @available(*, unavailable)
@@ -1181,13 +1288,64 @@ private final class CandidatePanelScrollView: UIScrollView {
         return cell
     }
 
+    private func clearSinkingCell(animated: Bool = true) {
+        sinkingCell?.setLongPressSinking(false, animated: animated)
+        sinkingCell = nil
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesBegan(touches, with: event)
+        guard !isDragging, !isDecelerating, let touch = touches.first else { return }
+        let point = touch.location(in: self)
+        clearSinkingCell(animated: false)
+        for (index, cell) in visibleCells where index < candidates.count && cell.frame.contains(point) {
+            if candidates[index].isUserMemory {
+                cell.setLongPressSinking(true, animated: true)
+                sinkingCell = cell
+            }
+            break
+        }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesEnded(touches, with: event)
+        clearSinkingCell(animated: true)
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesCancelled(touches, with: event)
+        clearSinkingCell(animated: true)
+    }
+
     @objc private func handleTap(_ recognizer: UITapGestureRecognizer) {
         guard recognizer.state == .ended else { return }
+        clearSinkingCell(animated: true)
         let point = recognizer.location(in: self)
         for (index, cell) in visibleCells where index < candidates.count && cell.frame.contains(point) {
             onSelect?(candidates[index])
             break
         }
+    }
+
+    @objc private func handleLongPress(_ recognizer: UILongPressGestureRecognizer) {
+        guard recognizer.state == .began else { return }
+        let point = recognizer.location(in: self)
+        for (index, cell) in visibleCells where index < candidates.count && cell.frame.contains(point) {
+            let candidate = candidates[index]
+            guard candidate.isUserMemory else {
+                clearSinkingCell(animated: true)
+                recognizer.isEnabled = false
+                recognizer.isEnabled = true
+                return
+            }
+            let globalRect = convert(cell.frame, to: nil)
+            clearSinkingCell(animated: true)
+            onLongPressUserMemory?(candidate, globalRect)
+            return
+        }
+        clearSinkingCell(animated: true)
+        recognizer.isEnabled = false
+        recognizer.isEnabled = true
     }
 
     override var accessibilityElements: [Any]? {
@@ -1216,6 +1374,7 @@ private final class CandidatePanelCellUIView: UIView {
     private var lastIsMandarin = false
     private var lastSize: CGSize = .zero
     private var lastSkinID: KeyboardSkinID?
+    private var isLongPressSinking = false
     var onActivate: (() -> Void)?
 
     override init(frame: CGRect) {
@@ -1256,7 +1415,42 @@ private final class CandidatePanelCellUIView: UIView {
         textLabel.textColor = theme.characterTextColor.map { UIColor($0) } ?? .label
     }
 
+    func setLongPressSinking(_ sinking: Bool, animated: Bool) {
+        guard isLongPressSinking != sinking || (!sinking && (transform != .identity || alpha != 1.0)) else { return }
+        isLongPressSinking = sinking
+        guard animated else {
+            layer.removeAllAnimations()
+            transform = sinking ? CGAffineTransform(scaleX: 0.88, y: 0.88) : .identity
+            alpha = sinking ? 0.82 : 1.0
+            return
+        }
+        if sinking {
+            UIView.animate(
+                withDuration: 0.24,
+                delay: 0.06,
+                options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]
+            ) {
+                self.transform = CGAffineTransform(scaleX: 0.88, y: 0.88)
+                self.alpha = 0.82
+            }
+        } else {
+            UIView.animate(
+                withDuration: 0.34,
+                delay: 0,
+                usingSpringWithDamping: 0.62,
+                initialSpringVelocity: 0.8,
+                options: [.beginFromCurrentState, .allowUserInteraction]
+            ) {
+                self.transform = .identity
+                self.alpha = 1.0
+            }
+        }
+    }
+
     func configure(candidate: Candidate, showsMandarinBadge: Bool, skinID: KeyboardSkinID) {
+        if isLongPressSinking || transform != .identity || alpha != 1.0 {
+            setLongPressSinking(false, animated: false)
+        }
         applySkin(skinID)
         let isMandarin = showsMandarinBadge && candidate.kind == .mandarin
         let size = bounds.size

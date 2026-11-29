@@ -26,6 +26,8 @@ public struct Candidate: Hashable, Sendable, Identifiable {
     /// 可選的註解（例如普通話釋義），顯示於候選面板。
     public var comment: String?
     public var kind: CandidateKind
+    /// 是否來自用戶打字記憶（自組詞）。長按此類候選可彈出「刪脫」以從記憶中移除。
+    public var isUserMemory: Bool
     public let id: String
 
     public init(
@@ -36,7 +38,8 @@ public struct Candidate: Hashable, Sendable, Identifiable {
         containsFunctionWord: Bool = false,
         matchedInput: String,
         comment: String? = nil,
-        kind: CandidateKind = .lexicon
+        kind: CandidateKind = .lexicon,
+        isUserMemory: Bool = false
     ) {
         self.text = text
         self.traditionalText = traditionalText ?? text
@@ -46,6 +49,7 @@ public struct Candidate: Hashable, Sendable, Identifiable {
         self.matchedInput = matchedInput
         self.comment = comment
         self.kind = kind
+        self.isUserMemory = isUserMemory
         self.id = "\(text)|\(reading)|\(matchedInput)"
     }
 
@@ -56,6 +60,7 @@ public struct Candidate: Hashable, Sendable, Identifiable {
             && lhs.matchedInput == rhs.matchedInput
             && lhs.comment == rhs.comment
             && lhs.kind == rhs.kind
+            && lhs.isUserMemory == rhs.isUserMemory
             && lhs.id == rhs.id
     }
 
@@ -66,6 +71,7 @@ public struct Candidate: Hashable, Sendable, Identifiable {
         hasher.combine(matchedInput)
         hasher.combine(comment)
         hasher.combine(kind)
+        hasher.combine(isUserMemory)
         hasher.combine(id)
     }
 }
@@ -143,6 +149,9 @@ public protocol InputEngine: Sendable {
     func recordCommittedTurn(segments: [Candidate], composed: Candidate?, previousContext: String?)
     /// 撤銷剛上屏一輪所記錄的自組詞或上下文搭配（用戶上屏後立即按退格反悔時調用）。
     func undoLastSelection()
+    /// 從用戶打字記憶中移除指定的自組詞（打字時長按記憶候選詞彈出「刪脫」時調用）。
+    @discardableResult
+    func removeUserMemoryCandidate(_ candidate: Candidate) -> Bool
     /// 在無後續輸入時，根據剛上屏的上下文推薦下一個候選字詞（本地實詞 Bigram 與複合詞續寫）。
     func predictions(after context: String, limit: Int) -> [Candidate]
     func lookupCandidates(_ input: String, limit: Int, alternatives: [Int: Character]) -> LookupResult
@@ -180,6 +189,8 @@ extension InputEngine {
         }
     }
     public func undoLastSelection() {}
+    @discardableResult
+    public func removeUserMemoryCandidate(_ candidate: Candidate) -> Bool { false }
     public func predictions(after context: String, limit: Int) -> [Candidate] { [] }
 
     public func lookupCandidates(_ input: String, limit: Int, alternatives: [Int: Character]) -> LookupResult {

@@ -170,10 +170,8 @@ text	reading	weight	era	register	gloss	boost	add_reading
 燒飯	sau ve	100		口語	做飯	2.0
 燒菜	sau tshe	100		口語	做菜	1.8
 買汏燒	ma da sau	100		口語	買菜洗菜做飯（家務）	2.0
-汰	da	100		口語	洗	2.0
 汏	da	100		口語	洗	2.0
-汰衣裳	da i zaon	100		口語	洗衣服	1.8
-汰浴	da yoq	100		口語	洗澡	2.0
+汏衣裳	da i zaon	100		口語	洗衣服	1.8
 汏浴	da yoq	100		口語	洗澡	2.0
 揩	kha	100		口語	擦／抹	2.0
 揩面	kha mie	100		口語	洗臉／擦臉	1.8
@@ -191,6 +189,7 @@ text	reading	weight	era	register	gloss	boost	add_reading
 巴結	pa ciq	100		口語	討好／努力	1.6
 軋朋友	gaeq ban yeu	100		口語	談戀愛／交朋友	2.0
 軋鬧猛	gaeq nau man	100		口語	湊熱鬧	2.0
+軋鬧忙	gaeq nau maon	100		口語	湊熱鬧	1.8
 軋苗頭	gaeq miau deu	100		口語	察言觀色／看風向	1.8
 撬邊	chiau pie	100		口語	拆台／搶生意	1.8
 接翎子	tsiq lin tsy	100		口語	接話茬／領會暗示	1.8
@@ -544,3 +543,48 @@ text	reading	weight	era	register	gloss	boost	add_reading
 挑染	thiau gnie	100
 軋染機	gaeq gnie ci	100
 軋染機	gaeq zoe ci	75					1
+玩笑	woe siau	100
+玩笑	we siau	100					1
+開玩笑	khe woe siau	100
+開玩笑	khe we siau	100					1
+喫過	chiq ku	100
+看過	khoe ku	100
+來過	le ku	100
+聽過	thin ku	100
+買過	ma ku	100
+做過	tsu ku	100
+白相過	baq sian ku	100
+試過	sy ku	100
+用過	yon ku	100
+住過	zyu ku	100
+面板	mie pae	100
+音系	in yi	100
+音系	in shi	100					1
+音素	in su	100
+音位	in we	100
+語素	gniu su	100
+元音	gnioe in	100
+輔音	vu in	100
+聲母	sen mu	100
+韻母	yun mu	100
+韻母	yon mu	100					1
+清音	tshin in	100
+濁音	zoq in	100
+陰平	in bin	100
+陽平	yan bin	100
+葉公好龍	seq kon hau lon	100
+葉公好龍	yiq kon hau lon	100					1
+圖窮匕見	du jion pi yie	100
+圖窮匕見	du jion pi cie	100					1
+自怨自艾	zy ioe zy gni	100
+自怨自艾	zy ioe zy nge	100					1
+虛與委蛇	shiu yu ue yi	100
+虛與委蛇	shiu yu ue zo	100					1
+否極泰來	phi jiq tha le	100
+否極泰來	feu jiq tha le	100					1
+數見不鮮	soq cie peq sie	100
+數見不鮮	su cie peq sie	100					1
+乳臭未乾	zy shieu vi koe	100
+乳臭未乾	zy tsheu vi koe	100					1
+參差不齊	tshen tshy peq zi	100
+參差不齊	tshoe tsha peq zi	100					1

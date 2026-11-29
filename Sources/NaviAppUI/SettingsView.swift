@@ -1185,6 +1185,10 @@ private struct DomainSummaryRow: View {
     private var business = false
     @AppStorage(LexiconDomain.law.settingsKey, store: NaviSettingsStore.defaults)
     private var law = false
+    @AppStorage(LexiconDomain.linguistics.settingsKey, store: NaviSettingsStore.defaults)
+    private var linguistics = false
+    @AppStorage(LexiconDomain.slang.settingsKey, store: NaviSettingsStore.defaults)
+    private var slang = false
 
     private func t(_ key: String) -> String {
         NaviI18n.text(key, script: script)
@@ -1193,7 +1197,7 @@ private struct DomainSummaryRow: View {
     private var summary: String {
         let enabled = LexiconDomain.loadEnabled()
         let active = LexiconDomain.allCases.filter { enabled.contains($0) }.map { $0.title(for: script) }
-        _ = (medicine, religion, names, computing, scienceTech, business, law)
+        _ = (medicine, religion, names, computing, scienceTech, business, law, linguistics, slang)
         return active.isEmpty ? t("嘸沒開啟") : active.joined(separator: "、")
     }
 
@@ -1223,7 +1227,7 @@ struct DomainLexiconsView: View {
             } header: {
                 Text(t("下載型拓展詞庫"))
             } footer: {
-                Text(t("按需下載並開啟特定領域个拓展詞彙包（含藥品名稱、宗教、人名、電腦、科技、商業、法律），開啟後會解鎖對應个專業詞條並拉高候選排序。"))
+                Text(t("按需下載並開啟特定領域个拓展詞彙包（含藥品名稱、宗教、人名、電腦、科技、商業、法律、語言學、網絡熱詞），開啟後會解鎖對應个專業詞條並拉高候選排序。"))
             }
 
             Section {
@@ -1495,6 +1499,8 @@ struct TypingMemorySettingsView: View {
                 } label: {
                     LabeledContent(t("記牢个詞條"), value: "\(entries.count) \(wordUnit)")
                 }
+            } footer: {
+                Text(t("打字个辰光，儂好撳牢記憶來个候選字來刪脫伊。"))
             }
 
             Section {

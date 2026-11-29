@@ -233,7 +233,7 @@ public enum CheckedToneCoda: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// 專業領域下載型拓展詞庫包（宗教、人名、電腦、科技、商業、法律、藥品）。
+/// 專業領域下載型拓展詞庫包（藥品、宗教、人名、電腦、科技、商業、法律、語言學、網絡熱詞）。
 public enum LexiconDomain: String, CaseIterable, Identifiable, Sendable {
     case medicine = "medicine"
     case religion = "religion"
@@ -242,6 +242,8 @@ public enum LexiconDomain: String, CaseIterable, Identifiable, Sendable {
     case scienceTech = "science_tech"
     case business = "business"
     case law = "law"
+    case linguistics = "linguistics"
+    case slang = "slang"
 
     public var id: String { rawValue }
 
@@ -254,6 +256,8 @@ public enum LexiconDomain: String, CaseIterable, Identifiable, Sendable {
         case .scienceTech: "科技"
         case .business: "商業"
         case .law: "法律"
+        case .linguistics: "語言學"
+        case .slang: "網絡熱詞"
         }
     }
 
@@ -270,6 +274,8 @@ public enum LexiconDomain: String, CaseIterable, Identifiable, Sendable {
         case .scienceTech: "人工智能、半導體、航太、理化生醫搭現代工程"
         case .business: "金融、財經、貿易、會計、投資搭企業管理"
         case .law: "民商法、刑法、打官司、法條術語搭司法實務"
+        case .linguistics: "語音、音系、漢語音韻、方言調查搭句法語義術語"
+        case .slang: "網路流行語、衝浪熱梗、職場黑話搭二次元詞彙"
         }
     }
 
@@ -286,30 +292,36 @@ public enum LexiconDomain: String, CaseIterable, Identifiable, Sendable {
         case .scienceTech: "atom"
         case .business: "chart.line.uptrend.xyaxis"
         case .law: "scalemass"
+        case .linguistics: "character.phonetic"
+        case .slang: "flame"
         }
     }
 
     public var estimatedEntryCount: Int {
         switch self {
-        case .medicine: 4_394
-        case .religion: 2_615
-        case .names: 5_130
-        case .computing: 5_084
-        case .scienceTech: 1_456
-        case .business: 4_526
-        case .law: 5_899
+        case .medicine: 4_423
+        case .religion: 2_614
+        case .names: 5_131
+        case .computing: 5_210
+        case .scienceTech: 1_484
+        case .business: 4_529
+        case .law: 5_900
+        case .linguistics: 1_444
+        case .slang: 695
         }
     }
 
     public var estimatedBytes: Int {
         switch self {
-        case .medicine: 700_803
-        case .religion: 410_554
-        case .names: 759_675
-        case .computing: 861_029
-        case .scienceTech: 254_081
-        case .business: 717_071
-        case .law: 1_088_941
+        case .medicine: 706_059
+        case .religion: 409_809
+        case .names: 759_252
+        case .computing: 883_577
+        case .scienceTech: 258_833
+        case .business: 717_326
+        case .law: 1_089_396
+        case .linguistics: 221_939
+        case .slang: 103_620
         }
     }
 

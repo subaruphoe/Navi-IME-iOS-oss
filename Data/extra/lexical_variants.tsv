@@ -1,0 +1,33 @@
+# 非助詞滬語實詞／習語同音近音異寫組（[tag] 與語法虛詞 {tag} 嚴格隔離，維持實詞語義與 Bigram 記憶身分）
+#   tag       方括號唯一群組識別碼，如 [keq_soe]
+#   canonical 預設基準繁體寫法，如 合算
+#   variants  | 分隔的同組常用異寫（最多 3 種，依預設順序排列）
+#   readings  規範吳語學堂讀音（帶陰平調標；僅全組真雙讀時用 | 分隔）
+#   source    user / enwiktionary / lexicon
+#   note      補充說明
+tag	canonical	variants	readings	source	note
+[keq_soe]	合算	合算|佮算|格算	keq soe|kaq soe	user	划算；滬語 keh soe / kah soe 通用
+[baq_sian]	白相	白相|薄相|孛相	baq sian	enwiktionary	玩耍
+[gaon_du]	戇大	戇大|戇度|戇徒	gaon du	enwiktionary	傻瓜
+[nau_man]	鬧猛	鬧猛|鬧忙	nau man	enwiktionary	熱鬧
+[gaeq_nau_man]	軋鬧猛	軋鬧猛|軋鬧忙	gaeq nau man	enwiktionary	湊熱鬧
+[lon_daon]	弄堂	弄堂|衖堂	lon daon	enwiktionary	里弄巷子
+[hoq_sie]	霍閃	霍閃|豁閃|霍顯	hoq sie	enwiktionary	閃電
+[tshoq_me_deu]	觸霉頭	觸霉頭|觸楣頭	tshoq me deu	enwiktionary	倒霉碰釘子
+[gau_tshiq]	搞七捻三	搞七捻三|搞七念三|搞七廿三	gau tshiq gnie sáe	enwiktionary	胡搞／亂七八糟
+[tshaq_na]	冊那	冊那|戳㑚|戳那	tshaq ná|tshoq na	lexicon	滬語感嘆詞
+[chiau_bie]	翹辮子	翹辮子|撬辮子	chiau bie tsy	enwiktionary	完蛋／去世
+[sin_laon_kuoe]	新郎官	新郎官|新郎倌	sín laon kuóe	enwiktionary	新郎
+[saeq_phe]	殺坯	殺坯|殺胚	saeq phé	enwiktionary	罵人語
+[gaeq_sae_wu]	軋山河	軋山河|搿山河|嘎山胡	gaeq sáe wu	lexicon	聊天／侃大山
+[iq_dau]	一道	一道|一淘	iq dau	enwiktionary	一起
+[iq_thaeq_kuaeq_tsy]	一塌刮子	一塌刮子|一塌括子	iq thaeq kuaeq tsy	enwiktionary	一共／總共
+[siau_noe]	小囡	小囡|小囝	siau noe	lexicon	小孩
+[the_pae]	推板	推板|推扳	thé pae	enwiktionary	差勁／相差
+[le_si]	來死	來死|來西	le sí	enwiktionary	極其／要命（程度後綴）
+[ghae_gho]	閒話	閒話|言話	ghae gho	enwiktionary	話／語言
+[zaon_he_ghae_gho]	上海閒話	上海閒話|上海言話	zaon he ghae gho	enwiktionary	上海話
+[kaon_ghae_gho]	講閒話	講閒話|講言話	kaon ghae gho	enwiktionary	說話／聊天
+[jieu_gnie_tsy]	舊年子	舊年子|舊年仔	jieu gnie tsy	enwiktionary	去年
+[zoq_gniq_tsy]	昨日子	昨日子|昨日仔	zoq gniq tsy	enwiktionary	昨天
+[lau_ti_tsy]	老底子	老底子|老底仔	lau ti tsy	enwiktionary	從前／以前

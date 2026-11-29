@@ -1707,13 +1707,19 @@ public struct Syllabifier: Sendable {
         return out
     }
 
-    /// 列出所有「整串切成完整音節、且音節數最少」的切分（按左側最長優先排序，最多 `limit` 個）。
-    /// 供引擎按詞庫證據在同樣音節數的切分之間消歧（如 nanen：na|nen「哪能」vs nan|en）。
-    public func minimalSyllableSegmentations(_ letters: [Character], forced: Set<Int> = [], limit: Int = 8) -> [[Token]] {
+    /// 列出所有「整串切成完整音節」的合法切分，按音節數由少到多（`minSyl ... minSyl + maxExtraSyllables`）、
+    /// 同音節數內按左側最長優先排序，最多 `limit` 個。
+    /// - `maxExtraSyllables == 0`：僅回傳最少音節數切分（如 `nanen`：`na|nen` vs `nan|en`、協會 `inyi`：`in|yi` vs `i|nyi`）；
+    /// - `maxExtraSyllables >= 1`：一併回傳跨音節黏連拆解路徑（如 `khue`：`khue` 與 `khu|e`「可愛」、`haukhue`：`hau|khu|e`「好可愛」）。
+    public func exactSyllableSegmentations(
+        _ letters: [Character],
+        forced: Set<Int> = [],
+        maxExtraSyllables: Int = 2,
+        limit: Int = 12
+    ) -> [[Token]] {
         let n = letters.count
-        guard n > 0 else { return [] }
+        guard n > 0, limit > 0 else { return [] }
         let sylEdges = edges(letters, forced: forced)
-        // remaining[i] = 從 i 到結尾的最少音節數
         var remaining = Array(repeating: Int.max, count: n + 1)
         remaining[n] = 0
         for i in stride(from: n - 1, through: 0, by: -1) {
@@ -1722,22 +1728,51 @@ public struct Syllabifier: Sendable {
             }
         }
         guard remaining[0] != .max else { return [] }
-        var results: [[Token]] = []
-        var path: [Token] = []
-        func walk(_ i: Int) {
-            if results.count >= limit { return }
-            if i == n {
-                results.append(path)
-                return
-            }
-            // 長的音節先走，結果自然按左側最長優先排序
-            for j in sylEdges[i].sorted(by: >) where remaining[j] != .max && remaining[j] + 1 == remaining[i] {
-                path.append(Token(text: String(letters[i..<j]), start: i, end: j, kind: .syllable))
-                walk(j)
-                path.removeLast()
+        let minSyl = remaining[0]
+        let maxSyl = minSyl + max(0, maxExtraSyllables)
+
+        var canReach = Array(repeating: Array(repeating: false, count: n + 1), count: maxSyl + 1)
+        canReach[0][n] = true
+        if maxSyl >= 1 {
+            for rem in 1...maxSyl {
+                for i in 0..<n {
+                    if sylEdges[i].contains(where: { canReach[rem - 1][$0] }) {
+                        canReach[rem][i] = true
+                    }
+                }
             }
         }
-        walk(0)
+
+        let sortedEdges = sylEdges.map { $0.sorted(by: >) }
+        var results: [[Token]] = []
+        var path: [Token] = []
+
+        func walk(_ i: Int, rem: Int) {
+            if results.count >= limit { return }
+            if rem == 0 {
+                if i == n {
+                    results.append(path)
+                }
+                return
+            }
+            for j in sortedEdges[i] where canReach[rem - 1][j] {
+                path.append(Token(text: String(letters[i..<j]), start: i, end: j, kind: .syllable))
+                walk(j, rem: rem - 1)
+                path.removeLast()
+                if results.count >= limit { return }
+            }
+        }
+
+        for targetSyl in minSyl...maxSyl where canReach[targetSyl][0] {
+            walk(0, rem: targetSyl)
+            if results.count >= limit { break }
+        }
         return results
+    }
+
+    /// 列出所有「整串切成完整音節、且音節數最少」的切分（按左側最長優先排序，最多 `limit` 個）。
+    /// 供引擎按詞庫證據在同樣音節數的切分之間消歧（如 nanen：na|nen「哪能」vs nan|en）。
+    public func minimalSyllableSegmentations(_ letters: [Character], forced: Set<Int> = [], limit: Int = 8) -> [[Token]] {
+        exactSyllableSegmentations(letters, forced: forced, maxExtraSyllables: 0, limit: limit)
     }
 }

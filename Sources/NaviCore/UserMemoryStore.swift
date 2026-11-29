@@ -446,6 +446,22 @@ public final class UserMemoryStore: @unchecked Sendable {
         String(input.lowercased().filter { $0 >= "a" && $0 <= "z" })
     }
 
+    public static func normalizeSelectionKey(_ input: String) -> String {
+        if input.hasPrefix("lx:[") {
+            let suffix = input.dropFirst(3).lowercased().filter {
+                ($0 >= "a" && $0 <= "z") || ($0 >= "0" && $0 <= "9") || $0 == "_" || $0 == "[" || $0 == "]"
+            }
+            return "lx:" + String(suffix.prefix(24))
+        }
+        if input.hasPrefix("t9:") {
+            let suffix = input.dropFirst(3).lowercased().filter {
+                ($0 >= "a" && $0 <= "z") || ($0 >= "2" && $0 <= "9")
+            }
+            return "t9:" + String(suffix.prefix(20))
+        }
+        return String(normalizeKey(input).prefix(16))
+    }
+
     /// LFU-Aging 保留分數：`log2(count + 1) * 1000 - (currentRevision - lastUsed)`。
     /// 兼顧長期高頻核心搭配（對數頻次抗突發刷屏）與近期新鮮記憶（線性時間衰減淘汰一次性陳舊雜訊）。
     @inline(__always)
@@ -515,8 +531,8 @@ public final class UserMemoryStore: @unchecked Sendable {
     private static func sanitizeSelectionPrefs(_ raw: [String: [String: BigramStat]]) -> [String: [String: BigramStat]] {
         var out: [String: [String: BigramStat]] = [:]
         for (rawKey, targetMap) in raw {
-            let key = normalizeKey(rawKey)
-            guard !key.isEmpty, key.count <= 16 else { continue }
+            let key = normalizeSelectionKey(rawKey)
+            guard !key.isEmpty, key.count <= 28 else { continue }
             var cleanMap: [String: BigramStat] = [:]
             for (target, stat) in targetMap where !target.isEmpty && target.count <= 24 && stat.count > 0 {
                 cleanMap[target] = BigramStat(count: min(4, stat.count), lastUsed: stat.lastUsed)
@@ -698,6 +714,78 @@ public final class UserMemoryStore: @unchecked Sendable {
         }
     }
 
+    /// 按繁體詞條文字（及可選規範讀音）刪除已記憶的自組詞（跨拼音方案與九鍵通用，無需知曉原錄入鍵）。
+    @discardableResult
+    public func removeLearnedEntries(
+        text: String,
+        canonicalReading: String? = nil,
+        persistAsync: Bool = true
+    ) -> Bool {
+        guard !text.isEmpty else { return false }
+        let normalizedReading = canonicalReading?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        var changed = false
+        lock.withLock {
+            let hasExactReadingMatch: Bool = {
+                guard !normalizedReading.isEmpty else { return false }
+                for list in payload.unigrams.values {
+                    if list.contains(where: { $0.text == text && $0.reading == normalizedReading }) {
+                        return true
+                    }
+                }
+                return false
+            }()
+
+            var updatedUnigrams = payload.unigrams
+            for (key, var list) in payload.unigrams {
+                let beforeCount = list.count
+                if hasExactReadingMatch {
+                    list.removeAll { $0.text == text && $0.reading == normalizedReading }
+                } else {
+                    list.removeAll { $0.text == text }
+                }
+                if list.count != beforeCount {
+                    changed = true
+                    if list.isEmpty {
+                        updatedUnigrams.removeValue(forKey: key)
+                    } else {
+                        updatedUnigrams[key] = list
+                    }
+                }
+            }
+            if changed {
+                payload.unigrams = updatedUnigrams
+                // 一併清除該自組詞在選詞偏好表中的目標項
+                let prefTarget = "text:\(text)"
+                var updatedPrefs = payload.selectionPrefs
+                for (selKey, var targets) in payload.selectionPrefs {
+                    if targets.removeValue(forKey: prefTarget) != nil {
+                        if targets.isEmpty {
+                            updatedPrefs.removeValue(forKey: selKey)
+                        } else {
+                            updatedPrefs[selKey] = targets
+                        }
+                    }
+                }
+                payload.selectionPrefs = updatedPrefs
+                payload.revision += 1
+                mutationGeneration &+= 1
+                lastUndoSnapshot = nil
+                rebuildCoinedCacheLocked()
+                isDirty = true
+                pendingSave?.cancel()
+                pendingSave = nil
+            }
+        }
+        if changed {
+            if persistAsync {
+                flushAsync()
+            } else {
+                persistIfNeeded()
+            }
+        }
+        return changed
+    }
+
     /// 原子記錄單輪上屏產生的自組詞、上下文搭配與選詞動態偏好（供 `NaviLexiconEngine` 調用，並自動建立單步反悔快照）。
     public func recordTurn(
         coinedWord: (input: String, traditionalText: String, canonicalReading: String)?,
@@ -712,8 +800,8 @@ public final class UserMemoryStore: @unchecked Sendable {
         }()
         let validBigrams = bigrams.filter { !$0.previous.isEmpty && !$0.current.isEmpty }
         let validSelections: [(key: String, target: String)] = selectionPrefs.compactMap { item in
-            let k = Self.normalizeKey(item.inputKey)
-            guard !k.isEmpty, k.count <= 16, !item.target.isEmpty, item.target.count <= 24 else { return nil }
+            let k = Self.normalizeSelectionKey(item.inputKey)
+            guard !k.isEmpty, k.count <= 28, !item.target.isEmpty, item.target.count <= 24 else { return nil }
             return (k, item.target)
         }
         guard validCoined != nil || !validBigrams.isEmpty || !validSelections.isEmpty else { return }
@@ -965,7 +1053,7 @@ public final class UserMemoryStore: @unchecked Sendable {
 
     /// 查詢指定輸入鍵下各選詞目標的動態個人加分（僅用於整串候選排序，不污染底層 Viterbi 對數機率）。
     public func selectionPreferenceBoosts(for input: String) -> [String: Int] {
-        let key = Self.normalizeKey(input)
+        let key = Self.normalizeSelectionKey(input)
         guard !key.isEmpty else { return [:] }
         return lock.withLock {
             guard let targetMap = payload.selectionPrefs[key], !targetMap.isEmpty else { return [:] }

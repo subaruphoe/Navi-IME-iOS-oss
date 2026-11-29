@@ -62,8 +62,8 @@ public final class DomainPackManager {
         case downloaded(count: Int, bytes: Int)
     }
 
-    /// 當前領域詞庫包內容格式與清理版本（v2：合併簡繁重複、剔除動賓短語、宗教字面誤抓與科技／藥品跨包重複）。
-    public nonisolated static let currentPackVersion = 2
+    /// 當前領域詞庫包內容格式與清理版本（v3：新增「語言學」與「網絡熱詞」擴充包，並清理跨包誤標項）。
+    public nonisolated static let currentPackVersion = 3
 
     /// 預設遠端託管基底網址（託管於 `kasan.noadiah.com`）。
     public static let defaultRemoteBaseURL = "https://kasan.noadiah.com/packs"

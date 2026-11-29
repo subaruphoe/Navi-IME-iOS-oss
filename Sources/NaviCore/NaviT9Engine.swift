@@ -732,10 +732,11 @@ extension NaviLexiconEngine {
                     text: e.text
                 ),
                 canonicalReading: e.reading,
-                containsFunctionWord: e.fwTag != nil || functionWordClusterTexts.contains(e.text),
+                containsFunctionWord: NaviLexiconEngine.isGrammaticalFunctionTag(e.fwTag) || functionWordClusterTexts.contains(e.text),
                 matchedInput: matched,
                 comment: nil,
-                kind: .lexicon
+                kind: .lexicon,
+                isUserMemory: e.source == "user"
             )
         }
 
@@ -806,7 +807,7 @@ extension NaviLexiconEngine {
                 checkedToneCoda: opts.checkedToneCoda,
                 text: trad
             )
-            let hasFW = path.parts.contains { $0.fwTag != nil || functionWordClusterTexts.contains($0.text) }
+            let hasFW = path.parts.contains { NaviLexiconEngine.isGrammaticalFunctionTag($0.fwTag) || functionWordClusterTexts.contains($0.text) }
             let cand = Candidate(
                 text: text,
                 traditionalText: trad,
@@ -814,7 +815,8 @@ extension NaviLexiconEngine {
                 canonicalReading: canonReading,
                 containsFunctionWord: hasFW,
                 matchedInput: fullRaw,
-                kind: .lexicon
+                kind: .lexicon,
+                isUserMemory: path.parts.count == 1 && path.parts[0].source == "user"
             )
             sentenceCandidates.append((cand, path))
         }
@@ -893,7 +895,7 @@ extension NaviLexiconEngine {
                             checkedToneCoda: opts.checkedToneCoda,
                             text: joinedTrad
                         )
-                        let hasFW = accParts.contains { $0.fwTag != nil || functionWordClusterTexts.contains($0.text) }
+                        let hasFW = accParts.contains { NaviLexiconEngine.isGrammaticalFunctionTag($0.fwTag) || functionWordClusterTexts.contains($0.text) }
                         add(Candidate(
                             text: joinedDisp,
                             traditionalText: joinedTrad,
@@ -1023,7 +1025,13 @@ extension NaviLexiconEngine {
                     }
                     var addPen = 0
                     if isPrefixAtom {
-                        addPen = (atoms.isEmpty && uCount == 1) ? 0 : 1_350
+                        if atoms.isEmpty && uCount == 1 {
+                            addPen = 0
+                        } else if case .t9Prefix(let pd) = edge.atom, pd.count == 1, uCount >= 6, start > 0 {
+                            addPen = 2_100
+                        } else {
+                            addPen = 1_350
+                        }
                     } else if uCount >= 3, case .t9Complete(let d) = edge.atom, d.count == 1 {
                         // 長數字串中未經 ' 強制切開的 1 鍵裸單字母音節（如 a=2, i=4, r=7）施以碎裂結構罰分，防止 5 音節碎詞截胡正常雙字詞
                         let prevForced = pos == 0 ? false : parsed.units[pos - 1].forcedAfter
@@ -1045,7 +1053,7 @@ extension NaviLexiconEngine {
                             penalty: nextPen
                         ))
                     }
-                    if !isPrefixAtom && collected.count < 80 {
+                    if !isPrefixAtom && (nextAtoms.count <= 1 || collected.count < 120) {
                         dfs(pos: edge.endUnit, atoms: nextAtoms, reqs: nextReqs, penalty: nextPen)
                     }
                 }
@@ -1091,6 +1099,13 @@ extension NaviLexiconEngine {
 
                 let isStart = (i == 0)
                 let isEnd = (sp.endUnit == uCount)
+                let hasTrailingSingleDigitPrefix: Bool = {
+                    guard !isStart, uCount >= 6, let lastAtom = sp.atoms.last, case .t9Prefix(let pd) = lastAtom else {
+                        return false
+                    }
+                    return pd.count == 1
+                }()
+                let effectiveSpanLength = hasTrailingSingleDigitPrefix ? max(1, k - 1) : k
                 for base in best[i] {
                     var best1: (score: Int, entry: Entry)?
                     var best2: (score: Int, entry: Entry)?
@@ -1099,7 +1114,7 @@ extension NaviLexiconEngine {
                             + contextBonus(
                                 prev: base.parts.last,
                                 curr: entry,
-                                spanLength: k,
+                                spanLength: effectiveSpanLength,
                                 isStart: isStart,
                                 isEnd: isEnd
                             )

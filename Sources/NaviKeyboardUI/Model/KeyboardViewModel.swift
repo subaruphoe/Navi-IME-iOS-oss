@@ -472,6 +472,21 @@ public struct T9FlickPopupState: Equatable, Sendable {
     }
 }
 
+/// 長按候選列／候選面板中的用戶記憶詞時彈出的「刪脫」氣泡狀態。
+public struct CandidateDeleteMenuState: Equatable, Sendable {
+    public let candidate: Candidate
+    /// 該候選詞在視窗全域座標系下的外框（供根視圖精準定位「刪脫」氣泡）。
+    public let anchorGlobalRect: CGRect
+    /// 是否來自展開的候選面板（`false` 表示來自頂部橫向候選列）。
+    public let isFromPanel: Bool
+
+    public init(candidate: Candidate, anchorGlobalRect: CGRect, isFromPanel: Bool) {
+        self.candidate = candidate
+        self.anchorGlobalRect = anchorGlobalRect
+        self.isFromPanel = isFromPanel
+    }
+}
+
 /// 詞典「普通話反查」模式下，依用戶實際選字粒度生成的單個注音積木塊（上標上海話讀音、下排漢字）。
 public struct ReverseLookupBlock: Identifiable, Equatable, Sendable {
     public let id: String
@@ -533,10 +548,37 @@ public final class KeyboardViewModel {
 
     /// 下拉鍵：以往下鋪開的快速動畫展開／收起候選面板。補齊到 300 條的查詢在按下瞬間即開始，與動畫時間重疊。
     public func toggleCandidatePanel() {
+        candidateDeleteMenu = nil
         feedback.uiTap()
         clearAllKeyPressStates()
         withAnimation(.easeOut(duration: 0.22)) {
             isCandidatePanelExpanded.toggle()
+        }
+    }
+    /// 長按用戶記憶候選詞彈出的「刪脫」氣泡狀態（`nil` 表示未顯示）。
+    public var candidateDeleteMenu: CandidateDeleteMenuState? = nil
+
+    public func presentCandidateDeleteMenu(for candidate: Candidate, anchorGlobalRect: CGRect, isFromPanel: Bool) {
+        guard candidate.isUserMemory, !showsKaomoji else { return }
+        showsSecondaryMenu = false
+        candidateDeleteMenu = CandidateDeleteMenuState(
+            candidate: candidate,
+            anchorGlobalRect: anchorGlobalRect,
+            isFromPanel: isFromPanel
+        )
+        feedback.secondaryMenuOpened()
+    }
+
+    public func confirmDeleteUserMemoryCandidate() {
+        guard let menu = candidateDeleteMenu else { return }
+        candidateDeleteMenu = nil
+        feedback.uiTap()
+        session.deleteUserMemoryCandidate(menu.candidate)
+    }
+
+    public func dismissCandidateDeleteMenu() {
+        if candidateDeleteMenu != nil {
+            candidateDeleteMenu = nil
         }
     }
     public var activePanel: ToolbarPanel? = nil
@@ -813,12 +855,14 @@ public final class KeyboardViewModel {
         didSet {
             guard layoutClass != oldValue else { return }
             showsSecondaryMenu = false
+            candidateDeleteMenu = nil
             clearAllKeyPressStates()
         }
     }
     public var letterLayout: LetterLayout = .qwerty {
         didSet {
             guard letterLayout != oldValue else { return }
+            candidateDeleteMenu = nil
             clearAllKeyPressStates()
             syncEngineTypoPreferences()
         }
@@ -1228,6 +1272,7 @@ public final class KeyboardViewModel {
 
     @discardableResult
     func pressBegan(_ action: KeyAction, touchSample: KeyTouchSample?, time: Date = Date()) -> Int {
+        if candidateDeleteMenu != nil { candidateDeleteMenu = nil }
         let isInputKey = Self.isDeferredInputAction(action)
         if let spaceTime = pendingSpaceTapTime {
             if isInputKey, time < spaceTime {
@@ -1614,6 +1659,7 @@ public final class KeyboardViewModel {
 
     func handle(_ action: KeyAction, touchSample: KeyTouchSample?) {
         showsSecondaryMenu = false
+        if candidateDeleteMenu != nil { candidateDeleteMenu = nil }
         if isInlineDictionarySearchActive {
             handleDictionaryAction(action)
             return
@@ -1768,6 +1814,7 @@ public final class KeyboardViewModel {
     public func togglePanel(_ panel: ToolbarPanel) {
         feedback.uiTap()
         showsSecondaryMenu = false
+        candidateDeleteMenu = nil
         clearAllKeyPressStates()
         if activePanel == panel {
             if panel == .dictionary {
@@ -1879,6 +1926,7 @@ public final class KeyboardViewModel {
     }
 
     public func selectSyllableOption(_ option: SyllableOption) {
+        candidateDeleteMenu = nil
         flushPendingSpaceIfNeeded()
         flushPendingReturnIfNeeded()
         flushPendingVariantIfNeeded()
@@ -1889,6 +1937,7 @@ public final class KeyboardViewModel {
     }
 
     public func select(_ candidate: Candidate) {
+        candidateDeleteMenu = nil
         flushPendingSpaceIfNeeded()
         flushPendingReturnIfNeeded()
         flushPendingVariantIfNeeded()
@@ -1906,6 +1955,7 @@ public final class KeyboardViewModel {
     }
 
     public func dismissPredictions() {
+        candidateDeleteMenu = nil
         showsKaomoji = false
         feedback.uiTap()
         session.clearPredictions()
@@ -1913,6 +1963,7 @@ public final class KeyboardViewModel {
     }
 
     public func toggleScript() {
+        candidateDeleteMenu = nil
         feedback.uiTap()
         showsKaomoji = false
         session.clearPredictions()

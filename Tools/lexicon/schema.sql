@@ -13,7 +13,7 @@ CREATE TABLE entry (
   syllable_count INTEGER NOT NULL,
   yinping INTEGER NOT NULL DEFAULT 0, -- 低 16 位：可讀陰平遮罩；高 16 位：兼有非陰平之同音雙調遮罩
   fw_tag TEXT,                    -- 虛詞標記，例如 {leq he}
-  domain TEXT                     -- 專業領域詞庫標籤（religion/names/computing/science_tech/business/law/medicine）
+  domain TEXT                     -- 專業領域詞庫標籤（religion/names/computing/science_tech/business/law/medicine/linguistics/slang）
 );
 CREATE INDEX entry_initials ON entry(initials, score DESC);
 CREATE INDEX entry_fuzzy ON entry(fuzzy_key, score DESC);

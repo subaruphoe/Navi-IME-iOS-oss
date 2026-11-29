@@ -1526,4 +1526,48 @@ struct OnboardingRomanizationExampleTests {
         #expect(engine.lookup("963963", limit: 10).candidates.contains { $0.text == "傳染" })
         #expect(engine.lookup("694378", limit: 10).candidates.contains { $0.text == "染布" })
     }
+
+    @Test("歧義拼音反黏連、常駐成語、語言學／網絡熱詞領域包與實詞異寫記憶")
+    func ambiguousAntiGluingIdiomsDomainsAndLexicalVariants() throws {
+        let dbURL = try #require(NaviLexiconData.databaseURL)
+        let mem = UserMemoryStore(defaults: UserDefaults(suiteName: "test.oss.b34.\(UUID().uuidString)")!)
+        let engine = try NaviLexiconEngine(databaseURL: dbURL, memory: mem)
+        var opts = EngineOptions()
+        opts.distinguishesTsiedoe = false
+        opts.accent = .newStyle
+        opts.scheme = .wugniu
+        engine.options = opts
+
+        // 1. 跨音節黏連反拆：khue 同時出「塊」與「可愛」、haukhue 出「好可愛」、lie 出「戀愛」
+        let khue = engine.candidates(for: "khue", limit: 8).map(\.text)
+        #expect(khue.contains("塊"))
+        #expect(khue.contains("可愛"))
+        #expect(engine.candidates(for: "haukhue", limit: 5).first?.text == "好可愛")
+        #expect(engine.candidates(for: "lie", limit: 5).contains { $0.text == "戀愛" })
+
+        // 2. 常駐成語（無需開啟領域包即可直接打出）
+        #expect(engine.candidates(for: "khukheubushin", limit: 5).first?.text == "苦口婆心")
+        #expect(engine.candidates(for: "peqyeuzytsy", limit: 5).first?.text == "不由自主")
+        #expect(engine.candidates(for: "yiqkonhaulon", limit: 5).first?.text == "葉公好龍")
+
+        // 3. 協會式 inyi 雙切分召回「意念 (i nyi)」與開啟語言學包後的「音系 (in yi)」
+        var yahweOpts = opts
+        yahweOpts.scheme = .yahwe
+        yahweOpts.enabledDomains = [.linguistics, .slang]
+        engine.options = yahweOpts
+        let inyi = engine.candidates(for: "inyi", limit: 10).map(\.text)
+        #expect(inyi.contains("意念"))
+        #expect(inyi.contains("音系"))
+        #expect(engine.candidates(for: "zhizohsenmu", limit: 5).first?.text == "全濁聲母")
+        #expect(engine.candidates(for: "necioe", limit: 5).contains { $0.text == "內卷" })
+
+        // 4. 實詞異寫組 [keq_soe] 跨讀音聯動記憶（揀「佮算」後打 kaqsoe 亦升首選，且不寫入自組詞 unigram）
+        engine.options = opts
+        let keqCand = try #require(engine.candidates(for: "keqsoe", limit: 10).first { $0.text == "佮算" })
+        #expect(!keqCand.containsFunctionWord)
+        engine.recordCommittedTurn(segments: [keqCand], composed: keqCand, previousContext: nil)
+        #expect(mem.stats().wordCount == 0)
+        #expect(engine.candidates(for: "keqsoe", limit: 5).first?.text == "佮算")
+        #expect(engine.candidates(for: "kaqsoe", limit: 5).first?.text == "佮算")
+    }
 }

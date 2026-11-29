@@ -282,6 +282,7 @@ struct ToneInputTests {
         #expect(engine.candidates(for: "nyiecieu", limit: 20).contains { $0.text == "研究" })
         #expect(engine.candidates(for: "nhiecieu", limit: 20).contains { $0.text == "研究" })
         for unprescribed in ["nk", "nku", "ngh", "nhg", "nhgu"] {
+            #expect(engine.preeditDisplay(for: unprescribed).contains(" "), "協會未規定 \(unprescribed) 應拆開分詞")
             #expect(!engine.candidates(for: unprescribed, limit: 20).contains {
                 $0.matchedInput == unprescribed && $0.text.count == 1
             }, "協會未規定 \(unprescribed)")
@@ -369,15 +370,33 @@ struct ToneInputTests {
         let lhSingle = engine.candidates(for: "lh", limit: 20).map(\.text)
         #expect(lhSingle.contains("了") && lhSingle.contains("拉"))
 
-        // 2. 開啟「聲調撳鈕」：拒絕所有非自成音節次濁轉清打法（不碎裂出「姆要」等），保留 miau 與 miáu（miau´），且自成音節 mh / nh 依然接受
+        // 2. 開啟「聲調撳鈕」：不再接受所有非自成音節次濁轉清打法，預編輯按普通不合法輸入自然拆開（如 mha → m ha、mhiau → mh iau、lha → l ha），保留 miau 與 miáu（miau´），且自成音節 mh / nh 依然接受
         options.toneKeyEnabled = true
         options.strictToneInput = false
         engine.options = options
 
-        for rejected in ["mhiau", "knie", "nhie", "lha", "lheq", "nk", "nku", "nhau", "lh"] {
-            let cands = engine.candidates(for: rejected, limit: 20)
-            #expect(cands.isEmpty, "開啟聲調撳鈕後應拒絕 \(rejected)，實際得到 \(cands.map(\.text))")
+        #expect(engine.preeditDisplay(for: "mha") == "m ha")
+        #expect(engine.preeditDisplay(for: "mhiau") == "mh iau")
+        #expect(engine.preeditDisplay(for: "nhau") == "n hau")
+        #expect(engine.preeditDisplay(for: "lha") == "l ha")
+        #expect(engine.preeditDisplay(for: "lheq") == "l heq")
+        #expect(engine.preeditDisplay(for: "lh") == "l h")
+        #expect(engine.preeditDisplay(for: "nk") == "n k")
+        #expect(engine.preeditDisplay(for: "nku") == "n ku")
+        #expect(engine.preeditDisplay(for: "knie").contains(" "))
+        #expect(engine.preeditDisplay(for: "nhie").contains(" "))
+
+        for rejected in ["mha", "mhiau", "knie", "nhie", "lha", "lheq", "nk", "nku", "nhau", "lh"] {
+            let cands = engine.candidates(for: rejected, limit: 30)
+            #expect(
+                !cands.contains { $0.matchedInput == rejected && $0.text.count == 1 },
+                "開啟聲調撳鈕後 \(rejected) 不應作為單音節出字，實際得到 \(cands.map { "\($0.text)(\($0.matchedInput))" })"
+            )
         }
+        let mhiauBroken = engine.candidates(for: "mhiau", limit: 30)
+        let mhiauBrokenTexts = mhiauBroken.map(\.text)
+        #expect(!mhiauBrokenTexts.contains("瞄") && !mhiauBrokenTexts.contains("喵") && !mhiauBrokenTexts.contains("苗"))
+        #expect(!mhiauBroken.contains { $0.matchedInput == "mh" && $0.text == "嘸" })
 
         // miau 正常候選不變
         let miauWithToneKey = engine.candidates(for: "miau", limit: 60).map(\.text)
@@ -407,12 +426,14 @@ struct ToneInputTests {
             #expect(nhOn.filter { $0.count == 1 } == nhAcute.filter { $0.count == 1 })
         }
 
-        // 協會式開啟聲調撳鈕同樣拒絕 mhiau / nhie / lheh，保留自成音節 mh / nh
+        // 協會式開啟聲調撳鈕同樣拆開 mha / mhiau / nhie / lheh，不作單音節出字，保留自成音節 mh / nh
         options.scheme = .yahwe
         options.strictToneInput = false
         engine.options = options
-        for rejected in ["mhiau", "nhie", "lheh", "lha"] {
-            #expect(engine.candidates(for: rejected, limit: 20).isEmpty, "協會開啟聲調撳鈕後應拒絕 \(rejected)")
+        for rejected in ["mha", "mhiau", "nhie", "lheh", "lha"] {
+            #expect(engine.preeditDisplay(for: rejected).contains(" "), "協會開啟聲調撳鈕後 \(rejected) 應拆開分詞")
+            let cands = engine.candidates(for: rejected, limit: 30)
+            #expect(!cands.contains { $0.matchedInput == rejected && $0.text.count == 1 }, "協會開啟聲調撳鈕後應拒絕單音節 \(rejected)")
         }
         #expect(engine.candidates(for: "mh", limit: 15).contains { $0.text == "姆" })
         #expect(engine.candidates(for: "nh", limit: 15).contains { $0.text == "嗯" })
