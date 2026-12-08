@@ -34,6 +34,16 @@ CREATE TABLE mandarin (
 );
 CREATE INDEX mandarin_key ON mandarin(replace(pinyin, ' ', ''), score DESC);
 CREATE INDEX mandarin_initials ON mandarin(initials, score DESC);
+CREATE INDEX mandarin_text ON mandarin(text);
+
+-- 輕量高置信英語識別表（Apache-2.0 AOSP 15,000 詞頻表；text 僅在大小寫異於 key 時非 NULL）
+CREATE TABLE english (
+  key TEXT PRIMARY KEY,
+  text TEXT,
+  rank INTEGER NOT NULL,
+  t9_key TEXT NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX english_t9 ON english(t9_key, rank ASC);
 
 -- 虛詞：tag（規範讀音標記）→ 各寫法
 CREATE TABLE function_word (

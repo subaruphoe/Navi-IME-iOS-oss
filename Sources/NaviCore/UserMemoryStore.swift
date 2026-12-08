@@ -260,7 +260,7 @@ public final class UserMemoryStore: @unchecked Sendable {
                 self.bigramStats = UserMemoryStore.sanitizeBigramStats(stats)
             } else if let legacy = try container.decodeIfPresent([String: [String: Int]].self, forKey: .bigrams) {
                 var migrated: [String: [String: BigramStat]] = [:]
-                for (prev, nextMap) in legacy where UserMemoryStore.isCleanTokenText(prev, maxLen: 8) {
+                for (prev, nextMap) in legacy where UserMemoryStore.isCleanBigramContext(prev, maxLen: 8) {
                     var cleanNext: [String: BigramStat] = [:]
                     for (nextWord, count) in nextMap where UserMemoryStore.isCleanTokenText(nextWord, maxLen: 6) && count > 0 {
                         cleanNext[nextWord] = BigramStat(count: count, lastUsed: rev)
@@ -443,23 +443,49 @@ public final class UserMemoryStore: @unchecked Sendable {
     }
 
     public static func normalizeKey(_ input: String) -> String {
-        String(input.lowercased().filter { $0 >= "a" && $0 <= "z" })
+        let lower = input.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if lower.hasPrefix("t9:") || lower.hasPrefix("mdt9:") {
+            return ""
+        }
+        if lower.hasPrefix("md:") {
+            let suffix = String(lower.dropFirst(3).filter { $0 >= "a" && $0 <= "z" })
+            return suffix.isEmpty ? "" : "md:\(suffix)"
+        }
+        return String(lower.filter { $0 >= "a" && $0 <= "z" })
     }
 
     public static func normalizeSelectionKey(_ input: String) -> String {
-        if input.hasPrefix("lx:[") {
-            let suffix = input.dropFirst(3).lowercased().filter {
+        let lower = input.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if lower.hasPrefix("lx:[") {
+            let suffix = lower.dropFirst(3).filter {
                 ($0 >= "a" && $0 <= "z") || ($0 >= "0" && $0 <= "9") || $0 == "_" || $0 == "[" || $0 == "]"
             }
             return "lx:" + String(suffix.prefix(24))
         }
-        if input.hasPrefix("t9:") {
-            let suffix = input.dropFirst(3).lowercased().filter {
+        if lower.hasPrefix("mdt9:") {
+            let suffix = String(lower.dropFirst(5).filter {
                 ($0 >= "a" && $0 <= "z") || ($0 >= "2" && $0 <= "9")
-            }
-            return "t9:" + String(suffix.prefix(20))
+            }.prefix(20))
+            return suffix.isEmpty ? "" : "mdt9:" + suffix
+        }
+        if lower.hasPrefix("md:") {
+            let suffix = String(lower.dropFirst(3).filter {
+                $0 >= "a" && $0 <= "z"
+            }.prefix(20))
+            return suffix.isEmpty ? "" : "md:" + suffix
+        }
+        if lower.hasPrefix("t9:") {
+            let suffix = String(lower.dropFirst(3).filter {
+                ($0 >= "a" && $0 <= "z") || ($0 >= "2" && $0 <= "9")
+            }.prefix(20))
+            return suffix.isEmpty ? "" : "t9:" + suffix
         }
         return String(normalizeKey(input).prefix(16))
+    }
+
+    private static func isCleanBigramContext(_ text: String, maxLen: Int) -> Bool {
+        let body = text.hasPrefix("md:") ? String(text.dropFirst(3)) : text
+        return isCleanTokenText(body, maxLen: maxLen)
     }
 
     /// LFU-Aging 保留分數：`log2(count + 1) * 1000 - (currentRevision - lastUsed)`。
@@ -516,7 +542,7 @@ public final class UserMemoryStore: @unchecked Sendable {
 
     private static func sanitizeBigramStats(_ raw: [String: [String: BigramStat]]) -> [String: [String: BigramStat]] {
         var out: [String: [String: BigramStat]] = [:]
-        for (prev, nextMap) in raw where isCleanTokenText(prev, maxLen: 8) {
+        for (prev, nextMap) in raw where isCleanBigramContext(prev, maxLen: 8) {
             var cleanNext: [String: BigramStat] = [:]
             for (nextWord, stat) in nextMap where isCleanTokenText(nextWord, maxLen: 6) && stat.count > 0 {
                 cleanNext[nextWord] = stat
@@ -1145,9 +1171,9 @@ public final class UserMemoryStore: @unchecked Sendable {
             return sanitizeBigramStats(rich)
         }
         var converted: [String: [String: BigramStat]] = [:]
-        for (prev, nextMap) in archive.bigrams where !prev.isEmpty && prev.count <= 8 {
+        for (prev, nextMap) in archive.bigrams where isCleanBigramContext(prev, maxLen: 8) {
             var sub: [String: BigramStat] = [:]
-            for (nextWord, count) in nextMap where !nextWord.isEmpty && nextWord.count <= 8 && count > 0 {
+            for (nextWord, count) in nextMap where isCleanTokenText(nextWord, maxLen: 6) && count > 0 {
                 sub[nextWord] = BigramStat(count: count, lastUsed: archive.revision)
             }
             if !sub.isEmpty {

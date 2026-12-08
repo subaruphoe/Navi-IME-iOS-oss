@@ -26,6 +26,8 @@ struct SettingsView: View {
     private var scheme: RomanizationScheme = .wugniu
     @AppStorage(NaviSettingsKey.mandarinPinyin, store: NaviSettingsStore.defaults)
     private var mandarinPinyin = true
+    @AppStorage(NaviSettingsKey.mandarinShowWuReading, store: NaviSettingsStore.defaults)
+    private var mandarinShowWuReading = false
     @AppStorage(NaviSettingsKey.inlinePreedit, store: NaviSettingsStore.defaults)
     private var inlinePreedit = true
     @AppStorage(NaviSettingsKey.longPressReturnForNewline, store: NaviSettingsStore.defaults)
@@ -206,12 +208,17 @@ struct SettingsView: View {
                         isOn: letterLayout == .t9 ? .constant(false) : $enhancedTypoCorrection
                     )
                     .disabled(letterLayout == .t9)
+                    NavigationLink {
+                        VoiceInputSettingsView(script: script)
+                    } label: {
+                        VoiceInputSummaryRow(script: script)
+                    }
                 } header: {
                     Text(t("輸入"))
                 } footer: {
                     let lines = [
                         toneKeyEnabled ? t("儂好撳「´」來指定陰平調个字。") : nil,
-                        toneKeyEnabled ? t("開啓聲調撳鈕之後，弗好再用 mh- / nh- / lh- 打次濁轉清个字，假使要指定，儂需要撳聲調撳鈕") : nil,
+                        toneKeyEnabled ? t("開啓聲調撳鈕之後，弗好再用 mh- / nh- / lh- 打次濁轉清个字，假使要指定，儂需要撳聲調撳鈕。") : nil,
                         (enhancedTypoCorrection && letterLayout != .t9) ? t("增強糾錯開啓个辰光會得動態調整鍵盤響應。") : nil,
                     ].compactMap { $0 }
                     if !lines.isEmpty {
@@ -227,8 +234,21 @@ struct SettingsView: View {
                     }
                 }
 
-                Section(t("普通話")) {
+                Section {
                     Toggle(t("混打漢語拼音"), isOn: $mandarinPinyin)
+                    Toggle(t("普通話候選顯示上海話讀音"), isOn: $mandarinShowWuReading)
+                } header: {
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        Text(t("普通話"))
+                        Text("beta")
+                            .font(.caption2.weight(.semibold))
+                            .textCase(nil)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(.quaternary, in: .capsule)
+                    }
+                } footer: {
+                    mandarinSectionFooter
                 }
 
                 Section {
@@ -347,6 +367,29 @@ struct SettingsView: View {
                 #endif
             }
         }
+    }
+
+    private var mandarinSectionFooter: Text {
+        let modeIcon = Image(systemName: "square.on.square.intersection.dashed")
+        let dictIcon = Self.inlineDictionarySymbolImage
+        return Text("\(t("儂好撳")) \(modeIcon) \(t("進入普通話輸入模式，撳")) \(dictIcon) \(t("來看完整个上海閑話發音。"))")
+    }
+
+    private static var inlineDictionarySymbolImage: Image {
+        #if canImport(UIKit)
+        if let raw = UIImage(named: "custom.book.pages.badge.magnifyingglass", in: .module, compatibleWith: nil) {
+            let targetSize = CGSize(width: 12.2, height: 14.9)
+            let format = UIGraphicsImageRendererFormat.default()
+            format.opaque = false
+            let scaled = UIGraphicsImageRenderer(size: targetSize, format: format).image { _ in
+                raw.draw(in: CGRect(origin: .zero, size: targetSize))
+            }
+            .withRenderingMode(.alwaysTemplate)
+            .withBaselineOffset(fromBottom: 2.4)
+            return Image(uiImage: scaled)
+        }
+        #endif
+        return Image(systemName: "character.book.closed")
     }
 }
 
@@ -868,18 +911,18 @@ struct TypingMethodSettingsView: View {
     private var nasalMedialShorthandFooterKey: String {
         switch scheme {
         case .wugniu:
-            "鼻介音簡打：gn- 後頭好省脫介音 -i-，全拼照樣好打（譬如 娘 gnan、元 gnoe、女 gnu）"
+            "鼻介音簡打：gn- 後頭好省脫介音 -i-，全拼照樣好打（譬如 娘 gnan、元 gnoe、女 gnu）。"
         case .yahwe:
-            "鼻介音簡打：ny- 後頭好省脫介音 -i-，全拼照樣好打（譬如 娘 nyan、元 nyoe、女 nyu）"
+            "鼻介音簡打：ny- 後頭好省脫介音 -i-，全拼照樣好打（譬如 娘 nyan、元 nyoe、女 nyu）。"
         case .qianNairong:
-            "鼻介音簡打：nyuoe 好省脫介音 -u-，全拼照樣好打（譬如 元 nyoe、軟 nyoe）"
+            "鼻介音簡打：nyuoe 好省脫介音 -u-，全拼照樣好打（譬如 元 nyoe、軟 nyoe）。"
         }
     }
 
     private var palatalNasalShorthandFooterKey: String {
         scheme == .yahwe
-            ? "鼻音省略：nyi- 好簡打做 ni-（譬如 人 nin、娘 nian、女 niu），開啟後 ny 照普通字母分詞"
-            : "鼻音省略：gni- 好簡打做 ni-（譬如 人 nin、娘 nian、女 niu），開啟後 gn 照普通字母分詞"
+            ? "鼻音省略：nyi- 好簡打做 ni-（譬如 人 nin、娘 nian、女 niu），開啟後 ny 照普通字母分詞。"
+            : "鼻音省略：gni- 好簡打做 ni-（譬如 人 nin、娘 nian、女 niu），開啟後 gn 照普通字母分詞。"
     }
 
     var body: some View {
@@ -899,7 +942,7 @@ struct TypingMethodSettingsView: View {
                     Toggle(t("擦音簡打"), isOn: $affricateShorthand)
                 } footer: {
                     if affricateShorthand {
-                        Text(t("擦音簡打：ts / tsh / zh 用 tz / ts / z 打（譬如 早 tzau、草 tsau、尋 zin）"))
+                        Text(t("擦音簡打：ts / tsh / zh 用 tz / ts / z 打（譬如 早 tzau、草 tsau、尋 zin）。"))
                     }
                 }
             } else {
@@ -1042,7 +1085,7 @@ struct AccentSettingsView: View {
             Section {
                 AccentToggleRow(
                     title: t("約一弗分"),
-                    subtitle: t("-iaq 搭 -iq 合併"),
+                    subtitle: t("-iaq 搭 -iq 合併。"),
                     isOn: Binding(
                         get: { mergesIaqIq ?? AccentOptions.load().mergesIaqIq },
                         set: { mergesIaqIq = $0 }
@@ -1050,27 +1093,27 @@ struct AccentSettingsView: View {
                 )
                 AccentToggleRow(
                     title: t("打黨弗分"),
-                    subtitle: t("-an 搭 -aon 合併，譬如「打」「黨」"),
+                    subtitle: t("-an 搭 -aon 合併，譬如「打」「黨」。"),
                     isOn: $mergesAonAn
                 )
                 AccentToggleRow(
                     title: t("月肉弗分"),
-                    subtitle: t("-iuq 搭 -ioq 合併"),
+                    subtitle: t("-iuq 搭 -ioq 合併。"),
                     isOn: $mergesIuhIoh
                 )
                 AccentToggleRow(
                     title: t("格割弗分"),
-                    subtitle: t("-aq 搭 -eq 合併"),
+                    subtitle: t("-aq 搭 -eq 合併。"),
                     isOn: $mergesAhEh
                 )
                 AccentToggleRow(
                     title: t("齊其弗分"),
-                    subtitle: t("zi- 搭 ji- 合併"),
+                    subtitle: t("zi- 搭 ji- 合併。"),
                     isOn: $mergesZhiJi
                 )
                 AccentToggleRow(
                     title: t("乾官弗分"),
-                    subtitle: t("-oe 搭 -uoe 合併"),
+                    subtitle: t("-oe 搭 -uoe 合併。"),
                     isOn: $mergesUoeOe
                 )
             } header: {
@@ -1080,22 +1123,22 @@ struct AccentSettingsView: View {
             Section {
                 AccentToggleRow(
                     title: t("衣煙弗分"),
-                    subtitle: t("-i 搭 -ie 合併，譬如「衣」「煙」、「梯」「天」"),
+                    subtitle: t("-i 搭 -ie 合併，譬如「衣」「煙」、「梯」「天」。"),
                     isOn: $mergesIeI
                 )
                 AccentToggleRow(
                     title: t("八百弗分"),
-                    subtitle: t("-aeq 搭 -aq 合併，譬如「八」「百」"),
+                    subtitle: t("-aeq 搭 -aq 合併，譬如「八」「百」。"),
                     isOn: $mergesAehAh
                 )
                 AccentToggleRow(
                     title: t("來蘭弗分"),
-                    subtitle: t("-e 搭 -ae 合併，譬如「來」「蘭」"),
+                    subtitle: t("-e 搭 -ae 合併，譬如「來」「蘭」。"),
                     isOn: $mergesAeE
                 )
                 AccentToggleRow(
                     title: t("司書弗分"),
-                    subtitle: t("-y 搭 -yu 合併，譬如「司」「書」"),
+                    subtitle: t("-y 搭 -yu 合併，譬如「司」「書」。"),
                     isOn: Binding(
                         get: {
                             AccentOptionPresentation.effectiveYuY(
@@ -1118,27 +1161,27 @@ struct AccentSettingsView: View {
             Section {
                 AccentToggleRow(
                     title: t("國骨弗分"),
-                    subtitle: t("-oq 搭 -ueq 合併，譬如「國」「骨」"),
+                    subtitle: t("-oq 搭 -ueq 合併，譬如「國」「骨」。"),
                     isOn: $mergesUeqOq
                 )
                 AccentToggleRow(
                     title: t("流音容錯"),
-                    subtitle: t("「地上」「衣裳」裏向 zaon 弱化做 laon"),
+                    subtitle: t("「地上」「衣裳」裏向 zaon 弱化做 laon。"),
                     isOn: $mergesZaonLaon
                 )
                 AccentToggleRow(
                     title: t("弱化容錯"),
-                    subtitle: t("「謝謝」「好像」裏向 zia 弱化做 ya"),
+                    subtitle: t("「謝謝」「好像」裏向 zia 弱化做 ya。"),
                     isOn: $mergesZiaYa
                 )
                 AccentToggleRow(
                     title: t("脣音容錯"),
-                    subtitle: t("容許 v- 搭 w- 有條件弗分，譬如「舞 wu」「吳 vu」「維 we」"),
+                    subtitle: t("容許 v- 搭 w- 有條件弗分，譬如「舞 wu」「吳 vu」「維 we」。"),
                     isOn: $labialVW
                 )
                 AccentToggleRow(
                     title: t("蘇州口音"),
-                    subtitle: t("擦音後 -oe 搭 -e 有條件合併，譬如「歲 se」「最 tse」「脆 tshe」"),
+                    subtitle: t("擦音後 -oe 搭 -e 有條件合併，譬如「歲 se」「最 tse」「脆 tshe」。"),
                     isOn: Binding(
                         get: { effectiveSuzhouOeE },
                         set: { suzhouOeE = $0 }
@@ -1612,7 +1655,20 @@ struct LearnedWordsListView: View {
         return store.allLearnedEntries(limit: 1500)
     }
 
+    private func isMandarinEntry(_ entry: UserMemoryStore.LearnedEntrySummary) -> Bool {
+        entry.inputKey.hasPrefix("md:") || entry.inputKey.hasPrefix("mdt9:")
+    }
+
     private func formattedReading(for entry: UserMemoryStore.LearnedEntrySummary, options: EngineOptions) -> String {
+        if isMandarinEntry(entry) {
+            if !entry.reading.isEmpty {
+                return entry.reading
+            }
+            if entry.inputKey.hasPrefix("mdt9:") {
+                return String(entry.inputKey.dropFirst("mdt9:".count))
+            }
+            return String(entry.inputKey.dropFirst("md:".count))
+        }
         guard !entry.reading.isEmpty else { return entry.inputKey }
         return Wugniu.displayReading(
             entry.reading,
@@ -1638,9 +1694,17 @@ struct LearnedWordsListView: View {
             } else {
                 Section {
                     ForEach(items) { entry in
-                        HStack {
+                        HStack(spacing: 6) {
                             Text(entry.text)
                                 .font(.body)
+                            if isMandarinEntry(entry) {
+                                Text("普")
+                                    .font(.caption2.weight(.medium))
+                                    .foregroundStyle(.secondary)
+                                    .padding(.horizontal, 4)
+                                    .padding(.vertical, 1)
+                                    .background(.quaternary, in: .capsule)
+                            }
                             Text(formattedReading(for: entry, options: activeOptions))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)

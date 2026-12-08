@@ -105,6 +105,10 @@ public struct NaviKeyboardView: View {
                 .transition(.opacity.combined(with: .scale(scale: 0.92)))
                 .zIndex(20)
             }
+            if let mirror = model.voiceMirrorSession, mirror.activePopoverSegmentID != nil {
+                VoiceMirrorAlternativePopover(model: model, mirror: mirror)
+                    .zIndex(22)
+            }
         }
         .background {
             if let boardBackground = activeTheme.boardBackground {

@@ -204,10 +204,10 @@ private final class SystemKeySoundDispatcher: @unchecked Sendable {
 public final class HapticKeyFeedback: KeyFeedback {
     public static let shared = HapticKeyFeedback()
 
-    private let softGenerator = UIImpactFeedbackGenerator(style: .soft)
-    private let rigidImpactGenerator = UIImpactFeedbackGenerator(style: .rigid)
-    private let heavyImpactGenerator = UIImpactFeedbackGenerator(style: .heavy)
-    private let selectionGenerator = UISelectionFeedbackGenerator()
+    private var softGenerator = UIImpactFeedbackGenerator(style: .soft)
+    private var rigidImpactGenerator = UIImpactFeedbackGenerator(style: .rigid)
+    private var heavyImpactGenerator = UIImpactFeedbackGenerator(style: .heavy)
+    private var selectionGenerator = UISelectionFeedbackGenerator()
 
     @ObservationIgnored private var isReloadScheduled = false
     @ObservationIgnored private var lastHapticUptime: TimeInterval = 0
@@ -257,6 +257,17 @@ public final class HapticKeyFeedback: KeyFeedback {
         case .heavyImpact:
             heavyImpactGenerator.prepare()
         }
+    }
+
+    /// 語音收音會話（`PlayAndRecord`）關閉後重建 Taptic Engine 產生器實例並重新預熱，
+    /// 消除 iOS `corehapticsd` 在音訊路由切換後對舊 Generator 實例的重新握手延遲。
+    public func resetAfterAudioSessionTeardown() {
+        softGenerator = UIImpactFeedbackGenerator(style: .soft)
+        rigidImpactGenerator = UIImpactFeedbackGenerator(style: .rigid)
+        heavyImpactGenerator = UIImpactFeedbackGenerator(style: .heavy)
+        selectionGenerator = UISelectionFeedbackGenerator()
+        lastHapticUptime = 0
+        prepare()
     }
 
     public func keyDown(_ action: KeyAction) {
@@ -373,8 +384,8 @@ public final class HapticKeyFeedback: KeyFeedback {
             rigidImpactGenerator.impactOccurred(intensity: max(0.55, 0.92 * factor))
             rigidImpactGenerator.prepare()
         case .heavyImpact:
-            heavyImpactGenerator.impactOccurred(intensity: max(0.68, 1.0 * factor))
-            heavyImpactGenerator.prepare()
+            rigidImpactGenerator.impactOccurred(intensity: max(0.68, 1.0 * factor))
+            rigidImpactGenerator.prepare()
         }
     }
 
@@ -384,7 +395,7 @@ public final class HapticKeyFeedback: KeyFeedback {
     /// - `1156`: 功能／修飾／空白／回車鍵（`key_press_modifier.caf`）
     public func playSystemKeyClick(for action: KeyAction = .character("a")) {
         let soundID: UInt32 = switch action {
-        case .character:
+        case .character, .t9Key:
             1104
         case .delete:
             1155
@@ -396,7 +407,7 @@ public final class HapticKeyFeedback: KeyFeedback {
 }
 #endif
 
-/// 單顆鍵帽狀態（iOS 真機按壓視覺由 `KeyboardTouchSurfaceView` 原生 UIKit 圖層直接驅動，此模型僅供氣泡、下滑提示與非 UIKit 預覽同步）。
+/// 單顆鍵帽輕量按壓狀態（零計時器、按下即 true、抬起即 false；iOS 實際視覺變暗由 `KeyboardTouchSurfaceView` 原生 UIKit 圖層直接呈現，徹底杜絕 SwiftUI 圖層漏重繪卡住）。
 @MainActor
 @Observable
 public final class KeyPressState {
@@ -583,21 +594,65 @@ public final class KeyboardViewModel {
     }
     public var activePanel: ToolbarPanel? = nil
     public var dictionaryQuery: String = ""
+    public var dictionaryMarkedText: String = ""
     public var dictionaryResults: [LexiconEntry] = []
-    /// 詞典面板內是否已進入「漢語拼音反查」輸入模式（開啟後只能透過再點工具列詞典按鈕關閉退出）。
-    public private(set) var isMandarinReverseLookup = false
+    /// 是否處於「普通話（海派雙軌）」輸入模式（可透過工具列切換，與詞典面板解耦）。
+    public private(set) var isMandarinMode = false
+    /// 向後相容只讀別名。
+    public var isMandarinReverseLookup: Bool { isMandarinMode }
     /// 反查期間已正式上屏至宿主輸入框的選字積木塊序列（與用戶退格刪除保持同步）。
     public private(set) var committedReverseLookupBlocks: [ReverseLookupBlock] = []
     /// 分段選詞預覽塊的穩定 ID 池：令預覽片段正式上屏時沿用同一 ID 平滑過渡，按退格撤銷預覽時亦可觸發淡出動畫。
     @ObservationIgnored private var previewReverseLookupBlockIDs: [String] = []
-    /// 常規詞典搜尋欄是否攔截鍵盤輸入（未開啟反查時為 `true`；開啟反查後鍵盤走正常漢語拼音組字直接上屏）。
-    private var isInlineDictionarySearchActive: Bool {
-        activePanel == .dictionary && !isMandarinReverseLookup
+    /// 上海話模式詞典搜尋欄專用的輸出轉接器（由 ViewModel 強持有，供 `session.overrideOutput` 弱引用）。
+    @ObservationIgnored private var dictionaryOutputAdapter: DictionarySearchTextOutput?
+    /// 上海話模式下是否正在使用詞典搜尋欄（啟用 `session.overrideOutput` 將輸入與選詞導向搜尋框）。
+    public var isInlineDictionarySearchActive: Bool {
+        activePanel == .dictionary && !isMandarinMode
+    }
+
+    /// 空白鍵右下角模式標示（英文 `"ABC"`、普通話 `"普"`、上海話 `"滬"`／`"沪"`）。
+    public var spaceModeBadgeText: String {
+        if isEnglish { return "ABC" }
+        if isMandarinMode { return "普" }
+        return script == .traditional ? "滬" : "沪"
+    }
+
+    /// 切換輸入模式時於空白鍵中央閃現的語言名稱及淡出控制狀態。
+    public private(set) var spaceModeFlashText: String? = nil
+    public private(set) var spaceModeFlashOpacity: Double = 0
+    public private(set) var spaceModeFlashToken: Int = 0
+    @ObservationIgnored private var spaceModeFlashTask: Task<Void, Never>?
+
+    public func triggerSpaceModeFlash(_ text: String) {
+        spaceModeFlashTask?.cancel()
+        spaceModeFlashText = text
+        spaceModeFlashOpacity = 1.0
+        spaceModeFlashToken &+= 1
+        let token = spaceModeFlashToken
+        spaceModeFlashTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(700))
+            guard let self, !Task.isCancelled, self.spaceModeFlashToken == token else { return }
+            self.spaceModeFlashOpacity = 0
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled, self.spaceModeFlashToken == token else { return }
+            self.spaceModeFlashText = nil
+        }
+    }
+
+    public func cancelSpaceModeFlash() {
+        spaceModeFlashTask?.cancel()
+        spaceModeFlashTask = nil
+        if spaceModeFlashOpacity != 0 || spaceModeFlashText != nil {
+            spaceModeFlashOpacity = 0
+            spaceModeFlashText = nil
+            spaceModeFlashToken &+= 1
+        }
     }
 
     /// 反查面板實際顯示的積木塊列表（已上屏片段 ＋ 分段選詞中已揀定的預覽片段）。
     public var displayedReverseLookupBlocks: [ReverseLookupBlock] {
-        guard isMandarinReverseLookup else { return [] }
+        guard isMandarinMode else { return [] }
         let composingSegs = session.selectedSegments
         guard !composingSegs.isEmpty else {
             previewReverseLookupBlockIDs.removeAll(keepingCapacity: true)
@@ -841,12 +896,12 @@ public final class KeyboardViewModel {
     public var showsPreeditInBar = false
     /// 按下字符鍵時的放大氣泡。iOS 27 系統鍵盤默認不顯示，這裡跟隨。
     public var showsKeyCallouts = false
-    /// 計算當前鍵盤狀態對應的精確容器高度（九鍵選讀音欄位於候選欄上方，組字時展開）。
+    /// 計算當前鍵盤狀態對應的精確容器高度（九鍵選讀音欄位於候選欄上方，與詞典彈窗獨立疊加互不覆蓋）。
     public func preferredHeight(for baseTheme: NaviKeyboardTheme) -> CGFloat {
         let activeTheme = usesT9Grid ? baseTheme.applyingT9CompactMetrics() : baseTheme
         return activeTheme.height(
             showingDictionaryPopup: activePanel == .dictionary,
-            isReverseLookup: isMandarinReverseLookup,
+            isReverseLookup: isMandarinMode,
             showingT9Syllables: showsT9SyllableBar
         )
     }
@@ -857,6 +912,9 @@ public final class KeyboardViewModel {
             showsSecondaryMenu = false
             candidateDeleteMenu = nil
             clearAllKeyPressStates()
+            if layoutClass.isPadFull != oldValue.isPadFull {
+                syncEngineTypoPreferences()
+            }
         }
     }
     public var letterLayout: LetterLayout = .qwerty {
@@ -867,22 +925,31 @@ public final class KeyboardViewModel {
             syncEngineTypoPreferences()
         }
     }
-    /// 當前是否渲染緊湊九鍵（九宮格）鍵位網格（普通話反查下同樣保持九鍵；iPad 全寬、英文模式與常規詞典搜尋欄啟用時自動使用 26 鍵）。
+    /// 當前實際渲染與送往引擎的字母佈局：iPad 全寬佈局下若用戶偏好為九鍵，自動與視覺一樣切回 26 鍵 QWERTY，
+    /// 同時保留 `letterLayout` 本身的用戶設定以便捏合回浮動小鍵盤時無縫恢復九鍵。
+    public var effectiveLetterLayout: LetterLayout {
+        (layoutClass.isPadFull && letterLayout == .t9) ? .qwerty : letterLayout
+    }
+    /// 當前是否渲染緊湊九鍵（九宮格）鍵位網格（上海話／普通話與詞典速查下皆保持九鍵；僅 iPad 全寬、英文與非字母面板切換）。
     public var usesT9Grid: Bool {
         mode == .letters
-            && letterLayout == .t9
-            && !layoutClass.isPadFull
+            && effectiveLetterLayout == .t9
             && !isEnglish
-            && !isInlineDictionarySearchActive
             && activePanel != .clipboard
             && activePanel != .emoji
     }
-    /// 九鍵組字時是否於候選列正上方顯示橫向「選讀音列」（如 `mi  ni  m  n  o`，含普通話九鍵反查；組字全程保持開啟直至上屏或清空）。
+    /// 九鍵組字時是否於候選列正上方（推薦欄正下方）顯示橫向「選讀音列」（如 `mi  ni  m  n  o`，含普通話模式與詞典速查；組字全程保持開啟直至上屏或清空）。
     public var showsT9SyllableBar: Bool {
         usesT9Grid
             && session.isComposing
             && !showsKaomoji
-            && (activePanel == nil || isMandarinReverseLookup)
+    }
+    /// 普通話模式下候選列是否顯示上海話讀音標註。
+    public var showWuReadingInMandarin: Bool = NaviSettingsStore.defaults.bool(forKey: NaviSettingsKey.mandarinShowWuReading) {
+        didSet {
+            guard showWuReadingInMandarin != oldValue else { return }
+            syncEngineTypoPreferences()
+        }
     }
     /// 是否開啟增強糾錯（交界無形動態寬容區＋多詞音節格動態糾錯與分詞；九鍵模式下停用）。
     public var enhancedTypoCorrection: Bool = (NaviSettingsStore.defaults.object(forKey: NaviSettingsKey.enhancedTypoCorrection) as? Bool) ?? true {
@@ -891,9 +958,9 @@ public final class KeyboardViewModel {
             syncEngineTypoPreferences()
         }
     }
-    /// 當前佈局下實際生效的增強糾錯狀態（九鍵模式下固定為 `false`，保留用戶為 26 鍵存儲的設定值）。
+    /// 當前佈局下實際生效的增強糾錯狀態（實際呈現九鍵模式下固定為 `false`，保留用戶為 26 鍵存儲的設定值）。
     public var effectiveEnhancedTypoCorrection: Bool {
-        enhancedTypoCorrection && letterLayout != .t9
+        enhancedTypoCorrection && effectiveLetterLayout != .t9
     }
     /// 是否開啟空白鍵右側的「´」陰平聲調撳鈕。
     public var toneKeyEnabled: Bool = NaviSettingsStore.defaults.bool(forKey: NaviSettingsKey.toneKeyEnabled) {
@@ -911,7 +978,7 @@ public final class KeyboardViewModel {
         }
     }
     public var showsToneKey: Bool {
-        toneKeyEnabled && mode == .letters && !isEnglish && !isMandarinReverseLookup
+        toneKeyEnabled && mode == .letters && !isEnglish && !isMandarinMode
     }
     /// 當前宿主輸入框要求的回車鍵類型（如 `.search`、`.go`、`.send`、`.done` 等）。
     public var returnKeyKind: ReturnKeyKind = .default
@@ -952,7 +1019,7 @@ public final class KeyboardViewModel {
     #endif
     @ObservationIgnored public var onDismissKeyboard: (() -> Void)?
     @ObservationIgnored public var onOpenSettings: (() -> Void)?
-    /// 鍵盤需要改變高度時（九鍵選讀音欄或詞典彈窗變動）由視圖回調，宿主據此更新高度約束。
+    /// 鍵盤需要改變高度時（推薦欄彈出／收起）由視圖回調，宿主據此更新高度約束。
     @ObservationIgnored public var onPreferredHeightChange: ((CGFloat) -> Void)?
     @ObservationIgnored private var lastShiftTap: Date = .distantPast
     @ObservationIgnored private var pressStatesGrid: [[KeyPressState]] = (0..<4).map { _ in
@@ -1000,7 +1067,7 @@ public final class KeyboardViewModel {
     }
 
     private func appendReverseLookupSegments(_ segments: [Candidate]) {
-        guard activePanel == .dictionary, isMandarinReverseLookup else {
+        guard activePanel == .dictionary, isMandarinMode else {
             previewReverseLookupBlockIDs.removeAll(keepingCapacity: true)
             return
         }
@@ -1008,7 +1075,11 @@ public final class KeyboardViewModel {
         previewReverseLookupBlockIDs.removeAll(keepingCapacity: true)
         for (idx, seg) in segments.enumerated() where !seg.text.isEmpty {
             let blockID = idx < reusableIDs.count ? reusableIDs[idx] : UUID().uuidString
-            let reading = session.engine.wuReadingAnnotation(for: seg.traditionalText)
+            let reading: String = if seg.isEmoji {
+                ""
+            } else {
+                session.engine.wuReadingAnnotation(for: seg.traditionalText)
+            }
             committedReverseLookupBlocks.append(
                 ReverseLookupBlock(
                     id: blockID,
@@ -1021,7 +1092,7 @@ public final class KeyboardViewModel {
     }
 
     private func appendReverseLookupLiteral(_ literal: String) {
-        guard activePanel == .dictionary, isMandarinReverseLookup, !literal.isEmpty else { return }
+        guard activePanel == .dictionary, isMandarinMode, !literal.isEmpty else { return }
         let reading = session.engine.wuReadingAnnotation(for: literal)
         committedReverseLookupBlocks.append(
             ReverseLookupBlock(
@@ -1033,7 +1104,7 @@ public final class KeyboardViewModel {
     }
 
     private func deleteLastReverseLookupCharacter() {
-        guard activePanel == .dictionary, isMandarinReverseLookup,
+        guard activePanel == .dictionary, isMandarinMode,
               var last = committedReverseLookupBlocks.last else { return }
         if last.text.count <= 1 {
             committedReverseLookupBlocks.removeLast()
@@ -1049,35 +1120,169 @@ public final class KeyboardViewModel {
         committedReverseLookupBlocks[committedReverseLookupBlocks.count - 1] = last
     }
 
-    /// 於詞典框內按下「反查」按鈕：進入漢語拼音反查模式（開啟後直至關閉詞典面板前保持此模式）。
-    public func activateMandarinReverseLookup() {
-        guard activePanel == .dictionary, !isMandarinReverseLookup else { return }
+    /// 切換「上海閑話 ↔ 普通話（海派雙軌）」輸入模式（工具列 `square.on.square.intersection.dashed` 按鈕）。
+    public func toggleMandarinMode() {
         feedback.uiTap()
-        showsKaomoji = false
+        setMandarinMode(!isMandarinMode)
+    }
+
+    // MARK: - 增強語音輸入（Smartisan 大爆炸長按 ＋ Qwen3-ASR-0.6B WebGPU ＋ 頂欄藍線 Mirror）
+    public var voiceInputEnabled: Bool = {
+        let d = NaviSettingsStore.defaults
+        if let explicit = d.object(forKey: NaviSettingsKey.voiceInputEnabled) as? Bool {
+            return explicit
+        }
+        return d.bool(forKey: NaviSettingsKey.voiceModelInstalledFlag)
+    }()
+    public var voiceTouchRadiusThreshold: CGFloat = {
+        let raw = NaviSettingsStore.defaults.double(forKey: NaviSettingsKey.voiceTouchRadiusThreshold)
+        return raw >= 12 ? CGFloat(raw) : 30.0
+    }()
+    public var voiceHoldDelaySeconds: TimeInterval = {
+        let raw = NaviSettingsStore.defaults.double(forKey: NaviSettingsKey.voiceHoldDelayMs)
+        return raw >= 180 ? raw / 1000.0 : 0.33
+    }()
+    public var hasHostFullAccess: Bool = true
+    public var voiceBigBangState = VoiceBigBangState() {
+        didSet {
+            let nextVisible = voiceBigBangState.isVisible
+            if isVoiceOverlayVisible != nextVisible {
+                isVoiceOverlayVisible = nextVisible
+            }
+            let nextBlurred = (voiceBigBangState.phase == .active || voiceBigBangState.phase == .recognizing)
+            if isVoiceFrostBlurred != nextBlurred {
+                isVoiceFrostBlurred = nextBlurred
+            }
+        }
+    }
+    /// 僅在語音遮罩掛載／卸載時翻轉一次（不隨 `fingerPoint` 或即時串流 `statusText` 重繪 40 顆按鍵）。
+    public private(set) var isVoiceOverlayVisible = false
+    /// 控制底層鍵帽輕毛玻璃半徑（`.active`／`.recognizing` 為 `true`，收合與閒置為 `false` 零離屏緩衝）。
+    public private(set) var isVoiceFrostBlurred = false
+    public var voiceMirrorSession: VoiceMirrorSession? = nil
+    @ObservationIgnored private var voiceContextBeforeUtterance: String? = nil
+    @ObservationIgnored private var hasVoiceStreamedMarkedText = false
+    @ObservationIgnored private var lastVoiceStreamedDisplayText = ""
+    @ObservationIgnored private var voiceErrorCollapseTask: Task<Void, Never>?
+    @ObservationIgnored private var voiceCollapseFallbackTask: Task<Void, Never>?
+    #if canImport(UIKit) && canImport(WebKit) && !os(watchOS)
+    @ObservationIgnored private weak var registeredVoiceHostView: UIView?
+    @ObservationIgnored public var onAttachVoiceWebView: ((UIView) -> Void)?
+    #endif
+
+    #if canImport(UIKit) && canImport(WebKit) && !os(watchOS)
+    @ObservationIgnored private var _voiceWebEngine: VoiceASRWebEngine?
+    public var voiceWebEngine: VoiceASRWebEngine {
+        if let existing = _voiceWebEngine { return existing }
+        let eng = VoiceASRWebEngine()
+        wireVoiceWebEngineCallbacks(eng)
+        _voiceWebEngine = eng
+        return eng
+    }
+    @ObservationIgnored var onVoiceAudioFrameForShader: ((VoiceASRWebEngine.AudioMeterFrame) -> Void)?
+    #endif
+
+    /// 顯式設定普通話／上海話模式：安全清空當前組字與內嵌暫定文字、同步詞典覆寫輸出、並在空白鍵中央閃現語言提示。
+    public func setMandarinMode(_ enabled: Bool) {
+        guard enabled != isMandarinMode || isEnglish else { return }
+        candidateDeleteMenu = nil
+        voiceMirrorSession = nil
         showsSecondaryMenu = false
+        showsKaomoji = false
         isCandidatePanelExpanded = false
+        isTrackpadMode = false
+        if activePanel == .clipboard || activePanel == .emoji {
+            activePanel = nil
+        }
+        pendingPresses.removeAll()
+        pendingSpaceTapTime = nil
+        pendingReturnTapTime = nil
+        pendingVariantTap = nil
+        pendingFlickCrossTap = nil
+        clearAllKeyPressStates()
+
+        // 切換模式前先清空進行中的組字與暫定文字（若正處於吳語內嵌詞典，先清空其 markedText 再解綁 overrideOutput）
+        session.clearComposing()
+        dictionaryMarkedText = ""
         if isEnglish {
             isEnglish = false
         }
+        isMandarinMode = enabled
         mode = .letters
         shift = .off
-        dictionaryQuery = ""
-        dictionaryResults = []
-        committedReverseLookupBlocks = []
-        previewReverseLookupBlockIDs.removeAll(keepingCapacity: true)
-        session.reset()
-        isMandarinReverseLookup = true
+
+        if activePanel == .dictionary {
+            committedReverseLookupBlocks = []
+            previewReverseLookupBlockIDs.removeAll(keepingCapacity: true)
+            if enabled {
+                session.overrideOutput = nil
+                dictionaryOutputAdapter?.markedText = ""
+                dictionaryOutputAdapter?.markedCursorOffset = nil
+            } else {
+                wireDictionaryOverrideOutput()
+                refreshDictionaryResults()
+            }
+        } else {
+            session.overrideOutput = nil
+        }
+
         syncEngineTypoPreferences()
+        triggerSpaceModeFlash(NaviI18n.text(enabled ? "普通話" : "上海閑話", script: uiScript))
     }
 
-    private func deactivateMandarinReverseLookup() {
-        guard isMandarinReverseLookup else { return }
-        session.reset()
+    private func wireDictionaryOverrideOutput() {
+        let adapter = dictionaryOutputAdapter ?? DictionarySearchTextOutput()
+        dictionaryOutputAdapter = adapter
+        adapter.onTextChange = nil
+        adapter.onMarkedTextChange = nil
+        adapter.text = dictionaryQuery
+        adapter.markedText = ""
+        adapter.markedCursorOffset = nil
+        dictionaryMarkedText = ""
+        adapter.onTextChange = { [weak self] newText in
+            guard let self else { return }
+            if self.dictionaryQuery != newText {
+                self.dictionaryQuery = newText
+            }
+            self.refreshDictionaryResults()
+        }
+        adapter.onMarkedTextChange = { [weak self] newMarked in
+            guard let self else { return }
+            if self.dictionaryMarkedText != newMarked {
+                self.dictionaryMarkedText = newMarked
+            }
+            if self.dictionaryQuery.isEmpty {
+                self.refreshDictionaryResults()
+            }
+        }
+        session.overrideOutput = adapter
+    }
+
+    private func teardownDictionaryOverrideOutput() {
+        session.clearComposing()
+        session.overrideOutput = nil
+        dictionaryMarkedText = ""
+        dictionaryOutputAdapter?.markedText = ""
+        dictionaryOutputAdapter?.markedCursorOffset = nil
+    }
+
+    private func closeDictionaryPanel() {
+        teardownDictionaryOverrideOutput()
         isCandidatePanelExpanded = false
-        isMandarinReverseLookup = false
         committedReverseLookupBlocks.removeAll()
         previewReverseLookupBlockIDs.removeAll(keepingCapacity: true)
-        syncEngineTypoPreferences()
+        activePanel = nil
+    }
+
+    /// 鍵盤擴展即將收起（`viewWillDisappear`）時清理閃現提示、按鍵狀態與未完成之詞典搜尋覆寫輸出。
+    public func handleKeyboardWillDisappear() {
+        cancelSpaceModeFlash()
+        clearAllKeyPressStates()
+        abortVoiceBigBangImmediately()
+        voiceMirrorSession = nil
+        if activePanel == .dictionary || session.overrideOutput != nil {
+            closeDictionaryPanel()
+        }
     }
 
     public func reloadPreferences() {
@@ -1102,25 +1307,49 @@ public final class KeyboardViewModel {
         if strictToneInput != strictTone {
             strictToneInput = strictTone
         }
+        let showWu = defaults.bool(forKey: NaviSettingsKey.mandarinShowWuReading)
+        if showWuReadingInMandarin != showWu {
+            showWuReadingInMandarin = showWu
+        }
         let activeSkin = KeyboardSkinPreferences.activeSkin(from: defaults)
         if skin != activeSkin {
             skin = activeSkin
+        }
+        let nextVoiceEnabled: Bool = if let explicit = defaults.object(forKey: NaviSettingsKey.voiceInputEnabled) as? Bool {
+            explicit
+        } else {
+            defaults.bool(forKey: NaviSettingsKey.voiceModelInstalledFlag)
+        }
+        if voiceInputEnabled != nextVoiceEnabled {
+            voiceInputEnabled = nextVoiceEnabled
+        }
+        let radiusVal = defaults.double(forKey: NaviSettingsKey.voiceTouchRadiusThreshold)
+        let nextRadius: CGFloat = radiusVal >= 12 ? CGFloat(radiusVal) : 30.0
+        if abs(voiceTouchRadiusThreshold - nextRadius) > 0.05 {
+            voiceTouchRadiusThreshold = nextRadius
+        }
+        let holdMsVal = defaults.double(forKey: NaviSettingsKey.voiceHoldDelayMs)
+        let nextHoldSec: TimeInterval = holdMsVal >= 180 ? (holdMsVal / 1000.0) : 0.33
+        if abs(voiceHoldDelaySeconds - nextHoldSec) > 0.002 {
+            voiceHoldDelaySeconds = nextHoldSec
         }
         syncEngineTypoPreferences()
     }
 
     private func syncEngineTypoPreferences() {
-        let layout = letterLayout
+        let layout = effectiveLetterLayout
         let enhanced = effectiveEnhancedTypoCorrection
         let toneKey = toneKeyEnabled
         let strictTone = strictToneInput
-        let reverseLookup = isMandarinReverseLookup
+        let mandarinMode = isMandarinMode
+        let showWu = showWuReadingInMandarin
         session.updateEngineOptions { opts in
             opts.letterLayout = layout
             opts.enhancedTypoCorrection = enhanced
             opts.toneKeyEnabled = toneKey
             opts.strictToneInput = strictTone
-            opts.isMandarinReverseLookup = reverseLookup
+            opts.isMandarinMode = mandarinMode
+            opts.showWuReadingInMandarin = showWu
         }
     }
 
@@ -1177,10 +1406,10 @@ public final class KeyboardViewModel {
         KeyboardLayout.make(
             mode: mode,
             showsNextKeyboardKey: showsNextKeyboardKey,
-            letters: letterLayout,
+            letters: effectiveLetterLayout,
             isEnglish: isEnglish,
             showsToneKey: showsToneKey,
-            isMandarinReverseLookup: isMandarinReverseLookup,
+            isMandarinReverseLookup: isMandarinMode,
             isInlineDictionarySearch: isInlineDictionarySearchActive,
             layoutClass: layoutClass
         )
@@ -1193,14 +1422,14 @@ public final class KeyboardViewModel {
         mode == .letters && shift != .off && !isSeparatorKeyActive ? character.uppercased() : character
     }
 
-    /// 組字中（或詞典速查輸入拼音時）Shift 鍵轉為分詞鍵（輸入 `'` 音節分隔符）。
+    /// 組字中 Shift 鍵轉為分詞鍵（輸入 `'` 音節分隔符）。
     public var isSeparatorKeyActive: Bool {
-        mode == .letters && !isEnglish && (session.isComposing || (isInlineDictionarySearchActive && !dictionaryQuery.isEmpty))
+        mode == .letters && !isEnglish && session.isComposing
     }
 
     /// 回車鍵當前應顯示的 SF Symbol 名稱。
     public var returnSymbolName: String {
-        if isForcingNewlineReturn || isInlineDictionarySearchActive {
+        if isForcingNewlineReturn || (isInlineDictionarySearchActive && !session.isComposing) {
             return "return.left"
         }
         return returnKeyKind.symbolName
@@ -1215,7 +1444,7 @@ public final class KeyboardViewModel {
     /// - 對齊 iOS 原生九鍵視覺：九鍵模式下「確認」維持與一般鍵帽一致的通透底色，僅在 Search / Go / Send / Done 等明確宿主動作時轉為強調色；
     /// - 26 鍵模式下組字確認與宿主動作皆顯示強調色。
     public var isReturnKeyProminent: Bool {
-        if isInlineDictionarySearchActive {
+        if isInlineDictionarySearchActive && !session.isComposing {
             return false
         }
         if usesT9Grid {
@@ -1225,16 +1454,13 @@ public final class KeyboardViewModel {
     }
 
     var spaceTitle: String {
-        if isInlineDictionarySearchActive {
-            return NaviI18n.text(dictionaryResults.isEmpty ? "上海閑話" : "選定", script: uiScript)
+        if session.isComposing {
+            return NaviI18n.text("選定", script: uiScript)
         }
-        if isMandarinReverseLookup {
-            return NaviI18n.text(session.isComposing ? "選定" : "漢語拼音", script: uiScript)
-        }
-        return NaviI18n.text(session.isComposing ? "選定" : "上海閑話", script: uiScript)
+        return NaviI18n.text(isMandarinMode ? "漢語拼音" : "上海閑話", script: uiScript)
     }
     var returnTitle: String {
-        if isInlineDictionarySearchActive {
+        if isInlineDictionarySearchActive && !session.isComposing {
             return NaviI18n.text("關閉", script: uiScript)
         }
         if session.isComposing {
@@ -1277,17 +1503,13 @@ public final class KeyboardViewModel {
         if let spaceTime = pendingSpaceTapTime {
             if isInputKey, time < spaceTime {
                 // 雙指快打時前一字母／九鍵觸點更早（time < spaceTime），但因同幀批次或邊緣延遲晚於空白鍵送達：
-                // 先補送該按鍵，再重新執行這顆空白鍵（組字中即選首選上屏，英文／大寫則維持待命於放開時補空白於字母之後）。
+                // 先補送該按鍵，空白鍵維持待命（於放開或後續按鍵按下時依序執行選詞或補空白）。
                 pendingSpaceTapTime = nil
                 pressCounter &+= 1
                 feedback.keyDown(action)
                 commitPendingPresses()
                 handle(action, touchSample: touchSample)
-                if isInlineDictionarySearchActive || session.isComposing {
-                    handle(.space)
-                } else {
-                    pendingSpaceTapTime = spaceTime
-                }
+                pendingSpaceTapTime = spaceTime
                 return pressCounter
             }
             flushPendingSpaceIfNeeded()
@@ -1348,7 +1570,7 @@ public final class KeyboardViewModel {
     }
 
     private func prefetchIfComposingLetter(_ c: String, touchSample: KeyTouchSample?) {
-        if mode == .letters, !isEnglish, shift == .off, (activePanel == nil || isMandarinReverseLookup),
+        if mode == .letters, !isEnglish, shift == .off, (activePanel == nil || activePanel == .dictionary),
            c.count == 1, let ch = c.first, ch.isASCII, ch.isLowercase {
             session.prefetchLookup(appending: c, touchSample: touchSample)
         }
@@ -1362,8 +1584,8 @@ public final class KeyboardViewModel {
 
     private func commitCharacterPresses(_ due: [(token: Int, action: KeyAction, touchSample: KeyTouchSample?, time: Date)]) {
         guard !due.isEmpty else { return }
+        cancelSpaceModeFlash()
         if due.count > 1,
-           !isInlineDictionarySearchActive,
            activePanel != .clipboard,
            !showsKaomoji,
            !isEnglish,
@@ -1479,11 +1701,7 @@ public final class KeyboardViewModel {
     /// 下滑快捷符號一律按字面量輸出（即便是 `'` 也不當作組字分詞符；組字中自動與首選候選原子合併上屏）。
     private func handleFlickLiteral(_ flick: String) {
         showsSecondaryMenu = false
-        if isInlineDictionarySearchActive {
-            dictionaryQuery += flick
-            refreshDictionaryResults()
-            return
-        }
+        cancelSpaceModeFlash()
         if activePanel == .clipboard {
             activePanel = nil
         }
@@ -1534,9 +1752,8 @@ public final class KeyboardViewModel {
         isForcingNewlineReturn = true
         feedback.keyRepeat(.returnKey)
         if isInlineDictionarySearchActive {
-            activePanel = nil
-            dictionaryQuery = ""
-            dictionaryResults = []
+            closeDictionaryPanel()
+            return
         }
         session.forceNewline()
         if !session.isComposing { isCandidatePanelExpanded = false }
@@ -1564,8 +1781,10 @@ public final class KeyboardViewModel {
         }
     }
 
-    /// 按下空白鍵：若正在組字（或詞典面板中），立即上屏首選候選並回傳 `true`（本次按壓已完成選詞，靜止停留不再自動進入空白鍵觸控板模式）；
-    /// 否則先記錄觸點時間進入待命狀態並回傳 `false`，若長按或左右滑動則轉為游標觸控板模式，若直接放開則輸入空白。
+    /// 按下空白鍵（對齊 iOS 原生輸入法行為）：
+    /// 組字與非組字狀態下按下空白鍵皆不立刻上屏，而是先記錄觸點時間進入待命狀態並回傳 `false`；
+    /// - 若直接短按抬起（或緊接按下後續字元鍵），才選定首選候選上屏或輸出空白；
+    /// - 若按住滿閾值或左右滑動，則無縫轉為游標觸控板模式（組字中於內嵌拼音內移動光標並即時調整光標前候選）。
     @discardableResult
     public func beginSpacePress(time: Date = Date()) -> Bool {
         flushPendingReturnIfNeeded()
@@ -1573,35 +1792,36 @@ public final class KeyboardViewModel {
         flushPendingFlickCrossIfNeeded()
         commitPendingPresses()
         feedback.keyDown(.space)
-        if isInlineDictionarySearchActive || session.isComposing {
-            pendingSpaceTapTime = nil
-            handle(.space)
-            return true
-        } else {
-            pendingSpaceTapTime = time
-            return false
-        }
+        pendingSpaceTapTime = time
+        return false
     }
 
     /// 長按空白鍵達閾值或開始水平滑動時，進入游標移動觸控板模式（隱藏按鍵文字，不輸出空白，僅觸發無聲刻度震動）。
     public func activateTrackpadMode() {
         pendingSpaceTapTime = nil
+        cancelSpaceModeFlash()
         if !isTrackpadMode {
             isTrackpadMode = true
-            let hasControllableText = session.isComposing
-                || (session.output?.canMoveCursor(by: -1) ?? false)
-                || (session.output?.canMoveCursor(by: 1) ?? false)
+            let hasControllableText: Bool = if session.isComposing {
+                session.canMoveComposingCursor(by: -1) || session.canMoveComposingCursor(by: 1)
+            } else {
+                (session.output?.canMoveCursor(by: -1) ?? false) || (session.output?.canMoveCursor(by: 1) ?? false)
+            }
             if hasControllableText {
                 feedback.cursorMoved()
             }
         }
     }
 
-    /// 在觸控板模式下按步數移動游標（僅當輸入框內在該方向有可控制的文字時才移動並觸發無聲刻度震動）。
+    /// 在觸控板模式下按步數移動游標（組字中移動內嵌拼音光標並跟隨更新光標前候選；非組字中移動宿主輸入框游標）。
     public func moveCursor(by offset: Int) {
         guard offset != 0 else { return }
         activateTrackpadMode()
-        let canMove = session.isComposing || (session.output?.canMoveCursor(by: offset) ?? false)
+        let canMove: Bool = if session.isComposing {
+            session.canMoveComposingCursor(by: offset)
+        } else {
+            session.output?.canMoveCursor(by: offset) ?? false
+        }
         guard canMove else { return }
         session.moveCursor(by: offset)
         feedback.cursorMoved()
@@ -1635,9 +1855,9 @@ public final class KeyboardViewModel {
     @discardableResult
     public func performRepeatDelete() -> Bool {
         if isInlineDictionarySearchActive {
-            guard !dictionaryQuery.isEmpty else { return false }
+            guard session.isComposing || !dictionaryQuery.isEmpty else { return false }
             feedback.keyRepeat(.delete)
-            handle(.delete)
+            session.deleteBackward()
             return true
         }
         let canDelete = session.isComposing || (session.output?.hasTextBeforeCursor ?? true)
@@ -1659,23 +1879,23 @@ public final class KeyboardViewModel {
 
     func handle(_ action: KeyAction, touchSample: KeyTouchSample?) {
         showsSecondaryMenu = false
+        if voiceMirrorSession != nil { voiceMirrorSession = nil }
         if candidateDeleteMenu != nil { candidateDeleteMenu = nil }
-        if isInlineDictionarySearchActive {
-            handleDictionaryAction(action)
-            return
-        }
         if activePanel == .clipboard || (activePanel == .emoji && action != .delete && action != .emojiKeyboard) {
             activePanel = nil
         }
         if showsKaomoji { showsKaomoji = false }
         switch action {
         case .kaomoji:
+            cancelSpaceModeFlash()
             if session.isComposing { session.space() }
             session.clearPredictions()
             showsKaomoji = true
         case .emojiKeyboard:
+            cancelSpaceModeFlash()
             togglePanel(.emoji)
         case .character(let c):
+            cancelSpaceModeFlash()
             if isEnglish {
                 session.insertLiteral(mode == .letters && shift != .off ? c.uppercased() : c)
                 if shift == .once { shift = .off }
@@ -1686,6 +1906,7 @@ public final class KeyboardViewModel {
                 session.type(c, touchSample: mode == .letters ? touchSample : nil)
             }
         case .t9Key(let digit, _):
+            cancelSpaceModeFlash()
             session.typeT9Digit(digit)
         case .t9Separator:
             if session.isComposing {
@@ -1710,13 +1931,21 @@ public final class KeyboardViewModel {
             clearAllKeyPressStates()
             shift = .off
             isEnglish = true
+            triggerSpaceModeFlash("English")
         case .exitEnglishMode:
             session.clearPredictions()
             clearAllKeyPressStates()
             shift = .off
             isEnglish = false
+            triggerSpaceModeFlash(NaviI18n.text(isMandarinMode ? "普通話" : "上海閑話", script: uiScript))
         case .tallReturnBottom:
-            session.returnKey()
+            if isInlineDictionarySearchActive && !session.isComposing {
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                    closeDictionaryPanel()
+                }
+            } else {
+                session.returnKey()
+            }
         case .shift:
             if isSeparatorKeyActive {
                 session.type("'")
@@ -1730,14 +1959,30 @@ public final class KeyboardViewModel {
                 lastShiftTap = now
             }
         case .delete:
-            session.deleteBackward()
+            if isInlineDictionarySearchActive && !session.isComposing && dictionaryQuery.isEmpty {
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                    closeDictionaryPanel()
+                }
+            } else {
+                session.deleteBackward()
+            }
         case .space:
             session.space()
         case .returnKey:
-            session.returnKey()
+            if isInlineDictionarySearchActive && !session.isComposing {
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                    closeDictionaryPanel()
+                }
+            } else {
+                session.returnKey()
+            }
         case .nextKeyboard:
             onNextKeyboard?()
         case .dismissKeyboard:
+            cancelSpaceModeFlash()
+            if activePanel == .dictionary || session.overrideOutput != nil {
+                closeDictionaryPanel()
+            }
             onDismissKeyboard?()
         case .mode(let newMode):
             if mode != newMode {
@@ -1748,55 +1993,6 @@ public final class KeyboardViewModel {
             break
         }
         if !session.isComposing { isCandidatePanelExpanded = false }
-    }
-
-    private func handleDictionaryAction(_ action: KeyAction) {
-        switch action {
-        case .character(let c):
-            if c == "´" {
-                guard let last = dictionaryQuery.last, last.isASCII, last.isLetter else { return }
-                dictionaryQuery += "´"
-            } else {
-                dictionaryQuery += c.lowercased()
-            }
-            refreshDictionaryResults()
-        case .shift:
-            if !dictionaryQuery.isEmpty, !dictionaryQuery.hasSuffix("'"), !dictionaryQuery.hasSuffix("´") {
-                dictionaryQuery += "'"
-                refreshDictionaryResults()
-            }
-        case .delete:
-            if !dictionaryQuery.isEmpty {
-                dictionaryQuery.removeLast()
-                refreshDictionaryResults()
-            } else {
-                withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
-                    activePanel = nil
-                }
-            }
-        case .space:
-            if let first = dictionaryResults.first {
-                selectDictionaryEntry(first)
-            }
-        case .returnKey:
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
-                activePanel = nil
-            }
-        case .nextKeyboard:
-            onNextKeyboard?()
-        case .dismissKeyboard:
-            activePanel = nil
-            onDismissKeyboard?()
-        case .mode(let newMode):
-            if mode != newMode {
-                clearAllKeyPressStates()
-            }
-            mode = newMode
-        case .emojiKeyboard:
-            togglePanel(.emoji)
-        case .kaomoji, .spacer, .t9Key, .t9Separator, .t9SeparatorOrKaomoji, .t9SelectSyllable, .t9EnglishMode, .exitEnglishMode, .tallReturnBottom:
-            break
-        }
     }
 
     public func closeEmojiKeyboard() {
@@ -1818,7 +2014,9 @@ public final class KeyboardViewModel {
         clearAllKeyPressStates()
         if activePanel == panel {
             if panel == .dictionary {
-                deactivateMandarinReverseLookup()
+                teardownDictionaryOverrideOutput()
+                committedReverseLookupBlocks.removeAll()
+                previewReverseLookupBlockIDs.removeAll(keepingCapacity: true)
             }
             if panel == .emoji {
                 var tx = Transaction()
@@ -1833,8 +2031,10 @@ public final class KeyboardViewModel {
             }
             return
         }
-        if activePanel == .dictionary {
-            deactivateMandarinReverseLookup()
+        if activePanel == .dictionary || session.overrideOutput != nil {
+            teardownDictionaryOverrideOutput()
+            committedReverseLookupBlocks.removeAll()
+            previewReverseLookupBlockIDs.removeAll(keepingCapacity: true)
         }
         showsKaomoji = false
         isCandidatePanelExpanded = false
@@ -1856,14 +2056,33 @@ public final class KeyboardViewModel {
             ClipboardHistoryStore.shared.reload()
         }
         if panel == .dictionary {
-            mode = .letters
-            if !session.rawInput.isEmpty {
-                dictionaryQuery = session.rawInput
-                session.reset()
-            } else if dictionaryQuery.isEmpty, let ctx = contextLookupCandidate {
-                dictionaryQuery = ctx
+            if isEnglish {
+                isEnglish = false
             }
-            refreshDictionaryResults()
+            mode = .letters
+            shift = .off
+            if !isMandarinMode {
+                let rawQuery: String
+                if usesT9Grid || session.rawInput.contains(where: { ("2"..."9").contains($0) }) {
+                    rawQuery = session.preeditReading
+                        .replacingOccurrences(of: " ", with: "")
+                        .replacingOccurrences(of: "'", with: "")
+                } else {
+                    rawQuery = session.rawInput
+                }
+                session.clearComposing()
+                if !rawQuery.isEmpty {
+                    dictionaryQuery = rawQuery
+                } else if dictionaryQuery.isEmpty, let ctx = contextLookupCandidate {
+                    dictionaryQuery = ctx
+                }
+                wireDictionaryOverrideOutput()
+                refreshDictionaryResults()
+            } else {
+                session.overrideOutput = nil
+                committedReverseLookupBlocks = []
+                previewReverseLookupBlockIDs.removeAll(keepingCapacity: true)
+            }
         }
         withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
             activePanel = panel
@@ -1875,8 +2094,16 @@ public final class KeyboardViewModel {
     }
 
     public func setDictionaryQuery(_ query: String) {
-        dictionaryQuery = query
-        refreshDictionaryResults()
+        session.clearComposing()
+        dictionaryMarkedText = ""
+        if let adapter = dictionaryOutputAdapter, session.overrideOutput === adapter {
+            adapter.markedText = ""
+            adapter.markedCursorOffset = nil
+            adapter.text = query
+        } else {
+            dictionaryQuery = query
+            refreshDictionaryResults()
+        }
     }
 
     /// 詞典搜尋框顯示字串（將尾隨「´」即時渲染為主元音重音符號，如 `thaon´` → `tháon`）。
@@ -1886,17 +2113,24 @@ public final class KeyboardViewModel {
     }
 
     public func refreshDictionaryResults() {
+        let activeQuery: String = if !dictionaryQuery.isEmpty {
+            dictionaryQuery
+        } else if !usesT9Grid && !session.rawInput.isEmpty {
+            session.rawInput
+        } else {
+            ""
+        }
         if let lexEngine = session.engine as? NaviLexiconEngine {
             var opts = lexEngine.options
             opts.script = script
             opts.toneKeyEnabled = toneKeyEnabled
             opts.strictToneInput = strictToneInput
             lexEngine.options = opts
-            dictionaryResults = lexEngine.searchLexicon(dictionaryQuery, limit: 40)
+            dictionaryResults = lexEngine.searchLexicon(activeQuery, limit: 40)
             return
         }
         if let sampleEngine = session.engine as? SampleLexiconEngine {
-            let q = dictionaryQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let q = activeQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             if q.isEmpty {
                 dictionaryResults = Array(sampleEngine.entries.prefix(20))
             } else {
@@ -1911,6 +2145,7 @@ public final class KeyboardViewModel {
 
     public func selectDictionaryEntry(_ entry: LexiconEntry) {
         feedback.candidateSelected()
+        teardownDictionaryOverrideOutput()
         session.insertLiteral(entry.text)
         withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
             activePanel = nil
@@ -1964,32 +2199,527 @@ public final class KeyboardViewModel {
 
     public func toggleScript() {
         candidateDeleteMenu = nil
+        cancelSpaceModeFlash()
         feedback.uiTap()
         showsKaomoji = false
         session.clearPredictions()
-        if isMandarinReverseLookup {
+        if activePanel == .dictionary {
+            isEnglish = false
             script = (script == .traditional) ? .simplified : .traditional
-        } else if isEnglish {
+            NaviSettingsStore.defaults.set(script.rawValue, forKey: NaviSettingsKey.script)
+            let targetScript = script
+            session.updateEngineOptions { $0.script = targetScript }
+            if isMandarinMode {
+                for i in committedReverseLookupBlocks.indices {
+                    let trad = committedReverseLookupBlocks[i].traditionalText
+                    committedReverseLookupBlocks[i].text = session.engine.convertToActiveScript(trad)
+                }
+                if session.isComposing {
+                    session.expandCandidatesIfNeeded()
+                }
+            } else {
+                refreshDictionaryResults()
+                if session.isComposing {
+                    session.expandCandidatesIfNeeded()
+                }
+            }
+            return
+        }
+        if activePanel == .clipboard {
+            activePanel = nil
+        }
+        if isEnglish {
             isEnglish = false
             script = .traditional
+            triggerSpaceModeFlash(NaviI18n.text(isMandarinMode ? "普通話" : "上海閑話", script: uiScript))
         } else if script == .traditional {
             script = .simplified
         } else {
             isEnglish = true
+            triggerSpaceModeFlash("English")
         }
         NaviSettingsStore.defaults.set(script.rawValue, forKey: NaviSettingsKey.script)
         let targetScript = script
         session.updateEngineOptions { $0.script = targetScript }
-        if isMandarinReverseLookup {
-            for i in committedReverseLookupBlocks.indices {
-                let trad = committedReverseLookupBlocks[i].traditionalText
-                committedReverseLookupBlocks[i].text = session.engine.convertToActiveScript(trad)
-            }
-            if session.isComposing {
-                session.expandCandidatesIfNeeded()
-            }
-        } else if activePanel == .dictionary {
-            refreshDictionaryResults()
+    }
+
+    // MARK: - Voice Big-Bang Lifecycle & TopBar Mirror Replacement
+
+    /// 當前鍵位區是否允許大面積指腹長按觸發增強語音輸入（支援 26 鍵與九鍵，涵蓋上海話與普通話雙模式；收合動畫期間再次按壓亦可無縫重啟）。
+    public var canTriggerVoiceBigBang: Bool {
+        voiceInputEnabled
+            && (voiceBigBangState.phase == .idle || voiceBigBangState.phase == .collapsing)
+            && mode == .letters
+            && !isEnglish
+            && activePanel == nil
+            && !isCandidatePanelExpanded
+            && !showsKaomoji
+    }
+
+    public func beginVoiceBigBang(at point: CGPoint) {
+        guard voiceBigBangState.phase == .idle || voiceBigBangState.phase == .collapsing else { return }
+        voiceErrorCollapseTask?.cancel()
+        voiceErrorCollapseTask = nil
+        voiceCollapseFallbackTask?.cancel()
+        voiceCollapseFallbackTask = nil
+        if voiceBigBangState.phase == .collapsing {
+            voiceBigBangState = VoiceBigBangState()
         }
+        cancelSpaceModeFlash()
+        showsSecondaryMenu = false
+        candidateDeleteMenu = nil
+        voiceMirrorSession = nil
+        if session.isComposing {
+            session.space()
+        }
+        session.clearPredictions()
+
+        let now = ProcessInfo.processInfo.systemUptime
+        var next = VoiceBigBangState()
+        next.phase = .active
+        next.originPoint = point
+        next.fingerPoint = point
+        next.startUptime = now
+
+        if !hasHostFullAccess {
+            next.statusText = NaviI18n.text("請開啓「允許完整取用」搭麥克風權限", script: uiScript)
+            next.requiresSettingsAction = true
+            voiceBigBangState = next
+            return
+        }
+
+        #if canImport(UIKit) && canImport(WebKit) && !os(watchOS)
+        if !VoiceASRWebEngine.isRecordPermissionGranted {
+            VoiceDebugLogger.log("KB", "beginVoiceBigBang: recordPermission != .granted -> open app prompt")
+            next.statusText = NaviI18n.text("請扗系統設定開啓麥克風權限", script: uiScript)
+            next.requiresSettingsAction = true
+            voiceBigBangState = next
+            return
+        }
+        #endif
+
+        let physMB = String(format: "%.1f", VoiceDebugLogger.currentPhysicalFootprintMB())
+        VoiceDebugLogger.log(
+            "KB",
+            "beginVoiceBigBang: mode=local, fullAccess=\(hasHostFullAccess), physMB=\(physMB)"
+        )
+
+        if !VoiceModelManager.isModelReady() {
+            if VoiceModelManager.hasCoreModelWeights() {
+                VoiceModelManager.shared.startDownload()
+                next.statusText = NaviI18n.text("語音模型載入扗許…", script: uiScript)
+                next.requiresSettingsAction = true
+                voiceBigBangState = next
+                return
+            }
+            next.statusText = NaviI18n.text("請先扗 Navi 設定下載本地語音模型", script: uiScript)
+            next.requiresSettingsAction = true
+            voiceBigBangState = next
+            return
+        }
+
+        // 麥克風尚未真正回傳首幀真實硬體音訊前，膠囊僅呈現流光動畫、不提前顯示「聽扗許…」，待 `onRecordingStarted` 確認收音就緒後才浮現字樣
+        next.statusText = ""
+        next.isMicReady = false
+        next.requiresSettingsAction = false
+        voiceBigBangState = next
+        voiceContextBeforeUtterance = session.output?.contextTextForLookup
+        hasVoiceStreamedMarkedText = false
+        lastVoiceStreamedDisplayText = ""
+
+        #if canImport(UIKit) && canImport(WebKit) && !os(watchOS)
+        if let host = registeredVoiceHostView {
+            voiceWebEngine.registerHostContainerView(host)
+        }
+        let wv = voiceWebEngine.ensureHostWebView()
+        onAttachVoiceWebView?(wv)
+        voiceWebEngine.startRecording()
+        #endif
+    }
+
+    public func updateVoiceBigBangFinger(at point: CGPoint) {
+        guard voiceBigBangState.phase == .active else { return }
+        voiceBigBangState.fingerPoint = point
+    }
+
+    private func startVoiceBigBangCollapse() {
+        voiceErrorCollapseTask?.cancel()
+        voiceErrorCollapseTask = nil
+        voiceCollapseFallbackTask?.cancel()
+        voiceCollapseFallbackTask = nil
+        guard voiceBigBangState.phase != .idle, voiceBigBangState.phase != .collapsing else { return }
+        let collapseToken = ProcessInfo.processInfo.systemUptime
+        voiceBigBangState.phase = .collapsing
+        voiceBigBangState.collapseStartUptime = collapseToken
+        // 保底計時器：若 CADisplayLink 因視窗切換或幀率節流未回報收合完成，於 320ms 後強制歸位 .idle，杜絕狀態卡死阻擋下次觸發
+        voiceCollapseFallbackTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(320))
+            guard !Task.isCancelled,
+                  let self,
+                  self.voiceBigBangState.phase == .collapsing,
+                  self.voiceBigBangState.collapseStartUptime == collapseToken else { return }
+            self.completeVoiceBigBangCollapse()
+        }
+    }
+
+    public func endVoiceBigBang(commit: Bool) {
+        guard voiceBigBangState.phase == .active else { return }
+        let requiresSettings = voiceBigBangState.requiresSettingsAction
+        if requiresSettings {
+            startVoiceBigBangCollapse()
+            return
+        }
+
+        if !commit || (!voiceBigBangState.isMicReady && lastVoiceStreamedDisplayText.isEmpty) {
+            clearVoiceStreamingDraftIfNeeded()
+            startVoiceBigBangCollapse()
+            #if canImport(UIKit) && canImport(WebKit) && !os(watchOS)
+            _voiceWebEngine?.abortRecording()
+            #endif
+            return
+        }
+
+        // 抬手後保持鍵盤毛玻璃與流光狀態，若尚未串流出字則頂欄顯示「扗許識別...」，直到完整識別並算好異寫 variants 定稿後才收起
+        voiceBigBangState.phase = .recognizing
+        if lastVoiceStreamedDisplayText.isEmpty {
+            voiceBigBangState.statusText = NaviI18n.text("扗許識別...", script: uiScript)
+        }
+        #if canImport(UIKit) && canImport(WebKit) && !os(watchOS)
+        onVoiceAudioFrameForShader?(.init())
+        voiceWebEngine.stopAndFinalize()
+        #else
+        startVoiceBigBangCollapse()
+        #endif
+    }
+
+    public func completeVoiceBigBangCollapse() {
+        voiceCollapseFallbackTask?.cancel()
+        voiceCollapseFallbackTask = nil
+        if voiceBigBangState.phase == .collapsing {
+            voiceBigBangState = VoiceBigBangState()
+        }
+    }
+
+    public func abortVoiceBigBangImmediately() {
+        voiceErrorCollapseTask?.cancel()
+        voiceErrorCollapseTask = nil
+        voiceCollapseFallbackTask?.cancel()
+        voiceCollapseFallbackTask = nil
+        clearVoiceStreamingDraftIfNeeded()
+        if voiceBigBangState.phase != .idle {
+            voiceBigBangState = VoiceBigBangState()
+        }
+        #if canImport(UIKit) && canImport(WebKit) && !os(watchOS)
+        _voiceWebEngine?.abortRecording()
+        #endif
+    }
+
+    private func clearVoiceStreamingDraftIfNeeded() {
+        lastVoiceStreamedDisplayText = ""
+        guard hasVoiceStreamedMarkedText else { return }
+        hasVoiceStreamedMarkedText = false
+        session.output?.setMarkedText("")
+        session.output?.unmarkText()
+    }
+
+    private func formatStreamingPartialText(_ raw: String) -> String {
+        guard !raw.isEmpty else { return "" }
+        if script == .simplified {
+            return session.engine.convertToActiveScript(raw)
+        }
+        return raw.applyingTransform(StringTransform("Hans-Hant"), reverse: false) ?? raw
+    }
+
+    public func trimVoiceEngineMemoryIfLoaded() {
+        // 切勿在用戶正按住講話（.active）或鬆手等待識別（.recognizing）期間因系統常規記憶體警告強行銷毀收音／識別 WebView！
+        guard voiceBigBangState.phase == .idle else {
+            VoiceDebugLogger.log("KB", "ignored didReceiveMemoryWarning during active voice phase=\(voiceBigBangState.phase)")
+            return
+        }
+        #if canImport(UIKit) && canImport(WebKit) && !os(watchOS)
+        _voiceWebEngine?.trimMemory()
+        #endif
+    }
+
+    #if canImport(UIKit) && canImport(WebKit) && !os(watchOS)
+    /// 僅記錄宿主容器視圖引用（平時正常打字絕不初始化任何 `WKWebView`，確保零 WebKit 進程與零音訊會話干擾按鍵震動／音效）。
+    public func attachVoiceCaptureIfPermitted(into hostView: UIView) {
+        registeredVoiceHostView = hostView
+        _voiceWebEngine?.registerHostContainerView(hostView)
+    }
+
+    /// 僅當單指大面積指腹按下達標（`voiceAreaReached`）時於 `330ms` 蓄力期間預熱收音頁。
+    public func prewarmVoiceCaptureForThumbHold() {
+        guard voiceInputEnabled,
+              hasHostFullAccess,
+              VoiceASRWebEngine.isRecordPermissionGranted else { return }
+        if let host = registeredVoiceHostView {
+            voiceWebEngine.registerHostContainerView(host)
+        }
+        voiceWebEngine.prewarmCaptureForThumbHold()
+    }
+
+    public func scheduleIdleVoiceCaptureCleanup() {
+        _voiceWebEngine?.scheduleIdleCaptureCleanupIfUnused()
+    }
+    #endif
+
+    #if canImport(UIKit) && canImport(WebKit) && !os(watchOS)
+    private func presentVoiceErrorAndScheduleCollapse(_ message: String) {
+        clearVoiceStreamingDraftIfNeeded()
+        guard voiceBigBangState.phase == .active || voiceBigBangState.phase == .recognizing else { return }
+        voiceBigBangState.statusText = message
+        voiceBigBangState.requiresSettingsAction = true
+        voiceErrorCollapseTask?.cancel()
+        voiceErrorCollapseTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(1350))
+            guard !Task.isCancelled else { return }
+            self?.startVoiceBigBangCollapse()
+        }
+    }
+
+    private func wireVoiceWebEngineCallbacks(_ eng: VoiceASRWebEngine) {
+        eng.onLoadProgress = { [weak self] progressText in
+            guard let self,
+                  self.voiceBigBangState.phase == .recognizing,
+                  self.lastVoiceStreamedDisplayText.isEmpty else { return }
+            if !progressText.isEmpty {
+                self.voiceBigBangState.statusText = progressText
+            }
+        }
+        eng.onModelLoaded = { [weak self] in
+            guard let self,
+                  self.voiceBigBangState.phase == .recognizing,
+                  self.lastVoiceStreamedDisplayText.isEmpty else { return }
+            self.voiceBigBangState.statusText = NaviI18n.text("扗許識別...", script: self.uiScript)
+        }
+        eng.onRecordingStarted = { [weak self] in
+            guard let self,
+                  self.voiceBigBangState.phase == .active,
+                  !self.voiceBigBangState.requiresSettingsAction else { return }
+            self.voiceBigBangState.isMicReady = true
+            if self.lastVoiceStreamedDisplayText.isEmpty {
+                self.voiceBigBangState.statusText = NaviI18n.text("聽扗許…", script: self.uiScript)
+            }
+        }
+        eng.onStartFailure = { [weak self] kind in
+            guard let self else { return }
+            switch kind {
+            case .micPermissionDenied:
+                self.presentVoiceErrorAndScheduleCollapse(NaviI18n.text("請扗系統設定開啓麥克風權限", script: self.uiScript))
+            case .micBusyInCall:
+                self.presentVoiceErrorAndScheduleCollapse(NaviI18n.text("電話當中麥克風畀佔用，暫時嘸沒辦法收音", script: self.uiScript))
+            case .workerUnavailable(let detail):
+                self.presentVoiceErrorAndScheduleCollapse(NaviI18n.text(detail, script: self.uiScript))
+            }
+        }
+        eng.onAudioFrame = nil
+        eng.onPartialTranscript = { [weak self] stable, tail in
+            guard let self,
+                  (self.voiceBigBangState.phase == .active || self.voiceBigBangState.phase == .recognizing),
+                  !self.voiceBigBangState.requiresSettingsAction else { return }
+            let combinedRaw = (stable + tail).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !combinedRaw.isEmpty else { return }
+            let formatted = self.formatStreamingPartialText(combinedRaw)
+            guard formatted != self.lastVoiceStreamedDisplayText else { return }
+            self.lastVoiceStreamedDisplayText = formatted
+
+            if let out = self.session.output, out.supportsMarkedText {
+                out.setMarkedText(formatted)
+                self.hasVoiceStreamedMarkedText = true
+            }
+            // 同步於頂欄展示即時串流尾句，回饋感直觀流暢
+            let preview = formatted.count > 22 ? "…" + String(formatted.suffix(21)) : formatted
+            self.voiceBigBangState.statusText = preview
+        }
+        eng.onFinalUnits = { [weak self] units in
+            guard let self else { return }
+            self.finalizeVoiceObservedUnits(units)
+        }
+        eng.onError = { [weak self] msg in
+            guard let self else { return }
+            self.presentVoiceErrorAndScheduleCollapse(NaviI18n.text(msg, script: self.uiScript))
+        }
+        eng.onAudioSessionReleased = {
+            #if canImport(UIKit)
+            HapticKeyFeedback.shared.resetAfterAudioSessionTeardown()
+            #endif
+        }
+    }
+    #endif
+
+    /// 將 Qwen3-ASR 觀察陣列送入 `NaviLexiconEngine.rescoreASR` 背景重排序，完成後原子替換串流草稿並收起毛玻璃動畫。
+    public func finalizeVoiceObservedUnits(_ units: [ASRObservedUnit]) {
+        VoiceDebugLogger.log("KB", "finalizeVoiceObservedUnits: count=\(units.count), raw=\"\(units.map(\.text).joined())\"")
+        guard !units.isEmpty else {
+            clearVoiceStreamingDraftIfNeeded()
+            startVoiceBigBangCollapse()
+            return
+        }
+
+        let prevCtx = voiceContextBeforeUtterance
+        if let lexiconEngine = session.engine as? NaviLexiconEngine {
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                let rescored = lexiconEngine.rescoreASR(units: units, previousContext: prevCtx)
+                DispatchQueue.main.async { [weak self] in
+                    self?.commitRescoredVoiceResult(rescored)
+                }
+            }
+        } else {
+            let plain = units.map(\.text).joined()
+            let fallback = ASRRescoreResult(
+                text: plain,
+                rawText: plain,
+                segments: [ASRRescoredSegment(text: plain, rawText: plain)],
+                elapsedMs: 0
+            )
+            commitRescoredVoiceResult(fallback)
+        }
+    }
+
+    private func commitRescoredVoiceResult(_ result: ASRRescoreResult) {
+        VoiceDebugLogger.log("RESCORE", "commit: text=\"\(result.text)\", raw=\"\(result.rawText)\", elapsed=\(String(format: "%.1f", result.elapsedMs))ms")
+        guard !result.text.isEmpty else {
+            clearVoiceStreamingDraftIfNeeded()
+            startVoiceBigBangCollapse()
+            return
+        }
+
+        lastVoiceStreamedDisplayText = ""
+        if hasVoiceStreamedMarkedText {
+            hasVoiceStreamedMarkedText = false
+            // 將即時串流 markedText 原子覆寫為滬語重排定稿並立即 unmarkText（由 ProxyTextOutput 保證跨幀順序保護，絕不殘留組字態）
+            session.output?.setMarkedText(result.text)
+            session.output?.unmarkText()
+        } else {
+            session.output?.insert(result.text)
+        }
+
+        let items = result.segments.map { VoiceMirrorSegmentItem(from: $0) }
+        // 僅當整句含有至少 1 處不確定／自動糾錯／滬語異寫藍線時彈出頂欄校對條；全句篤定通順時不打擾用戶！
+        if items.contains(where: \.showsBlueUnderline) {
+            voiceMirrorSession = VoiceMirrorSession(segments: items)
+        } else {
+            voiceMirrorSession = nil
+        }
+
+        // 完整識別並計算好異寫 variants 後，才收起鍵盤毛玻璃流光遮罩
+        startVoiceBigBangCollapse()
+    }
+
+    public func dismissVoiceMirrorSession() {
+        feedback.uiTap()
+        voiceMirrorSession = nil
+    }
+
+    public func toggleVoiceMirrorPopover(for segmentID: UUID, anchorGlobalRect: CGRect) {
+        guard var mirror = voiceMirrorSession else { return }
+        feedback.uiTap()
+        if mirror.activePopoverSegmentID == segmentID {
+            mirror.activePopoverSegmentID = nil
+            mirror.activePopoverAnchorGlobalRect = nil
+        } else {
+            mirror.activePopoverSegmentID = segmentID
+            mirror.activePopoverAnchorGlobalRect = anchorGlobalRect
+        }
+        voiceMirrorSession = mirror
+    }
+
+    public func dismissVoiceMirrorPopover() {
+        guard var mirror = voiceMirrorSession, mirror.activePopoverSegmentID != nil else { return }
+        mirror.activePopoverSegmentID = nil
+        mirror.activePopoverAnchorGlobalRect = nil
+        voiceMirrorSession = mirror
+    }
+
+    public func applyVoiceMirrorAlternative(segmentID: UUID, replacementText: String) {
+        guard var mirror = voiceMirrorSession,
+              let idx = mirror.segments.firstIndex(where: { $0.id == segmentID }) else { return }
+
+        let oldSegText = mirror.segments[idx].text
+        let suffixAfter = mirror.segments[(idx + 1)...].map(\.text).joined()
+        let expectedTail = oldSegText + suffixAfter
+        let replacementTail = replacementText + suffixAfter
+
+        guard let out = session.output,
+              out.replaceTrailingText(expectedSuffix: expectedTail, with: replacementTail) else {
+            // 若用戶已在宿主 App 手動移開游標導致尾端不符，安全收起校對條不亂刪字
+            voiceMirrorSession = nil
+            return
+        }
+
+        feedback.candidateSelected()
+        mirror.segments[idx].text = replacementText
+        mirror.activePopoverSegmentID = nil
+        mirror.activePopoverAnchorGlobalRect = nil
+        // 保留藍線與完整候選池，讓用戶可隨時再點選改回原字或換成其他異寫，直至手動收起或開始打字
+        voiceMirrorSession = mirror
+    }
+}
+
+/// 詞典搜尋欄專用的記憶體 `TextOutput` 轉接器：讓吳語詞典搜尋走完整 `InputSession` 組字／選詞／T9／退格流程，
+/// 同時徹底隔離宿主輸入框與個人記憶。
+@MainActor
+private final class DictionarySearchTextOutput: TextOutput {
+    var text: String = "" {
+        didSet {
+            if text != oldValue {
+                onTextChange?(text)
+            }
+        }
+    }
+    var markedText: String = "" {
+        didSet {
+            if markedText != oldValue {
+                onMarkedTextChange?(markedText)
+            }
+        }
+    }
+    var markedCursorOffset: Int? = nil
+    var onTextChange: ((String) -> Void)?
+    var onMarkedTextChange: ((String) -> Void)?
+
+    var supportsMarkedText: Bool { true }
+
+    func insert(_ text: String) {
+        markedText = ""
+        markedCursorOffset = nil
+        self.text += text
+    }
+
+    func deleteBackward() {
+        if !markedText.isEmpty {
+            markedText = ""
+            markedCursorOffset = nil
+            return
+        }
+        if !text.isEmpty {
+            text.removeLast()
+        }
+    }
+
+    func setMarkedText(_ text: String) {
+        markedText = text
+        markedCursorOffset = text.utf16.count
+    }
+
+    func setMarkedText(_ text: String, selectedUTF16Offset: Int?) {
+        markedText = text
+        let maxLen = text.utf16.count
+        markedCursorOffset = min(max(selectedUTF16Offset ?? maxLen, 0), maxLen)
+    }
+
+    func unmarkText() {
+        text += markedText
+        markedText = ""
+        markedCursorOffset = nil
+    }
+
+    var hasTextBeforeCursor: Bool {
+        !markedText.isEmpty || !text.isEmpty
+    }
+
+    func canMoveCursor(by offset: Int) -> Bool {
+        offset != 0 && (!markedText.isEmpty || !text.isEmpty)
     }
 }

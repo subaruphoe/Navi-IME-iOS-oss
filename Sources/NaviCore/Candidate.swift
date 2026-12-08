@@ -6,6 +6,8 @@ public enum CandidateKind: Hashable, Sendable {
     case lexicon
     /// 由漢語拼音混打／反查得到（輸入的是普通話拼音）。
     case mandarin
+    /// 高置信英語輸入識別。
+    case english
 }
 
 /// 候選詞。
@@ -18,6 +20,8 @@ public struct Candidate: Hashable, Sendable, Identifiable {
     public var reading: String
     /// 底層詞庫權威吳語學堂讀音（無損跨方案記憶用；未提供時由引擎按當前設定推導）。
     public var canonicalReading: String?
+    /// 普通話模式下可選附帶的上海話讀音標註。
+    public var wuReading: String?
     /// 是否為語法虛詞簇或包含虛詞詞素片段（用於過濾自組詞與靜態詞頻記憶，確保正字法切換即時生效）。
     public var containsFunctionWord: Bool
     /// 選中此候選時，從原始輸入中消耗掉的部分。
@@ -30,11 +34,20 @@ public struct Candidate: Hashable, Sendable, Identifiable {
     public var isUserMemory: Bool
     public let id: String
 
+    /// 此候選是否為 Emoji 符號。
+    public var isEmoji: Bool {
+        guard !text.isEmpty else { return false }
+        return text.unicodeScalars.contains { scalar in
+            scalar.properties.isEmojiPresentation || (scalar.properties.isEmoji && scalar.value > 0x00FF)
+        }
+    }
+
     public init(
         text: String,
         traditionalText: String? = nil,
         reading: String,
         canonicalReading: String? = nil,
+        wuReading: String? = nil,
         containsFunctionWord: Bool = false,
         matchedInput: String,
         comment: String? = nil,
@@ -45,6 +58,7 @@ public struct Candidate: Hashable, Sendable, Identifiable {
         self.traditionalText = traditionalText ?? text
         self.reading = reading
         self.canonicalReading = canonicalReading
+        self.wuReading = wuReading
         self.containsFunctionWord = containsFunctionWord
         self.matchedInput = matchedInput
         self.comment = comment
@@ -57,6 +71,7 @@ public struct Candidate: Hashable, Sendable, Identifiable {
         lhs.text == rhs.text
             && lhs.traditionalText == rhs.traditionalText
             && lhs.reading == rhs.reading
+            && lhs.wuReading == rhs.wuReading
             && lhs.matchedInput == rhs.matchedInput
             && lhs.comment == rhs.comment
             && lhs.kind == rhs.kind
@@ -68,6 +83,7 @@ public struct Candidate: Hashable, Sendable, Identifiable {
         hasher.combine(text)
         hasher.combine(traditionalText)
         hasher.combine(reading)
+        hasher.combine(wuReading)
         hasher.combine(matchedInput)
         hasher.combine(comment)
         hasher.combine(kind)

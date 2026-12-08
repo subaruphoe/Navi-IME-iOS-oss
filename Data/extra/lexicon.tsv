@@ -370,6 +370,7 @@ text	reading	weight	era	register	gloss	boost	add_reading
 眼睛	nge tsin	100		口語	眼睛	2.0
 耳朵	gni tu	100		口語	耳朵	2.0
 鼻頭	biq deu	100		口語	鼻子	2.0
+鼻頭	beq deu	100		口語	鼻子	2.0	1
 嘴巴	tsy po	100		口語	嘴巴	2.0
 牙齒	nga tshy	100		口語	牙齒	1.8
 舌頭	zeq deu	100		口語	舌頭	1.8
@@ -588,3 +589,5 @@ text	reading	weight	era	register	gloss	boost	add_reading
 乳臭未乾	zy tsheu vi koe	100					1
 參差不齊	tshen tshy peq zi	100
 參差不齊	tshoe tsha peq zi	100					1
+嘎	ga	100					1
+鼻	beq	100

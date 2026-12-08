@@ -267,15 +267,15 @@ public enum LexiconDomain: String, CaseIterable, Identifiable, Sendable {
 
     public var subtitle: String {
         switch self {
-        case .medicine: "中西藥名、抗生素、慢病藥、靶向藥搭常用醫療術語"
-        case .religion: "佛教、基督宗教、猶太教、道教、伊斯蘭教搭傳統術數詞彙"
-        case .names: "古今歷史名人、學者、作家搭上海文化人物"
-        case .computing: "軟硬體、寫程序、網路、系統搭資料庫"
-        case .scienceTech: "人工智能、半導體、航太、理化生醫搭現代工程"
-        case .business: "金融、財經、貿易、會計、投資搭企業管理"
-        case .law: "民商法、刑法、打官司、法條術語搭司法實務"
-        case .linguistics: "語音、音系、漢語音韻、方言調查搭句法語義術語"
-        case .slang: "網路流行語、衝浪熱梗、職場黑話搭二次元詞彙"
+        case .medicine: "中西藥名、抗生素、慢病藥、靶向藥搭常用醫療術語。"
+        case .religion: "佛教、基督宗教、猶太教、道教、伊斯蘭教搭傳統術數詞彙。"
+        case .names: "古今歷史名人、學者、作家搭上海文化人物。"
+        case .computing: "軟硬體、寫程序、網路、系統搭資料庫。"
+        case .scienceTech: "人工智能、半導體、航太、理化生醫搭現代工程。"
+        case .business: "金融、財經、貿易、會計、投資搭企業管理。"
+        case .law: "民商法、刑法、打官司、法條術語搭司法實務。"
+        case .linguistics: "語音、音系、漢語音韻、方言調查搭句法語義術語。"
+        case .slang: "網路流行語、衝浪熱梗、職場黑話搭二次元詞彙。"
         }
     }
 
@@ -580,6 +580,8 @@ public enum NaviSettingsKey {
     public static let currentRomanizationIntroVersion = 2
     public static let scheme = "navi.scheme"
     public static let mandarinPinyin = "navi.mandarinPinyin"
+    /// 普通話模式下候選字下方附註上海話讀音（預設關閉）。
+    public static let mandarinShowWuReading = "navi.mandarinShowWuReading"
     public static let inlinePreedit = "navi.inlinePreedit"
     public static let longPressReturnForNewline = "navi.longPressReturnForNewline"
     public static let keyCallouts = "navi.keyCallouts"
@@ -632,6 +634,13 @@ public enum NaviSettingsKey {
     public static let accentYuY = "navi.accent.yu_y"
     public static let accentLabialVW = "navi.accent.labial_v_w"
     public static let domainRemoteBaseURL = "navi.domain.remoteBaseURL"
+
+    // 端側增強語音輸入（Qwen3-ASR 本地 WebGPU ＋ 大面積指腹按壓）設定鍵
+    public static let voiceInputEnabled = "navi.voice.enabled"
+    public static let voiceTouchRadiusThreshold = "navi.voice.touchRadiusThreshold"
+    public static let voiceHoldDelayMs = "navi.voice.holdDelayMs"
+    public static let voiceRemoteModelBaseURL = "navi.voice.remoteModelBaseURL"
+    public static let voiceModelInstalledFlag = "navi.voice.modelInstalled"
 
     // 打字記憶、剪貼簿與 iCloud 雲端備份設定鍵
     public static let userMemoryCounter = "navi.userMemory.counter"

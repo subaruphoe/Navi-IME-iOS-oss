@@ -57,8 +57,15 @@ public struct EngineOptions: Sendable, Equatable {
     /// 強制打聲調（僅在 `toneKeyEnabled` 開啟時生效：陰平 1 調音節必須按「´」標註，否則只出非陰平字詞）。
     public var strictToneInput = false
     public var usesStrictToneInput: Bool { toneKeyEnabled && strictToneInput }
-    /// 普通話反查輸入模式（執行期狀態，開啟時以漢語拼音全拼／簡拼／前綴組字，並為推薦欄附帶上海話讀音）。
-    public var isMandarinReverseLookup = false
+    /// 普通話「海派雙軌」輸入模式（執行期狀態，開啟時以漢語拼音全拼／簡拼／前綴／諧音組字，支援選詞記憶與聯想，並可選附帶上海話讀音）。
+    public var isMandarinMode = false
+    /// 向後兼容別名：普通話反查模式 = isMandarinMode。
+    public var isMandarinReverseLookup: Bool {
+        get { isMandarinMode }
+        set { isMandarinMode = newValue }
+    }
+    /// 普通話模式下候選列是否同步顯示上海話讀音標註（預設關閉，經 `NaviSettingsKey.mandarinShowWuReading` 讀取）。
+    public var showWuReadingInMandarin = false
     public var script: ScriptOutput = .traditional
     /// 已啟用的專業領域拓展詞庫包（宗教、人名、電腦、科技、商業、法律）。
     public var enabledDomains: Set<LexiconDomain> = []
@@ -82,6 +89,9 @@ public struct EngineOptions: Sendable, Equatable {
         var o = EngineOptions()
         if defaults.object(forKey: NaviSettingsKey.mandarinPinyin) != nil {
             o.allowsMandarinPinyin = defaults.bool(forKey: NaviSettingsKey.mandarinPinyin)
+        }
+        if defaults.object(forKey: NaviSettingsKey.mandarinShowWuReading) != nil {
+            o.showWuReadingInMandarin = defaults.bool(forKey: NaviSettingsKey.mandarinShowWuReading)
         }
         if defaults.object(forKey: NaviSettingsKey.distinguishesTsiedoe) != nil {
             o.distinguishesTsiedoe = defaults.bool(forKey: NaviSettingsKey.distinguishesTsiedoe)
@@ -142,7 +152,8 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
     let db: SQLiteDatabase
     let t9DatabaseURL: URL?
     var t9State: T9DatabaseState?
-    private let lock = NSLock()
+    var asrConfusionIndex: ASRConfusionIndex?
+    let lock = NSLock()
     /// 專用於保護 `_stagedOptions` 的奈秒級輕量鎖（鎖序：`lock` → `optionsLock` → `syllabifierLock`，絕不反向持有），
     /// 令主線程與背景推薦管線讀取 `options` 時永不等待 SQLite／Viterbi／音節格計算鎖 `lock`。
     private let optionsLock = NSLock()
@@ -161,9 +172,17 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         "g", "k", "h", "j", "q", "x",
         "r", "z", "c", "s", "y", "w",
     ]
-    private static let curatedLexiconSources: Set<String> = [
+    static let curatedLexiconSources: Set<String> = [
         "zaonhe", "suwu", "extra", "fw", "manual", "rime",
     ]
+    private static func annotationSourceTier(for source: String) -> Int {
+        switch source {
+        case "extra", "manual", "fw": return 3
+        case "zaonhe", "suwu": return 2
+        case "rime": return 1
+        default: return 0
+        }
+    }
     private static let extraGrammarClusterWords: Set<String> = [
         "我", "你", "您", "他", "她", "它", "我們", "你們", "他們", "她們", "它們",
         "這", "那", "哪", "誰", "啥", "這個", "那個", "哪個", "這裏", "那裏", "哪裏",
@@ -210,8 +229,13 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
     private var tokenChoiceCache: [String: ResolvedTokenSegmentations] = [:]
     /// Token 序列 → 整句 Viterbi 最佳路徑快取（讓 `disambiguatedTokens` 與 `bestSentences` 共用同一次計算結果）。
     var sentencePathsCache = CostBoundedCache<[SentencePath]>(budget: 8_000)
+    /// 普通話 26 鍵詞條與整句快取（消除打字與鄰鍵音節格重複 SQLite 查詢）。
+    var mandarinWordCache = CostBoundedCache<[MandarinPart]>(budget: 16_000)
+    var mandarinSentencePathsCache = CostBoundedCache<[MandarinPath]>(budget: 8_000)
     /// 詞庫已知詞快取（避免 `recordSelection` 重複查詢 SQLite）。
     private var knownWordCache: [String: Bool] = [:]
+    /// 繁體詞條 → 普通話釋義快取（消除 Emoji 與聯想預測時的重複 SQLite 查詢）。
+    private var glossCache: [String: String?] = [:]
     /// 文字 → 上海話讀音標註快取（詞庫優先＋子詞／單字合成）。
     private var wuAnnotationCache: [String: String] = [:]
     private var _stagedOptions: EngineOptions
@@ -219,7 +243,7 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
     private var lastCommittedText: String?
     private var previousLastCommittedText: String?
     /// 組字分段選詞期間由 `InputSession` 傳入的當前段前綴上下文（僅在單次 `lookupCandidates` 鎖內有效）。
-    private var transientComposingContext: String?
+    var transientComposingContext: String?
     var effectivePreviousContext: String? {
         if let transient = transientComposingContext, !transient.isEmpty {
             return transient
@@ -228,6 +252,9 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
     }
     private var cachedCoinedRevision: Int = -1
     var cachedCoinedByCount: [Int: [Entry]] = [:]
+    private var cachedMandarinCoinedRevision: Int = -1
+    var cachedMandarinCoinedByCount: [Int: [MandarinPart]] = [:]
+    let hasEnglishTable: Bool
     /// 每個詞扣除 ln(語料總頻次)，使整句分數成為 unigram 對數機率之和（從 meta.log_total 讀取）。
     var segmentPenalty = 19_000
 
@@ -250,7 +277,7 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
             return true
         }
         if changed {
-            let flag = newValue.isMandarinReverseLookup
+            let flag = newValue.isMandarinMode
             let t9Flag = newValue.letterLayout == .t9
             syllabifierLock.withLock {
                 isMandarinLookupActive = flag
@@ -267,7 +294,7 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         }
     }
 
-    private func syncPendingStagedOptionsLocked() {
+    func syncPendingStagedOptionsLocked() {
         let target = optionsLock.withLock { _stagedOptions }
         if _options != target {
             applyOptionsLocked(target)
@@ -278,8 +305,8 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         guard _options != newValue else { return }
         let old = _options
         _options = newValue
-        if old.isMandarinReverseLookup != newValue.isMandarinReverseLookup {
-            let flag = newValue.isMandarinReverseLookup
+        if old.isMandarinMode != newValue.isMandarinMode || old.showWuReadingInMandarin != newValue.showWuReadingInMandarin {
+            let flag = newValue.isMandarinMode
             syllabifierLock.withLock {
                 isMandarinLookupActive = flag
             }
@@ -298,6 +325,8 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
             || old.enabledDomains != newValue.enabledDomains
             || old.preferredVariants != newValue.preferredVariants {
             wordCache.removeAll()
+            mandarinWordCache.removeAll()
+            mandarinSentencePathsCache.removeAll()
             t9WordCache.removeAll()
             t9MandarinCache.removeAll()
             tokenChoiceCache.removeAll(keepingCapacity: true)
@@ -308,6 +337,8 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
             rebuildAcceptableInputsCache()
         } else if old.usesStrictToneInput != newValue.usesStrictToneInput {
             wordCache.removeAll()
+            mandarinWordCache.removeAll()
+            mandarinSentencePathsCache.removeAll()
             t9WordCache.removeAll()
             tokenChoiceCache.removeAll(keepingCapacity: true)
             sentencePathsCache.removeAll()
@@ -385,7 +416,12 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         try db.query("SELECT text FROM pinyin_syllable") { pinyin.insert($0.string(0)) }
         pinyinSyllabifier = Syllabifier(syllables: pinyin)
         pinyinInputSyllabifier = Syllabifier(syllables: pinyin, initials: Self.mandarinStandaloneInitials)
-        isMandarinLookupActive = options.isMandarinReverseLookup
+        isMandarinLookupActive = options.isMandarinMode
+        var engTableExists = false
+        try? db.query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='english' LIMIT 1") { _ in
+            engTableExists = true
+        }
+        hasEnglishTable = engTableExists
         var mdTopScores: [String: Int] = [:]
         mdTopScores.reserveCapacity(pinyin.count)
         try? db.query("SELECT pinyin, MAX(score) FROM mandarin WHERE domain IS NULL AND instr(pinyin, ' ') = 0 GROUP BY pinyin") { row in
@@ -677,11 +713,25 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         return activeScript == .simplified ? converter.toSimplified(traditionalText) : traditionalText
     }
 
+    func annotateMandarinCandidateWuReadingsLocked(_ candidates: inout [Candidate], maxCount: Int = Int.max) {
+        guard _options.showWuReadingInMandarin, !candidates.isEmpty else { return }
+        var annotatedCount = 0
+        for i in candidates.indices {
+            guard annotatedCount < maxCount else { break }
+            guard candidates[i].kind == .mandarin, !candidates[i].isEmoji, candidates[i].wuReading == nil else { continue }
+            let wu = computeWuReadingAnnotationLocked(for: candidates[i].traditionalText, allowSimpFallback: false)
+            if !wu.isEmpty {
+                candidates[i].wuReading = wu
+            }
+            annotatedCount += 1
+        }
+    }
+
     public func wuReadingAnnotation(for text: String) -> String {
         guard !text.isEmpty else { return "" }
         return lock.withLock {
             syncPendingStagedOptionsLocked()
-            return computeWuReadingAnnotationLocked(for: text)
+            return computeWuReadingAnnotationLocked(for: text, allowSimpFallback: true)
         }
     }
 
@@ -791,8 +841,37 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         functionWordClusterTexts.contains(traditionalText)
     }
 
-    private func isKnownLexiconWordLocked(_ traditionalText: String, input: String = "") -> Bool {
+    private func isKnownLexiconWordLocked(_ traditionalText: String, input: String = "", canonicalReading: String? = nil) -> Bool {
         guard traditionalText.count >= 2 else { return true }
+        if let canonicalReading, !canonicalReading.isEmpty {
+            let cacheKey = "\(traditionalText)|r:\(canonicalReading)"
+            if let cached = knownWordCache[cacheKey] {
+                return cached
+            }
+            var existsWithReading = false
+            try? db.query(
+                "SELECT source, domain FROM entry WHERE text = ? AND reading = ? LIMIT 8",
+                [.text(traditionalText), .text(canonicalReading)]
+            ) { row in
+                if existsWithReading { return }
+                let probe = Entry(
+                    text: traditionalText,
+                    simp: traditionalText,
+                    reading: canonicalReading,
+                    score: 0,
+                    gloss: nil,
+                    fwTag: nil,
+                    source: row.string(0),
+                    domain: row.optionalString(1)
+                )
+                if filterAndScoreDomain(probe) != nil {
+                    existsWithReading = true
+                }
+            }
+            if knownWordCache.count > 1024 { knownWordCache.removeAll() }
+            knownWordCache[cacheKey] = existsWithReading
+            return existsWithReading
+        }
         if let cached = knownWordCache[traditionalText] {
             return cached
         }
@@ -992,7 +1071,8 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
     }
 
     private func isEligibleBigramContext(_ prev: String) -> Bool {
-        Self.isCleanWordText(prev, maxLen: 8)
+        let body = prev.hasPrefix("md:") ? String(prev.dropFirst(3)) : prev
+        return Self.isCleanWordText(body, maxLen: 8)
     }
 
     private func isEligibleBigramTarget(_ target: String) -> Bool {
@@ -1000,12 +1080,59 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         return !functionWordClusterTexts.contains(target)
     }
 
+    private func isKnownMandarinWordLocked(_ traditionalText: String, pinyinKey: String = "") -> Bool {
+        guard traditionalText.count >= 2 else { return true }
+        let domainClause = mandarinDomainSQLClause()
+        var exists = false
+        if !pinyinKey.isEmpty {
+            try? db.query(
+                "SELECT domain FROM mandarin WHERE replace(pinyin, ' ', '') = ? AND text = ? \(domainClause) LIMIT 4",
+                [.text(pinyinKey), .text(traditionalText)]
+            ) { row in
+                if filterAndScoreMandarinDomain(score: 0, domain: row.optionalString(0)) != nil {
+                    exists = true
+                }
+            }
+        } else {
+            try? db.query(
+                "SELECT domain FROM mandarin WHERE text = ? \(domainClause) LIMIT 4",
+                [.text(traditionalText)]
+            ) { row in
+                if filterAndScoreMandarinDomain(score: 0, domain: row.optionalString(0)) != nil {
+                    exists = true
+                }
+            }
+        }
+        return exists
+    }
+
+    private func matchesMandarinMemoryInput(_ input: String, pinyin: String) -> Bool {
+        let p = ParsedInput(input)
+        guard !p.letters.isEmpty else { return false }
+        let compactLetters = String(p.letters)
+        let compactPinyin = pinyin.replacingOccurrences(of: " ", with: "")
+        if compactPinyin == compactLetters {
+            return true
+        }
+        let seg = pinyinInputSyllabifier.segment(p.letters, forced: p.forced)
+        if matchesMandarinTokens(seg.tokens, pinyin: pinyin) {
+            return true
+        }
+        if p.letters.count <= 18 {
+            for alt in pinyinInputSyllabifier.exactSyllableSegmentations(p.letters, forced: p.forced, maxExtraSyllables: 2, limit: 12) {
+                if matchesMandarinTokens(alt, pinyin: pinyin) {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
     private func validatedCoinedTupleLocked(
         input: String,
         candidate: Candidate
     ) -> (input: String, traditionalText: String, canonicalReading: String)? {
-        guard !_options.isMandarinReverseLookup,
-              candidate.kind == .lexicon,
+        guard !candidate.isEmoji,
               !candidate.containsFunctionWord,
               !input.isEmpty else {
             return nil
@@ -1016,6 +1143,28 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
               !functionWordClusterTexts.contains(trad) else {
             return nil
         }
+
+        if _options.isMandarinMode {
+            guard candidate.kind == .mandarin else { return nil }
+            let normPy = candidate.reading.lowercased()
+                .split(separator: " ")
+                .map(String.init)
+                .filter { !$0.isEmpty }
+            guard normPy.count == trad.count,
+                  normPy.allSatisfy({ pinyinSyllabifier.syllables.contains($0) }) else {
+                return nil
+            }
+            let joinedPy = normPy.joined(separator: " ")
+            let isLiteralMatch = input.contains(where: { ("2"..."9").contains($0) })
+                ? matchesMandarinT9MemoryInput(input, pinyin: joinedPy)
+                : matchesMandarinMemoryInput(input, pinyin: joinedPy)
+            guard isLiteralMatch else { return nil }
+            let compactKey = normPy.joined()
+            guard !isKnownMandarinWordLocked(trad, pinyinKey: compactKey) else { return nil }
+            return ("md:\(compactKey)", trad, joinedPy)
+        }
+
+        guard candidate.kind == .lexicon else { return nil }
         let canonical = canonicalizeReadingLocked(
             rawReading: candidate.reading,
             canonicalHint: candidate.canonicalReading,
@@ -1041,7 +1190,7 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
             return nil
         }
         let canonicalKey = syls.joined()
-        guard !isKnownLexiconWordLocked(trad, input: canonicalKey) else {
+        guard !isKnownLexiconWordLocked(trad, input: canonicalKey, canonicalReading: canonical) else {
             return nil
         }
         return (canonicalKey, trad, canonical)
@@ -1050,7 +1199,7 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
     /// 一次性深度清洗從舊版升級或舊備份導入的打字記憶（鎖內版本）：
     /// 1. 剔除舊版誤標為 `isUserCoined == true` 的語法虛詞短語（如「勿曉得」「儂箇𡍲」「搿個人」「早浪好」）與已在詞庫中的既有詞；
     /// 2. 將真正保留下來的用戶自組詞（含舊版以協會式／錢拼／合流團音存儲者）逐字還原為規範吳語學堂音節與索引鍵，完整保留原有使用次數 `count`；
-    /// 3. 剔除舊版 `bigrams` 中的虛詞簇、語氣詞與 Emoji 目標，僅保留純實詞上下文搭配。
+    /// 3. 剔除舊版 `bigrams` 中的虛詞簇、語氣詞與 Emoji 目標，僅保留純實詞上下文搭配（同時完整保留 `"md:"` 普通話自組詞與 Bigram）。
     @discardableResult
     private func migrateUpgradedMemoryLocked() -> (changed: Bool, stats: UserMemoryStore.Stats) {
         guard memory.needsLexiconMigration else {
@@ -1058,7 +1207,8 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         }
         let outcome = memory.applyLexiconMigration { rawUnigrams, rawBigrams in
             var cleanedUnigrams: [String: [UserMemoryStore.LearnedItem]] = [:]
-            for (_, items) in rawUnigrams {
+            for (rawKey, items) in rawUnigrams {
+                let isMandarinBucket = rawKey.hasPrefix("md:")
                 for item in items {
                     let trad = item.text
                     guard item.isUserCoined,
@@ -1066,6 +1216,34 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
                           (2...5).contains(trad.count),
                           Self.isCleanWordText(trad, maxLen: 5),
                           !functionWordClusterTexts.contains(trad) else {
+                        continue
+                    }
+                    if isMandarinBucket {
+                        let pySyls = item.reading.lowercased().split(separator: " ").map(String.init)
+                        guard pySyls.count == trad.count,
+                              pySyls.allSatisfy({ pinyinSyllabifier.syllables.contains($0) }) else {
+                            continue
+                        }
+                        let normPy = pySyls.joined(separator: " ")
+                        let mdKey = "md:\(pySyls.joined())"
+                        guard !isKnownMandarinWordLocked(trad, pinyinKey: pySyls.joined()) else {
+                            continue
+                        }
+                        let migratedItem = UserMemoryStore.LearnedItem(
+                            text: trad,
+                            reading: normPy,
+                            count: item.count,
+                            lastUsed: item.lastUsed,
+                            isUserCoined: true
+                        )
+                        var bucket = cleanedUnigrams[mdKey] ?? []
+                        if let idx = bucket.firstIndex(where: { $0.text == trad }) {
+                            bucket[idx].count = max(bucket[idx].count, migratedItem.count)
+                            bucket[idx].lastUsed = max(bucket[idx].lastUsed, migratedItem.lastUsed)
+                        } else {
+                            bucket.append(migratedItem)
+                        }
+                        cleanedUnigrams[mdKey] = bucket
                         continue
                     }
                     let canonical = canonicalizeReadingLocked(
@@ -1117,6 +1295,7 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         }
         if outcome.changed {
             cachedCoinedRevision = -1
+            cachedMandarinCoinedRevision = -1
             wordCache.removeAll()
             tokenChoiceCache.removeAll(keepingCapacity: true)
             sentencePathsCache.removeAll()
@@ -1146,40 +1325,75 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
             }
         }
         let snap = memory.coinedSnapshot()
-        guard snap.revision != cachedCoinedRevision else { return }
-        var byCount: [Int: [Entry]] = [:]
-        for (_, item) in snap.items {
-            guard item.isUserCoined,
-                  (2...5).contains(item.text.count),
-                  !functionWordClusterTexts.contains(item.text) else {
-                continue
+        if snap.revision != cachedCoinedRevision {
+            var byCount: [Int: [Entry]] = [:]
+            for (rawKey, item) in snap.items where !rawKey.hasPrefix("md:") {
+                guard item.isUserCoined,
+                      (2...5).contains(item.text.count),
+                      !functionWordClusterTexts.contains(item.text) else {
+                    continue
+                }
+                let canonical = canonicalizeReadingLocked(
+                    rawReading: item.reading,
+                    canonicalHint: nil,
+                    traditionalText: item.text
+                )
+                let syls = canonical.split(separator: " ")
+                guard syls.count == item.text.count,
+                      syls.allSatisfy({ baseSyllables.contains(String($0)) }),
+                      !containsFunctionWordMorphemeLocked(text: item.text, canonicalReading: canonical) else {
+                    continue
+                }
+                let entry = Entry(
+                    text: item.text,
+                    simp: converter.toSimplified(item.text),
+                    reading: canonical,
+                    score: 24_500 + min(item.count, 20) * 600,
+                    gloss: nil,
+                    fwTag: nil,
+                    source: "user",
+                    domain: nil,
+                    yinping: inferYinpingMaskLocked(text: item.text, canonicalReading: canonical)
+                )
+                byCount[syls.count, default: []].append(entry)
             }
-            let canonical = canonicalizeReadingLocked(
-                rawReading: item.reading,
-                canonicalHint: nil,
-                traditionalText: item.text
-            )
-            let syls = canonical.split(separator: " ")
-            guard syls.count == item.text.count,
-                  syls.allSatisfy({ baseSyllables.contains(String($0)) }),
-                  !containsFunctionWordMorphemeLocked(text: item.text, canonicalReading: canonical) else {
-                continue
-            }
-            let entry = Entry(
-                text: item.text,
-                simp: converter.toSimplified(item.text),
-                reading: canonical,
-                score: 24_500 + min(item.count, 20) * 600,
-                gloss: nil,
-                fwTag: nil,
-                source: "user",
-                domain: nil,
-                yinping: inferYinpingMaskLocked(text: item.text, canonicalReading: canonical)
-            )
-            byCount[syls.count, default: []].append(entry)
+            cachedCoinedByCount = byCount
+            cachedCoinedRevision = snap.revision
         }
-        cachedCoinedByCount = byCount
-        cachedCoinedRevision = snap.revision
+
+        if snap.revision != cachedMandarinCoinedRevision {
+            var mdByCount: [Int: [MandarinPart]] = [:]
+            for (rawKey, item) in snap.items where rawKey.hasPrefix("md:") {
+                guard item.isUserCoined,
+                      (2...5).contains(item.text.count),
+                      !functionWordClusterTexts.contains(item.text) else {
+                    continue
+                }
+                let syls = item.reading.lowercased().split(separator: " ").map(String.init)
+                guard syls.count == item.text.count,
+                      syls.allSatisfy({ pinyinSyllabifier.syllables.contains($0) }) else {
+                    continue
+                }
+                let part = MandarinPart(
+                    text: item.text,
+                    simp: converter.toSimplified(item.text),
+                    pinyin: syls.joined(separator: " "),
+                    score: 16_500 + min(item.count, 20) * 600,
+                    isUserMemory: true
+                )
+                mdByCount[syls.count, default: []].append(part)
+            }
+            cachedMandarinCoinedByCount = mdByCount
+            cachedMandarinCoinedRevision = snap.revision
+        }
+    }
+
+    func matchingMandarinCoinedEntriesLocked(tokens: [Syllabifier.Token]) -> [MandarinPart] {
+        let k = tokens.count
+        guard (2...5).contains(k) else { return [] }
+        refreshCoinedIndexIfNeededLocked()
+        guard let bucket = cachedMandarinCoinedByCount[k], !bucket.isEmpty else { return [] }
+        return bucket.filter { matchesMandarinTokens(tokens, pinyin: $0.pinyin) }
     }
 
     private func matchingCoinedEntriesLocked(
@@ -1278,8 +1492,9 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
 
     /// 計算候選詞條在動態選詞偏好表中的目標識別鍵：
     /// - 帶正字法組標籤（`fw_tag`）者：僅當前正字法首選寫法參與，並以 `"tag:{...}"` 儲存，切換正字法預設時自動連動到新字形；
-    /// - 一般實詞／無異寫組的單字（如「了」「老」「來」）：以 `"text:..."` 儲存，讓跨詞／單聲母競爭（如打 `l` 選「了」勝過「老」）隨習慣動態調整。
-    private func selectionPreferenceTargetLocked(text: String, reading: String, explicitTag: String?) -> String? {
+    /// - 多字組合含正字法變體詞素者：若符合當前正字法首選寫法，轉為 `"tpl:..."` 正字法模板鍵（如 `"tpl:{veq}曉得"`），既能記住用戶選詞偏好，切換正字法時又自動連動不凍結舊字形；偶選非首選異寫則回傳 `nil`；
+    /// - 一般實詞／無異寫組的單字或語氣詞組合（如「了」「老」「好呀」「好啦」）：以 `"text:..."` 儲存，隨習慣動態調整。
+    func selectionPreferenceTargetLocked(text: String, reading: String, explicitTag: String?) -> String? {
         let resolvedTag = explicitTag ?? fwTagByTextAndReading["\(text)|\(reading)"]
         if let tag = resolvedTag {
             if Self.isLexicalVariantTag(tag) {
@@ -1292,7 +1507,7 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
                 return "text:\(text)"
             }
             if tag == "{fw_phrase}" {
-                return nil
+                return multiCharOrthographyTemplateTargetLocked(text: text, canonicalReading: reading)
             }
             if tag == "{laon_loc}" {
                 let normalized = text
@@ -1303,9 +1518,67 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
             }
             return "tag:\(tag)"
         }
-        // 多字語法短語（如「勿曉得」「儂箇𡍲」「搿個人」）由正字法預設統一控制，不寫入選詞偏好以免凍結舊虛詞字形
-        if text.count >= 2, !reading.isEmpty, containsFunctionWordMorphemeLocked(text: text, canonicalReading: reading) {
-            return nil
+        if text.count >= 2, !reading.isEmpty {
+            return multiCharOrthographyTemplateTargetLocked(text: text, canonicalReading: reading)
+        }
+        return "text:\(text)"
+    }
+
+    private func multiCharOrthographyTemplateTargetLocked(text: String, canonicalReading: String) -> String? {
+        let chars = Array(text)
+        let syls = canonicalReading.split(separator: " ").map(String.init)
+        guard chars.count == syls.count, chars.count >= 2 else {
+            return text.count <= 12 ? "text:\(text)" : nil
+        }
+        let literalTags: Set<String> = ["{gheq}", "{leq}", "{fen}", "{tse}", "{ku}"]
+        var template = ""
+        var hasTemplateTag = false
+        var i = 0
+        while i < chars.count {
+            var matchedSpan = 0
+            for len in stride(from: min(2, chars.count - i), through: 1, by: -1) {
+                let subText = String(chars[i..<(i + len)])
+                let subReading = syls[i..<(i + len)].joined(separator: " ")
+                guard let tag = fwTagByTextAndReading["\(subText)|\(subReading)"],
+                      Self.isGrammaticalFunctionTag(tag),
+                      tag != "{fw_phrase}" else {
+                    continue
+                }
+                if tag == "{laon_loc}" {
+                    guard isPreferredOrthographicForm(tag: tag, text: subText, reading: subReading, opts: _options) else {
+                        return nil
+                    }
+                    let normalized = subText
+                        .replacingOccurrences(of: "丄", with: "{laon}")
+                        .replacingOccurrences(of: "浪", with: "{laon}")
+                        .replacingOccurrences(of: "埌", with: "{laon}")
+                        .replacingOccurrences(of: "上", with: "{laon}")
+                    template += normalized
+                    hasTemplateTag = true
+                    matchedSpan = len
+                    break
+                }
+                if defaultWritingByTag[tag] != nil, !literalTags.contains(tag) {
+                    guard isPreferredOrthographicForm(tag: tag, text: subText, reading: subReading, opts: _options) else {
+                        // 偶選違反當前正字法預設的異寫（如 `{veq}=弗` 時偶選「勿曉得」），不寫入偏好以免覆蓋正字法設定
+                        return nil
+                    }
+                    template += tag
+                    hasTemplateTag = true
+                    matchedSpan = len
+                    break
+                }
+            }
+            if matchedSpan > 0 {
+                i += matchedSpan
+            } else {
+                template.append(chars[i])
+                i += 1
+            }
+        }
+        if hasTemplateTag {
+            let key = "tpl:\(template)"
+            return key.count <= 24 ? key : nil
         }
         return "text:\(text)"
     }
@@ -1314,11 +1587,32 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         input: String,
         candidate: Candidate
     ) -> (inputKey: String, target: String)? {
-        guard !_options.isMandarinReverseLookup,
-              candidate.kind == .lexicon else {
-            return nil
-        }
+        guard !candidate.isEmoji else { return nil }
+        let trad = candidate.traditionalText
+        guard Self.isCleanWordText(trad, maxLen: 6) else { return nil }
         let isT9Input = input.contains { ("2"..."9").contains($0) }
+
+        if _options.isMandarinMode {
+            guard candidate.kind == .mandarin else { return nil }
+            let normKey: String
+            if isT9Input {
+                let cleaned = String(input.lowercased().filter { ("a"..."z").contains($0) || ("2"..."9").contains($0) })
+                normKey = cleaned.isEmpty ? "" : "mdt9:\(cleaned)"
+            } else {
+                let cleaned = UserMemoryStore.normalizeKey(input)
+                normKey = cleaned.isEmpty ? "" : "md:\(cleaned)"
+            }
+            guard !normKey.isEmpty, normKey.count <= 25 else { return nil }
+            let normPy = candidate.reading.lowercased().split(separator: " ").map(String.init).joined(separator: " ")
+            guard !normPy.isEmpty else { return nil }
+            let isLiteralMatch = isT9Input
+                ? matchesMandarinT9MemoryInput(input, pinyin: normPy)
+                : matchesMandarinMemoryInput(input, pinyin: normPy)
+            guard isLiteralMatch else { return nil }
+            return (normKey, "text:\(trad)")
+        }
+
+        guard candidate.kind == .lexicon else { return nil }
         let normKey: String
         if isT9Input {
             let cleaned = String(input.lowercased().filter { ("a"..."z").contains($0) || ("2"..."9").contains($0) })
@@ -1326,9 +1620,7 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         } else {
             normKey = UserMemoryStore.normalizeKey(input)
         }
-        let trad = candidate.traditionalText
-        guard (1...20).contains(normKey.count),
-              Self.isCleanWordText(trad, maxLen: 6) else {
+        guard (1...20).contains(normKey.count) else {
             return nil
         }
         let canonical = canonicalizeReadingLocked(
@@ -1357,36 +1649,49 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
     public func recordCommittedTurn(segments: [Candidate], composed: Candidate?, previousContext: String?) {
         lock.withLock {
             syncPendingStagedOptionsLocked()
+            if segments.contains(where: { $0.kind == .english })
+                && segments.allSatisfy({ $0.isEmoji || $0.kind == .english }) {
+                return
+            }
+            let eligibleSegments = segments.filter { $0.kind != .english }
             let beforeUnigramRev = memory.coinedSnapshot().revision
             previousLastCommittedText = lastCommittedText
             let startPrev = previousContext ?? lastCommittedText
 
             var coinedTuple: (input: String, traditionalText: String, canonicalReading: String)?
-            if let composed {
+            if let composed, composed.kind != .english {
                 coinedTuple = validatedCoinedTupleLocked(input: composed.matchedInput, candidate: composed)
             }
 
             var bigramsToRecord: [(previous: String, current: String)] = []
             var selectionUpdates: [(inputKey: String, target: String)] = []
-            if !_options.isMandarinReverseLookup {
-                if let coined = coinedTuple {
-                    if let prev = startPrev, isEligibleBigramContext(prev), isEligibleBigramTarget(coined.traditionalText) {
-                        bigramsToRecord.append((prev, coined.traditionalText))
-                    }
-                } else {
-                    var rolling = startPrev
-                    for seg in segments {
-                        if let prev = rolling,
-                           isEligibleBigramContext(prev),
-                           isEligibleBigramTarget(seg.traditionalText) {
-                            bigramsToRecord.append((prev, seg.traditionalText))
-                        }
-                        rolling = seg.traditionalText
+            let isMandarin = _options.isMandarinMode
+            let expectedKind: CandidateKind = isMandarin ? .mandarin : .lexicon
+
+            if let coined = coinedTuple {
+                if let prev = startPrev {
+                    let storedPrev = isMandarin ? "md:\(prev)" : prev
+                    if isEligibleBigramContext(storedPrev), isEligibleBigramTarget(coined.traditionalText) {
+                        bigramsToRecord.append((storedPrev, coined.traditionalText))
                     }
                 }
-                for seg in segments where !seg.matchedInput.isEmpty {
-                    if let sp = validatedSelectionPrefLocked(input: seg.matchedInput, candidate: seg) {
-                        selectionUpdates.append(sp)
+            } else {
+                var rolling = startPrev
+                for seg in eligibleSegments where !seg.isEmoji {
+                    if let prev = rolling {
+                        let storedPrev = isMandarin ? "md:\(prev)" : prev
+                        if isEligibleBigramContext(storedPrev), isEligibleBigramTarget(seg.traditionalText) {
+                            bigramsToRecord.append((storedPrev, seg.traditionalText))
+                        }
+                    }
+                    rolling = seg.traditionalText
+                }
+            }
+
+            for seg in eligibleSegments where !seg.isEmoji && !seg.matchedInput.isEmpty {
+                if let sp = validatedSelectionPrefLocked(input: seg.matchedInput, candidate: seg) {
+                    selectionUpdates.append(sp)
+                    if !isMandarin {
                         let trad = seg.traditionalText
                         let canonical = canonicalizeReadingLocked(
                             rawReading: seg.reading,
@@ -1401,12 +1706,33 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
                     }
                 }
             }
+            if eligibleSegments.count >= 2,
+               eligibleSegments.allSatisfy({ !$0.isEmoji && $0.kind == expectedKind && !$0.matchedInput.isEmpty && !$0.reading.isEmpty }) {
+                let fullTrad = eligibleSegments.map(\.traditionalText).joined()
+                if (2...6).contains(fullTrad.count) {
+                    let fullInput = eligibleSegments.map(\.matchedInput).joined()
+                    let fullDisp = eligibleSegments.map(\.reading).joined(separator: " ")
+                    let fullCanon = eligibleSegments.map { $0.canonicalReading ?? $0.reading }.joined(separator: " ")
+                    let syntheticFull = Candidate(
+                        text: eligibleSegments.map(\.text).joined(),
+                        traditionalText: fullTrad,
+                        reading: fullDisp,
+                        canonicalReading: fullCanon,
+                        matchedInput: fullInput,
+                        kind: expectedKind
+                    )
+                    if let fullSP = validatedSelectionPrefLocked(input: fullInput, candidate: syntheticFull),
+                       !selectionUpdates.contains(where: { $0.inputKey == fullSP.inputKey && $0.target == fullSP.target }) {
+                        selectionUpdates.append(fullSP)
+                    }
+                }
+            }
 
             memory.recordTurn(coinedWord: coinedTuple, bigrams: bigramsToRecord, selectionPrefs: selectionUpdates)
             if let coined = coinedTuple {
                 lastCommittedText = coined.traditionalText
             } else {
-                let finalText = segments.map(\.traditionalText).joined()
+                let finalText = eligibleSegments.filter { !$0.isEmoji }.map(\.traditionalText).joined()
                 if !finalText.isEmpty {
                     lastCommittedText = finalText
                 }
@@ -1416,6 +1742,7 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
             if afterUnigramRev != beforeUnigramRev || !selectionUpdates.isEmpty {
                 wordCache.removeAll()
                 t9WordCache.removeAll()
+                t9MandarinCache.removeAll()
             }
             tokenChoiceCache.removeAll(keepingCapacity: true)
             sentencePathsCache.removeAll()
@@ -1440,8 +1767,13 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
             guard memory.undoLastTurn() else { return }
             lastCommittedText = previousLastCommittedText
             previousLastCommittedText = nil
+            cachedCoinedRevision = -1
+            cachedMandarinCoinedRevision = -1
             wordCache.removeAll()
+            mandarinWordCache.removeAll()
+            mandarinSentencePathsCache.removeAll()
             t9WordCache.removeAll()
+            t9MandarinCache.removeAll()
             tokenChoiceCache.removeAll(keepingCapacity: true)
             sentencePathsCache.removeAll()
         }
@@ -1458,15 +1790,19 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         guard removed else { return false }
         lock.withLock {
             cachedCoinedRevision = -1
+            cachedMandarinCoinedRevision = -1
             wordCache.removeAll()
+            mandarinWordCache.removeAll()
+            mandarinSentencePathsCache.removeAll()
             t9WordCache.removeAll()
+            t9MandarinCache.removeAll()
             tokenChoiceCache.removeAll(keepingCapacity: true)
             sentencePathsCache.removeAll()
         }
         return true
     }
 
-    /// 跨進程重新載入打字記憶（如主 App 刪除詞條或導入恢復後，鍵盤 `viewWillAppear` 時排入引擎佇列執行）。
+    /// 跨進程重新載入打字記憶（如主 App 刪除詞條或從 iCloud 恢復後，鍵盤 `viewWillAppear` 時排入引擎佇列執行）。
     public func reloadMemoryIfNeeded() {
         let beforeRev = memory.coinedSnapshot().revision
         memory.reloadIfNeeded()
@@ -1478,14 +1814,20 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         guard afterRev != beforeRev else { return }
         lock.withLock {
             cachedCoinedRevision = -1
+            cachedMandarinCoinedRevision = -1
             wordCache.removeAll()
+            mandarinWordCache.removeAll()
+            mandarinSentencePathsCache.removeAll()
             t9WordCache.removeAll()
+            t9MandarinCache.removeAll()
             tokenChoiceCache.removeAll(keepingCapacity: true)
             sentencePathsCache.removeAll()
         }
     }
 
-    /// 在無後續輸入時，根據剛上屏的上下文詞彙結合用戶 Bigram 記憶與詞庫前綴續寫推薦後續候選字詞。
+    /// 在無後續輸入時，根據剛上屏的上下文詞彙：
+    /// 1. 保留該目標詞彙對應的語義 Emoji（供用戶上屏詞彙後直接點選）；
+    /// 2. 結合用戶 Bigram 記憶、詞庫前綴續寫與滬語語法搭配模型推薦後續候選字詞。
     public func predictions(after context: String, limit: Int = 24) -> [Candidate] {
         lock.withLock {
             syncPendingStagedOptionsLocked()
@@ -1493,7 +1835,8 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         }
     }
 
-    /// 鍵盤出現時於背景預熱 SQLite B-Tree 頁快取（若為九鍵模式亦一併預熱九鍵詞庫）。
+    /// 鍵盤出現時於背景預熱：SQLite B-Tree 頁快取在毫秒內完成並立即釋放引擎鎖，
+    /// 多維語義 Emoji 向量索引改於獨立背景執行緒預熱，絕不長時間佔用 `engineQueue` 阻塞首鍵上屏。
     public func warmUp() {
         var didMigrate = false
         lock.withLock {
@@ -1503,6 +1846,7 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
             }
             _ = try? words(forSyllables: ["non", "hau"], limit: 8)
             _ = try? words(forSyllables: ["zaon"], limit: 8)
+            _ = try? mandarinWords(forTokens: [.init(text: "shi", start: 0, end: 3, kind: .syllable)], limit: 8)
             if _options.letterLayout == .t9 {
                 warmUpT9Locked()
             }
@@ -1512,15 +1856,18 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         }
     }
 
-    /// 釋放可重建的快取（鍵盤收起或收到記憶體警告時調用）：詞條／切分／整句快取與 SQLite 頁快取。
+    /// 釋放可重建的快取（鍵盤收起或收到記憶體警告時調用）：詞條／切分／整句快取、釋義快取與 SQLite 頁快取。
     public func trimMemory() {
         lock.withLock {
             wordCache.removeAll()
+            mandarinWordCache.removeAll()
+            mandarinSentencePathsCache.removeAll()
             t9WordCache.removeAll()
             t9MandarinCache.removeAll()
             tokenChoiceCache.removeAll()
             sentencePathsCache.removeAll()
             knownWordCache.removeAll()
+            glossCache.removeAll()
             wuAnnotationCache.removeAll()
             db.releaseMemory()
             t9State?.db.releaseMemory()
@@ -1532,10 +1879,15 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
             memory.clear()
             cachedCoinedRevision = -1
             cachedCoinedByCount.removeAll()
+            cachedMandarinCoinedRevision = -1
+            cachedMandarinCoinedByCount.removeAll()
             lastCommittedText = nil
             previousLastCommittedText = nil
             wordCache.removeAll()
+            mandarinWordCache.removeAll()
+            mandarinSentencePathsCache.removeAll()
             t9WordCache.removeAll()
+            t9MandarinCache.removeAll()
             tokenChoiceCache.removeAll(keepingCapacity: true)
             sentencePathsCache.removeAll()
         }
@@ -1983,7 +2335,7 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         var pinnedHeadCount = 1
         var literalExactTopScore = 0
         func add(_ c: Candidate, trigger: Bool = false) {
-            if c.kind == .lexicon, c.matchedInput == fullRaw, c.text.count >= 5 {
+            if c.kind == .lexicon, !c.isEmoji, c.matchedInput == fullRaw, c.text.count >= 5 {
                 let chars = Array(c.text)
                 if let primary = primaryLongSentence {
                     let difference = abs(chars.count - primary.count) + zip(chars, primary).filter { $0 != $1 }.count
@@ -2071,7 +2423,7 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         let exactTokens: [Entry] = hasDisallowedSharp
             ? []
             : try words(forTokens: tokens, toneReqs: activeToneReqs, limit: exactLimit, fullInputKey: whole, allowSelectionBoost: true)
-        literalExactTopScore = exactTokens.first?.score ?? 0
+        literalExactTopScore = max(coinedEntries.first?.score ?? 0, exactTokens.first?.score ?? 0)
 
         // 收集備選同音節數切分（如協會 `inyi`：`i|nyi` 與 `in|yi`、`zene`：`ze|ne` 與 `zen|e`）的整詞與整句候選
         var secondaryEqualCoined: [Entry] = []
@@ -2161,22 +2513,39 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         let literalPaths: [SentencePath] = (!hasDisallowedSharp && tokens.count >= 2)
             ? (try sentencePaths(tokens: tokens, toneReqs: activeToneReqs))
             : []
-        let sentences: [(text: String, traditional: String, reading: String, isAllSingleChars: Bool, containsFunctionWord: Bool)] = {
+        let wholeSelectionBoosts = whole.isEmpty ? [:] : memory.selectionPreferenceBoosts(for: whole)
+        func selectionBoostForSentence(traditional: String, canonicalReading: String) -> Int {
+            guard !wholeSelectionBoosts.isEmpty,
+                  let target = selectionPreferenceTargetLocked(text: traditional, reading: canonicalReading, explicitTag: nil) else {
+                return 0
+            }
+            return wholeSelectionBoosts[target] ?? 0
+        }
+        let sentences: [(text: String, traditional: String, reading: String, isAllSingleChars: Bool, containsFunctionWord: Bool, score: Int, selBoost: Int)] = {
             guard tokens.count >= 2 else { return [] }
             let finals = literalPaths.filter { $0.parts.count >= 2 || tokens.contains(where: { $0.kind != .syllable }) }
             guard !finals.isEmpty else { return [] }
             let script = opts.script
-            return finals.map { path in
+            var items = finals.map { path in
                 let allSingle = path.parts.count >= 3 && path.parts.allSatisfy { $0.text.count == 1 }
                 let hasFW = path.parts.contains { Self.isGrammaticalFunctionTag($0.fwTag) || functionWordClusterTexts.contains($0.text) }
+                let trad = path.parts.map(\.text).joined()
+                let rdg = path.parts.map(\.reading).joined(separator: " ")
+                let sb = selectionBoostForSentence(traditional: trad, canonicalReading: rdg)
                 return (
-                    path.parts.map { script == .simplified ? $0.simp : $0.text }.joined(),
-                    path.parts.map(\.text).joined(),
-                    path.parts.map(\.reading).joined(separator: " "),
-                    allSingle,
-                    hasFW
+                    text: path.parts.map { script == .simplified ? $0.simp : $0.text }.joined(),
+                    traditional: trad,
+                    reading: rdg,
+                    isAllSingleChars: allSingle,
+                    containsFunctionWord: hasFW,
+                    score: path.score + sb,
+                    selBoost: sb
                 )
             }
+            if items.contains(where: { $0.selBoost != 0 }) {
+                items.sort { $0.score > $1.score }
+            }
+            return items
         }()
         let sentenceCandidates = sentences.map {
             Candidate(
@@ -2251,10 +2620,31 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
             return true
         }()
 
+        // 0. 輕量英語高置信識別閘門（與中文重疊時絕不劫持中文首位）
+        let englishOutcome = evaluateEnglishGateLocked(
+            parsed: p,
+            wuTokens: tokens,
+            mandarinTokens: pinyinSeg.tokens,
+            coinedCount: coinedEntries.count,
+            exactWuCount: exactTokens.count,
+            exactWuTopScore: literalExactTopScore,
+            exactMandarinCount: exactMandarinCount,
+            exactMandarinTopScore: exactMandarinCount > 0 ? (mandarinCandidates.first.map { _ in topMandarinPathScore + segmentPenalty - 5_500 * max(0, pinyinSeg.syllables.count - 1) } ?? 0) : 0,
+            hasSharpTouch: hasSharpTouch
+        )
+        let shouldPromoteEnglish = englishOutcome?.promotesToPrimary == true
+
         // 1. 糾錯層先行（始終在組裝最終候選列表前執行）：
-        //    若字面輸入已是明確的精準普通話詞且無邊界滑鍵證據，不強行做靜態鄰鍵改字；否則先跑音節格糾錯，確保真實吳語手滑（如 tvusa → 做啥、nonhou → 儂好）優先勝出且不與普通話衝突。
-        let latticeOutcome: FuzzyLatticeOutcome? = if (2...24).contains(n),
-                                                      !(exactMandarinCount > 0 && !hasSharpTouch && literalExactTopScore == 0 && isLiteralWuClearlyBroken) {
+        //    若字面輸入已是明確的精準普通話詞或高置信英語詞且無邊界滑鍵證據，不強行做靜態鄰鍵改字；否則先跑音節格糾錯，確保真實吳語手滑（如 tvusa → 做啥、nonhou → 儂好）優先勝出且不與普通話衝突。
+        let hasSplitDiphthongExactMandarin = exactMandarinCount > 0
+            && touchSamples.isEmpty
+            && literalExactTopScore == 0
+            && fullPinyin
+            && tokens.count > pinyinSeg.syllables.count
+            && tokens.enumerated().contains(where: { $0.offset > 0 && Self.diphthongSplitVowels.contains($0.element.text) })
+        let latticeOutcome: FuzzyLatticeOutcome? = if !shouldPromoteEnglish,
+                                                      (2...24).contains(n),
+                                                      !(exactMandarinCount > 0 && !hasSharpTouch && literalExactTopScore == 0 && (isLiteralWuClearlyBroken || hasSplitDiphthongExactMandarin)) {
             try evaluateFuzzyLattice(
                 parsed: p,
                 literalTokens: tokens,
@@ -2270,7 +2660,8 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         // 2. 判定是否調高普通話排序：僅在糾錯層未命中有效吳語詞句（latticeOutcome == nil）、吳拼明顯碎裂混亂不可用、且漢語拼音具備高置信成詞／成句時觸發。
         let literalWuBestScore = literalPaths.first?.score ?? -45_000
         let shouldPromoteMandarin: Bool = {
-            guard fullPinyin,
+            guard !shouldPromoteEnglish,
+                  fullPinyin,
                   !mandarinCandidates.isEmpty,
                   latticeOutcome == nil,
                   isLiteralWuClearlyBroken,
@@ -2288,12 +2679,17 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         }()
 
         // 3. 按仲裁結果組裝候選列表
+        if shouldPromoteEnglish, let engCand = englishOutcome?.candidate {
+            add(engCand)
+            pinnedHeadCount = 1
+        }
         if let outcome = latticeOutcome, outcome.promotesToPrimary {
             activeTokens = outcome.primaryTokens
             hasFullMatch = true
             hasDisallowedSharp = false
 
-            let literalFirstWu: Candidate? = exactTokens.first.map { candidate($0, matched: fullRaw) }
+            let literalFirstWu: Candidate? = coinedEntries.first.map { candidate($0, matched: fullRaw) }
+                ?? exactTokens.first.map { candidate($0, matched: fullRaw) }
                 ?? sentenceCandidates.first
             add(outcome.primaryCandidate)
             if let second = outcome.secondaryDistinctCandidate {
@@ -2329,7 +2725,7 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
 
             if exactTokens.isEmpty {
                 for (i, sc) in sentenceCandidates.enumerated() {
-                    add(sc, trigger: hasFullMatch && !shouldPromoteMandarin && latticeOutcome?.promotesToPrimary != true && (i == 0 || (i < 3 && sc.traditionalText.contains("不"))))
+                    add(sc, trigger: hasFullMatch && !shouldPromoteMandarin && latticeOutcome?.promotesToPrimary != true && (i == 0 || (i < 5 && sc.traditionalText.contains("不"))))
                     if i == 0 { try addPrefixWords(for: tokens, preferredText: sc.traditionalText) }
                     if i == 0, !secondaryEqualExact.isEmpty {
                         for e in secondaryEqualExact.prefix(8) {
@@ -2348,8 +2744,33 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
             } else {
                 let exactCap = tokens.count == 1 ? exactTokens.count : 12
                 let primaryHead = exactTokens[0]
-                add(candidate(primaryHead, matched: fullRaw), trigger: hasFullMatch && latticeOutcome?.promotesToPrimary != true)
-                try addPrefixWords(for: tokens, preferredText: primaryHead.text)
+                let headSelBoost: Int = if !wholeSelectionBoosts.isEmpty,
+                                           let t = selectionPreferenceTargetLocked(text: primaryHead.text, reading: primaryHead.reading, explicitTag: primaryHead.fwTag) {
+                    wholeSelectionBoosts[t] ?? 0
+                } else {
+                    0
+                }
+                let isCuratedOrNormalizedPhrase = Self.curatedLexiconSources.contains(primaryHead.source)
+                    || primaryHead.source.hasPrefix("wuphin")
+                    || primaryHead.fwTag != nil
+                let unverifiedPenalty = (!isCuratedOrNormalizedPhrase && (primaryHead.score - headSelBoost) < 6_200) ? 1_600 : 0
+                let exactComparable = primaryHead.score - segmentPenalty + 5_500 * max(0, tokens.count - 1) - unverifiedPenalty
+                let sentenceBeatsExact: Bool = if let topSent = sentences.first {
+                    (!isCuratedOrNormalizedPhrase && topSent.score > exactComparable)
+                        || (topSent.selBoost > headSelBoost && topSent.selBoost >= 2_250 && (primaryHead.score - headSelBoost) < 9_500)
+                        || (topSent.selBoost >= 3_700 && headSelBoost == 0)
+                } else {
+                    false
+                }
+
+                if sentenceBeatsExact, let topSC = sentenceCandidates.first {
+                    add(topSC, trigger: hasFullMatch && latticeOutcome?.promotesToPrimary != true && topSC.traditionalText.contains("不"))
+                    try addPrefixWords(for: tokens, preferredText: topSC.traditionalText)
+                    add(candidate(primaryHead, matched: fullRaw), trigger: hasFullMatch && latticeOutcome?.promotesToPrimary != true)
+                } else {
+                    add(candidate(primaryHead, matched: fullRaw), trigger: hasFullMatch && latticeOutcome?.promotesToPrimary != true)
+                    try addPrefixWords(for: tokens, preferredText: primaryHead.text)
+                }
 
                 if secondaryEqualExact.isEmpty {
                     for (idx, e) in exactTokens.dropFirst().prefix(max(0, exactCap - 1)).enumerated() {
@@ -2363,8 +2784,8 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
                     }
                 }
                 for (i, sc) in sentenceCandidates.enumerated() {
-                    // 詞庫已有整詞匹配時，僅允許「不…」否定短語參與推薦（如「不好」→「弗好」），其餘單字拼接不觸發（避免 leq he 拼出「在海」→「扗許海」）
-                    add(sc, trigger: hasFullMatch && latticeOutcome?.promotesToPrimary != true && i < 2 && sc.traditionalText.hasPrefix("不"))
+                    // 詞庫已有整詞匹配時，放行否定／程度結構（如「不好→弗好」「很好→老好」「太貴→忒貴」），其餘單字拼接不觸發以免 leq he 拼出「在海→扗許海」
+                    add(sc, trigger: hasFullMatch && latticeOutcome?.promotesToPrimary != true && i < 5 && sc.traditionalText.contains("不"))
                 }
                 for sc in secondaryEqualSentenceCandidates.prefix(1) {
                     add(sc)
@@ -2409,11 +2830,12 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
             if opts.scheme == .wugniu, (2...6).contains(n), seg.syllables.count < n, p.tone1Ends.isEmpty {
                 let zMeansZh = !opts.distinguishesTsiedoe && !opts.usesAffricateShorthand
                 let acronymToneReqs = opts.usesStrictToneInput ? Array(repeating: ToneRequirement.requireNonTone1, count: n) : []
-                let acronymHits = try words(key: whole, column: "initials", limit: 8).filter { e in
+                let rawAcronyms = try words(key: whole, column: "initials", limit: 8).filter { e in
                     e.text.count == n
                         && !(zMeansZh && e.reading.split(separator: " ").contains { $0.hasPrefix("zi") })
                         && matchesToneRequirements(acronymToneReqs, yinpingMask: e.yinping)
                 }
+                let acronymHits = applyMemoryAndContext(rawAcronyms, inputKey: whole, allowSelectionBoost: true)
                 for (i, e) in acronymHits.enumerated() {
                     add(candidate(e, matched: fullRaw), trigger: i == 0 && !shouldPromoteMandarin && latticeOutcome?.promotesToPrimary != true)
                 }
@@ -2431,7 +2853,7 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
                     let tail = out.dropFirst().filter { !freshTexts.contains($0.text) }
                     out = [head] + tail
                 }
-                let fullMatchCount = out.prefix(while: { $0.matchedInput == fullRaw }).count
+                let fullMatchCount = out.prefix(while: { $0.matchedInput == fullRaw && !$0.isEmoji }).count
                 let insertAt = literalExactTopScore >= 1600 && !outcome.usedTouchSample
                     ? min(max(1, min(fullMatchCount, 2)), out.count)
                     : min(1, out.count)
@@ -2447,11 +2869,15 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
                 add(mc)
             }
         }
+        if !shouldPromoteEnglish, let eng = englishOutcome?.candidate {
+            add(eng)
+        }
 
-        // 6. 僅檢查前綴自身；後面的不允許音節不應使合法前綴一起消失。
-        //    若高置信度糾錯升任第 1 位（activeTokens != tokens），優先按糾錯後的音節邊界補充前綴詞，再補原字面首音節保底；
+        // 6. 僅檢查字面合法切分的前綴自身；後面的不允許音節不應使合法前綴一起消失。
+        //    增強糾錯僅服務整詞／整句快打與真實手滑多字詞前綴，絕不將鄰鍵替換音節（activeTokens）注入單字或一般前綴候選，
+        //    避免如 Dvorak 打 `phuin` 想分段選「破音」時下拉候選欄被非實際輸入的 `phe` 單字劫持而丟失合法音節 `phu`；
         //    若存在備選同音節數切分（如協會 `inyi`：`i|nyi` 與 `in|yi`），首音節前綴交替列出兩邊高頻單字（如「以 i」與「音 in」），免手動加 `'` 亦能分段選詞。
-        var prefixTokenSequences: [[Syllabifier.Token]] = activeTokens == tokens ? [tokens] : [activeTokens, tokens]
+        var prefixTokenSequences: [[Syllabifier.Token]] = [tokens]
         for altSeq in resolvedSegs.equalCountAlternatives where !prefixTokenSequences.contains(altSeq) {
             prefixTokenSequences.append(altSeq)
         }
@@ -2460,17 +2886,17 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         }
         let validPrefixSeqs = prefixTokenSequences.filter { $0.count >= 2 }
         if let maxSeqLen = validPrefixSeqs.map(\.count).max(), maxSeqLen >= 2 {
+            var seenPrefixKeys = Set<String>()
             for len in stride(from: maxSeqLen - 1, through: 1, by: -1) {
                 if len == 1 && validPrefixSeqs.count >= 2 {
                     var fetchedBySeq: [(matched: String, entries: [Entry])] = []
-                    var seenFirstEnd = Set<Int>()
                     for tokenSeq in validPrefixSeqs {
                         let prefixTokens = [tokenSeq[0]]
                         let endLetterIdx = prefixTokens[0].end
-                        guard endLetterIdx < n, seenFirstEnd.insert(endLetterIdx).inserted else { continue }
-                        if isDisallowedInputSyllable(prefixTokens[0].text) { continue }
-                        let matched = p.rawPrefix(letters: endLetterIdx)
                         let prefixKey = prefixTokens[0].text
+                        guard endLetterIdx < n, seenPrefixKeys.insert("1:\(endLetterIdx):\(prefixKey)").inserted else { continue }
+                        if isDisallowedInputSyllable(prefixKey) { continue }
+                        let matched = p.rawPrefix(letters: endLetterIdx)
                         let prefixToneReqs = toneRequirements(for: prefixTokens, tone1Ends: p.tone1Ends)
                         let list = try words(forTokens: prefixTokens, toneReqs: prefixToneReqs, limit: 256, fullInputKey: prefixKey)
                         if !list.isEmpty {
@@ -2497,8 +2923,9 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
                         if prefixTokens.contains(where: { isDisallowedInputSyllable($0.text) }) {
                             continue
                         }
-                        let matched = p.rawPrefix(letters: endLetterIdx)
                         let prefixKey = prefixTokens.map(\.text).joined()
+                        guard seenPrefixKeys.insert("\(len):\(endLetterIdx):\(prefixKey)").inserted else { continue }
+                        let matched = p.rawPrefix(letters: endLetterIdx)
                         let prefixToneReqs = toneRequirements(for: prefixTokens, tone1Ends: p.tone1Ends)
                         let prefixLimit = len == 1 ? 256 : 16
                         for e in try words(forTokens: prefixTokens, toneReqs: prefixToneReqs, limit: prefixLimit, fullInputKey: prefixKey) {
@@ -2521,9 +2948,14 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
             out = head + tail
         }
 
+        let resolvedPreedit = shouldPromoteEnglish
+            ? whole
+            : Self.formatPreedit(tokens: activeTokens, parsed: p, fallbackSeg: seg, scheme: opts.scheme)
+        var finalWuCandidates = Array(out.prefix(limit))
+        annotateMandarinCandidateWuReadingsLocked(&finalWuCandidates)
         return LookupResult(
-            candidates: Array(out.prefix(limit)),
-            preedit: Self.formatPreedit(tokens: activeTokens, parsed: p, fallbackSeg: seg, scheme: opts.scheme)
+            candidates: finalWuCandidates,
+            preedit: resolvedPreedit
         )
     }
 
@@ -2671,7 +3103,11 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
             if !mapByChar.isEmpty {
                 allowedAltsAt[pos] = mapByChar.map {
                     Syllabifier.AltSpec(charIdx: $0.key, penalty: $0.value.penalty, fromTouch: $0.value.fromTouch)
-                }.sorted { $0.penalty < $1.penalty }
+                }.sorted {
+                    if $0.penalty != $1.penalty { return $0.penalty < $1.penalty }
+                    if $0.fromTouch != $1.fromTouch { return $0.fromTouch && !$1.fromTouch }
+                    return $0.charIdx < $1.charIdx
+                }
             }
         }
 
@@ -2688,16 +3124,23 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         struct LatticeBeamState {
             var tokens: [Syllabifier.Token]
             var editCount: Int
+            var touchEditCount: Int
             var editPenalty: Int
             var usedTouch: Bool
             var editedMask: UInt32
             var rankCost: Int
+
+            static func precedes(_ lhs: LatticeBeamState, _ rhs: LatticeBeamState) -> Bool {
+                if lhs.rankCost != rhs.rankCost { return lhs.rankCost < rhs.rankCost }
+                if lhs.touchEditCount != rhs.touchEditCount { return lhs.touchEditCount > rhs.touchEditCount }
+                return lhs.editCount < rhs.editCount
+            }
         }
 
         let beamWidth = 8
         let maxTotalEdits = 2
         var dp = Array(repeating: [LatticeBeamState](), count: n + 1)
-        dp[0] = [LatticeBeamState(tokens: [], editCount: 0, editPenalty: 0, usedTouch: false, editedMask: 0, rankCost: 0)]
+        dp[0] = [LatticeBeamState(tokens: [], editCount: 0, touchEditCount: 0, editPenalty: 0, usedTouch: false, editedMask: 0, rankCost: 0)]
 
         for i in 0..<n where !dp[i].isEmpty {
             let states = dp[i]
@@ -2731,6 +3174,7 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
                     let nextState = LatticeBeamState(
                         tokens: st.tokens + [tok],
                         editCount: nextEdits,
+                        touchEditCount: st.touchEditCount + (edge.usedTouchSample ? 1 : 0),
                         editPenalty: st.editPenalty + edge.penalty,
                         usedTouch: st.usedTouch || edge.usedTouchSample,
                         editedMask: st.editedMask | bit,
@@ -2740,15 +3184,15 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
                 }
             }
             // 剪枝後續抵達節點將在其自身迴圈前統一處理
-            for target in Set(edgeGraph[i].map(\.end)) where dp[target].count > beamWidth * 2 {
-                dp[target].sort { $0.rankCost < $1.rankCost }
+            for target in Set(edgeGraph[i].map(\.end)).sorted() where dp[target].count > beamWidth * 2 {
+                dp[target].sort(by: LatticeBeamState.precedes)
                 dp[target] = Array(dp[target].prefix(beamWidth))
             }
         }
 
         var rawFinals = dp[n].filter { $0.editCount >= 1 && $0.editCount <= maxTotalEdits }
         guard !rawFinals.isEmpty else { return nil }
-        rawFinals.sort { $0.rankCost < $1.rankCost }
+        rawFinals.sort(by: LatticeBeamState.precedes)
 
         var topStates: [LatticeBeamState] = []
         var seenSig = Set<String>()
@@ -2823,55 +3267,37 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
             var multiSylSupport = false
             if st.tokens.count >= 2, let firstE = hExact.first, firstE.score >= 1800 {
                 multiSylSupport = true
-            } else if let bestPath = hPaths.first {
-                var tokCursor = 0
-                var allEditedSupported = true
-                for (partIdx, part) in bestPath.parts.enumerated() {
-                    let len = max(1, part.reading.split(separator: " ").count)
-                    let rangeEnd = tokCursor + len
-                    var touchesEdit = false
-                    for ti in tokCursor..<min(rangeEnd, 30) {
-                        if (st.editedMask & (UInt32(1) << UInt32(ti))) != 0 {
-                            touchesEdit = true
-                            break
-                        }
-                    }
-                    if touchesEdit {
-                        let prevPart = partIdx > 0 ? bestPath.parts[partIdx - 1] : nil
-                        let nextPart = (partIdx + 1 < bestPath.parts.count) ? bestPath.parts[partIdx + 1] : nil
-                        var hasLexicalPair = false
-                        if len == 1 {
-                            if let prevPart, prevPart.reading.split(separator: " ").count == 1, tokCursor >= 1 {
-                                let pairToks = Array(st.tokens[(tokCursor - 1)...tokCursor])
-                                let pairReqs = hToneReqs.count == st.tokens.count ? Array(hToneReqs[(tokCursor - 1)...tokCursor]) : []
-                                let target = prevPart.text + part.text
-                                if let pairEntries = try? words(forTokens: pairToks, toneReqs: pairReqs, limit: 5),
-                                   pairEntries.contains(where: { $0.text == target && $0.score >= 2000 }) {
-                                    hasLexicalPair = true
-                                }
-                            }
-                            if !hasLexicalPair, let nextPart, nextPart.reading.split(separator: " ").count == 1, tokCursor + 1 < st.tokens.count {
-                                let pairToks = Array(st.tokens[tokCursor...(tokCursor + 1)])
-                                let pairReqs = hToneReqs.count == st.tokens.count ? Array(hToneReqs[tokCursor...(tokCursor + 1)]) : []
-                                let target = part.text + nextPart.text
-                                if let pairEntries = try? words(forTokens: pairToks, toneReqs: pairReqs, limit: 5),
-                                   pairEntries.contains(where: { $0.text == target && $0.score >= 2000 }) {
-                                    hasLexicalPair = true
-                                }
+            } else if !hPaths.isEmpty {
+                multiSylSupport = hPaths.contains { candPath in
+                    guard !candPath.parts.isEmpty else { return false }
+                    var tokCursor = 0
+                    for (partIdx, part) in candPath.parts.enumerated() {
+                        let len = max(1, part.reading.split(separator: " ").count)
+                        let rangeEnd = tokCursor + len
+                        var touchesEdit = false
+                        for ti in tokCursor..<min(rangeEnd, 30) {
+                            if (st.editedMask & (UInt32(1) << UInt32(ti))) != 0 {
+                                touchesEdit = true
+                                break
                             }
                         }
-                        let hasStrongPair = (len >= 2 && part.score >= 2000)
-                            || hasLexicalPair
-                            || (prevPart != nil && contextBonus(prev: prevPart, curr: part, spanLength: len, isStart: false) >= 3400)
-                            || (nextPart.map { contextBonus(prev: part, curr: $0, spanLength: 1, isStart: false) >= 3400 } == true)
-                        if !hasStrongPair {
-                            allEditedSupported = false
-                            break
+                        if touchesEdit {
+                            let prevPart = partIdx > 0 ? candPath.parts[partIdx - 1] : nil
+                            let nextPart = (partIdx + 1 < candPath.parts.count) ? candPath.parts[partIdx + 1] : nil
+                            let prevBonus = prevPart.map { contextBonus(prev: $0, curr: part, spanLength: len, isStart: false) } ?? 0
+                            let nextBonus = nextPart.map { contextBonus(prev: part, curr: $0, spanLength: 1, isStart: false) } ?? 0
+                            let hasStrongPair = (len >= 2 && part.score >= 2000)
+                                || prevBonus >= 3400
+                                || nextBonus >= 3400
+                                || (prevBonus >= 1800 && nextBonus >= 1800 && prevBonus + nextBonus >= 3800)
+                            if !hasStrongPair {
+                                return false
+                            }
                         }
+                        tokCursor = rangeEnd
                     }
-                    tokCursor = rangeEnd
+                    return true
                 }
-                multiSylSupport = allEditedSupported && bestPath.parts.count >= 1
             }
 
             // 嚴格判別閘門（Dual-Gate Discriminator）：無論字面是否碎裂，任何改動過的音節假設都必須形成真實多音節詞彙或強語法搭配（杜絕將漢語拼音如 wocao 誤糾為「還哈丫」等生僻單字拼盤）
@@ -2963,13 +3389,28 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
                     && $0.totalScore > literalBestScore + 2_200
             }?.primaryCandidate
             var extras = best.secondaryCandidates
-            // 僅對勝出的最佳路徑提取開頭 2–4 音節前綴詞，省去次選路徑的不必要 SQLite 查詢
+            // 僅對勝出的最佳路徑提取真正發生糾錯、且原字面同區間並無詞庫整詞的開頭 2–4 音節多字前綴詞（如 tvusaaqla → 做啥），
+            // 絕不提取單字，亦不搶佔原字面已合法成詞的前綴
             if best.state.tokens.count > 2 {
                 var extraSeen = Set([best.primaryCandidate.text] + extras.map(\.text))
                 if let s = secondDistinct { extraSeen.insert(s.text) }
                 for prefLen in stride(from: min(4, best.state.tokens.count - 1), through: 2, by: -1) {
+                    let prefixMask: UInt32 = (UInt32(1) << UInt32(min(prefLen, 30))) - 1
+                    guard (best.state.editedMask & prefixMask) != 0 else { continue }
                     let prefToks = Array(best.state.tokens.prefix(prefLen))
                     let prefEnd = prefToks.last!.end
+                    if let litEndIdx = literalTokens.firstIndex(where: { $0.end == prefEnd }) {
+                        let litPrefToks = Array(literalTokens[0...litEndIdx])
+                        if litPrefToks.count >= 2,
+                           litPrefToks.allSatisfy({ $0.kind == .syllable && !isDisallowedInputSyllable($0.text) }) {
+                            let litPrefKey = litPrefToks.map(\.text).joined()
+                            let litToneReqs = toneRequirements(for: litPrefToks, tone1Ends: p.tone1Ends)
+                            if let topLitPref = (try words(forTokens: litPrefToks, toneReqs: litToneReqs, limit: 1, fullInputKey: litPrefKey)).first,
+                               topLitPref.score >= 1_800 {
+                                continue
+                            }
+                        }
+                    }
                     let prefKey = prefToks.map(\.text).joined()
                     let prefMatched = p.rawPrefix(letters: prefEnd)
                     for pe in (try words(forTokens: prefToks, limit: 3, fullInputKey: prefKey)).prefix(2)
@@ -3019,16 +3460,37 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         )
     }
 
+    func lookupGloss(for traditionalText: String) -> String? {
+        guard !traditionalText.isEmpty else { return nil }
+        if let cached = glossCache[traditionalText] {
+            return cached
+        }
+        var found: String?
+        try? db.query(
+            "SELECT gloss FROM entry WHERE text = ? AND gloss IS NOT NULL AND gloss != '' ORDER BY score DESC LIMIT 1",
+            [.text(traditionalText)]
+        ) { row in
+            found = row.optionalString(0)
+        }
+        if glossCache.count > 4096 { glossCache.removeAll(keepingCapacity: true) }
+        glossCache[traditionalText] = found
+        return found
+    }
+
     private func computePredictions(after context: String, limit: Int) throws -> [Candidate] {
         let trimmed = context.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, limit > 0 else { return [] }
         let opts = _options
         var out: [Candidate] = []
         var seen = Set<String>()
+        let predKind: CandidateKind = opts.isMandarinMode ? .mandarin : .lexicon
 
         func appendCandidate(traditional: String, reading: String = "") {
             guard !traditional.isEmpty else { return }
-            let resolvedTrad = resolvePreferredFunctionWords(in: traditional, opts: opts)
+            let resolvedTrad = (opts.isMandarinMode && !traditional.contains("{"))
+                ? traditional
+                : resolvePreferredFunctionWords(in: traditional, opts: opts)
+            guard !resolvedTrad.contains("{"), !resolvedTrad.contains("}") else { return }
             let display = opts.script == .simplified ? converter.toSimplified(resolvedTrad) : resolvedTrad
             guard seen.insert(display).inserted else { return }
             out.append(Candidate(
@@ -3036,11 +3498,49 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
                 traditionalText: resolvedTrad,
                 reading: reading,
                 matchedInput: "",
-                kind: .lexicon
+                kind: predKind
             ))
         }
 
-        // 1. 用戶個人實詞 Bigram 記憶（僅用於上屏後聯想列，過濾虛詞簇以確保正字法偏好始終即時生效）
+        if opts.isMandarinMode {
+            // 普通話模式隔離 Bigram（嚴禁讀取未加 "md:" 前綴的吳語 Bigram）
+            for nextTrad in memory.topBigrams(after: "md:\(trimmed)", limit: 6) where !functionWordClusterTexts.contains(nextTrad) {
+                appendCandidate(traditional: nextTrad)
+            }
+            if trimmed.count > 2 {
+                let tail2 = String(trimmed.suffix(2))
+                for nextTrad in memory.topBigrams(after: "md:\(tail2)", limit: 4) where !functionWordClusterTexts.contains(nextTrad) {
+                    appendCandidate(traditional: nextTrad)
+                }
+            }
+            if (1...3).contains(trimmed.count) {
+                let domainClause = mandarinDomainSQLClause()
+                var suffixItems: [(suffix: String, score: Int)] = []
+                var seenSuffix = Set<String>()
+                try db.query(
+                    "SELECT text, score, domain FROM mandarin WHERE text > ? AND text < ? \(domainClause) ORDER BY score DESC LIMIT 36",
+                    [.text(trimmed), .text(trimmed + "\u{FFFF}")]
+                ) { row in
+                    let full = row.string(0)
+                    guard full.hasPrefix(trimmed), full.count > trimmed.count else { return }
+                    guard let sc = filterAndScoreMandarinDomain(score: row.int(1), domain: row.optionalString(2)) else { return }
+                    let suffix = String(full.dropFirst(trimmed.count))
+                    guard (1...3).contains(suffix.count), seenSuffix.insert(suffix).inserted else { return }
+                    suffixItems.append((suffix, sc))
+                }
+                if !_options.enabledDomains.isEmpty {
+                    suffixItems.sort { $0.score > $1.score }
+                }
+                for item in suffixItems.prefix(6) {
+                    appendCandidate(traditional: item.suffix)
+                }
+            }
+            var sliced = Array(out.prefix(limit))
+            annotateMandarinCandidateWuReadingsLocked(&sliced)
+            return sliced
+        }
+
+        // 2. 用戶個人實詞 Bigram 記憶（僅用於上屏後聯想列，過濾虛詞簇以確保正字法偏好始終即時生效）
         for nextTrad in memory.topBigrams(after: trimmed, limit: 6) where !functionWordClusterTexts.contains(nextTrad) {
             appendCandidate(traditional: nextTrad)
         }
@@ -3051,7 +3551,7 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
             }
         }
 
-        // 2. 詞庫複合詞前綴續寫（如「上海」→「閒話／人／話／市」、「歡」→「喜」、「白」→「相」，並套用正字法偏好如「早」→「丄向／浪向」）
+        // 3. 詞庫複合詞前綴續寫（如「上海」→「閒話／人／話／市」、「歡」→「喜」、「白」→「相」，並套用正字法偏好如「早」→「丄向／浪向」）
         if (1...3).contains(trimmed.count) {
             var fetchedEntries: [Entry] = []
             var queryPrefixes = [trimmed]
@@ -3078,8 +3578,14 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
             let rankedEntries = applyFunctionWordPreference(fetchedEntries)
             var suffixEntries: [(suffix: String, score: Int)] = []
             var seenSuffix = Set<String>()
+            let literaryZaiWords: Set<String> = [
+                "善哉", "哀哉", "悠哉", "優哉", "優哉游哉", "怪哉", "妙哉", "悲哉", "嗚呼哀哉", "得其所哉", "謝覺哉", "木村拓哉",
+            ]
             for e in rankedEntries {
-                let suffix = String(e.text.dropFirst(trimmed.count))
+                var suffix = String(e.text.dropFirst(trimmed.count))
+                if suffix.hasSuffix("哉"), !literaryZaiWords.contains(e.text) {
+                    suffix = String(suffix.dropLast()) + "了"
+                }
                 guard (1...3).contains(suffix.count), seenSuffix.insert(suffix).inserted else { continue }
                 suffixEntries.append((suffix, e.score))
             }
@@ -3152,20 +3658,17 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         var adjusted = entries
         for i in adjusted.indices {
             let e = adjusted[i]
-            var delta = 0
             if let target = selectionPreferenceTargetLocked(text: e.text, reading: e.reading, explicitTag: e.fwTag),
-               let selDelta = selectionBoosts[target] {
-                delta += selDelta
-            }
-            if delta != 0 {
-                adjusted[i].score += delta
+               let selDelta = selectionBoosts[target], selDelta != 0 {
+                adjusted[i].score += selDelta
                 anyBoosted = true
             }
         }
-        if anyBoosted {
-            adjusted.sort { $0.score > $1.score }
-        }
-        return adjusted
+        guard anyBoosted else { return entries }
+        return adjusted.enumerated().sorted { lhs, rhs in
+            if lhs.element.score != rhs.element.score { return lhs.element.score > rhs.element.score }
+            return lhs.offset < rhs.offset
+        }.map(\.element)
     }
 
     private func matchingDbSyllables(for token: Syllabifier.Token, allowBareNasalAsInitial: Bool = false) -> Set<String> {
@@ -4054,20 +4557,23 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
     ]
 
     private static let degreeAndNegationAdverbs: Set<String> = [
-        "弗", "勿", "不", "老", "很", "蠻", "忒", "頂", "也", "都",
+        "弗", "勿", "不", "老", "很", "蠻", "忒", "頂", "太", "挺", "也", "都",
     ]
     /// 純程度副詞（後接性質形容詞或心理動詞，不可直接修飾「更／再／又」等純副詞，亦不在句尾懸空修飾助動詞「要」）。
     private static let pureDegreeAdverbs: Set<String> = [
-        "老", "蠻", "忒", "頂", "邪氣", "交關", "真", "好", "實在", "非常", "特別",
+        "老", "蠻", "忒", "頂", "太", "挺", "邪氣", "交關", "真", "好", "實在", "非常", "特別", "過於",
     ]
-    /// 滬語高頻性質形容詞與狀態詞（受程度副詞「老／蠻／忒／頂」及否定詞「弗／勿」修飾）。
+    /// 滬語與通用高頻性質形容詞與狀態詞（受程度副詞「老／蠻／忒／頂／很／太」及否定詞「弗／勿／不」修飾）。
     private static let qualitativeAdjectives: Set<String> = [
-        "好", "冷", "熱", "靈", "大", "小", "多", "少", "快", "慢", "早", "晏", "貴", "便宜",
+        "好", "冷", "熱", "靈", "大", "小", "多", "少", "快", "慢", "早", "晏", "晚", "遲", "貴", "便宜",
         "近", "遠", "長", "短", "高", "低", "胖", "瘦", "新", "舊", "香", "鮮", "甜", "鹹",
         "辣", "苦", "酸", "難", "對", "錯", "忙", "空", "累", "餓", "飽", "亮", "暗", "重", "輕",
-        "乾淨", "清爽", "適意", "寫意", "結棍", "靈光", "開心", "快活", "高興", "光火",
+        "髒", "亂", "臭", "美", "帥", "醜", "壞", "差", "棒", "傻", "呆", "笨", "蠢", "懶", "煩",
+        "乾淨", "清爽", "適意", "寫意", "舒服", "結棍", "靈光", "聰明", "漂亮", "可愛", "客氣",
+        "開心", "快活", "高興", "光火", "生氣", "討厭", "觸氣", "懶惰", "懶樸", "無聊", "厭氣",
+        "厲害", "熱鬧", "鬧猛", "害羞", "倒霉", "小氣", "過分", "離譜", "麻煩", "重要", "奇怪",
         "好看", "好喫", "好吃", "好聽", "好玩", "好笑", "老卵", "老𡳞", "有腔調", "紮臺型",
-        "推板", "蹩腳", "恘", "齷齪", "難過", "傷心", "喫力", "要緊", "便當", "方便",
+        "推板", "蹩腳", "恘", "齷齪", "邋遢", "戇", "難過", "傷心", "喫力", "要緊", "便當", "方便",
     ]
     /// 不可緊跟在純程度副詞（如「老／蠻／忒」）之後的純功能副詞（防止九鍵同碼誤組出「老更」等病句）。
     private static let pureAdverbsIncompatibleWithDegree: Set<String> = [
@@ -4090,7 +4596,6 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         "箇", "搿", "嗰", "格", "迭", "埃", "哀", "伊", "這", "那", "哪", "啥", "幾",
         "一", "兩", "二", "三", "四", "五", "六", "七", "八", "九", "十", "半", "每", "各",
     ]
-
     func contextBonus(
         prev: Entry?,
         curr: Entry,
@@ -4117,6 +4622,9 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
                 // 句尾單音節 leq 優先體助詞「了」，抑制處所介詞「在／扗／勒／垃／辣」懸空於句末
                 bonus -= 900
             }
+        } else if !isEnd, spanLength == 1, curr.fwTag == "{leq}" {
+            // 非句末單音節 leq（如 leq chiq vae「在喫飯」、zyu leq zaon he「住在上海」）優先處所／進行體 {leq/laq}，防止語助詞「了」搶位
+            bonus -= 1_800
         }
         if let prev {
             if Self.pronouns.contains(prev.text) {
@@ -4124,7 +4632,7 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
                     bonus += 4_200
                 } else if Self.transitivePredicates.contains(curr.text) {
                     bonus += 3_200
-                } else if Self.commonPredicates.contains(curr.text) || curr.fwTag != nil {
+                } else if Self.commonPredicates.contains(curr.text) || (Self.isGrammaticalFunctionTag(curr.fwTag) && curr.fwTag != "{leq}") {
                     bonus += 2_400
                 }
                 if Self.mandarinPronouns.contains(prev.text), curr.text == "在" || curr.text.hasPrefix("在") {
@@ -4182,9 +4690,12 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
                     bonus += 1_850
                 }
             }
-            // 細粒度句法槽位 3：數詞／指示詞 + 名量詞／動量詞（如「一記」「兩碗」「箇隻」）
-            if Self.determinersAndNumerals.contains(prev.text) || Self.determinersAndNumerals.contains(prevTail),
-               Self.classifiers.contains(curr.text) {
+            // 細粒度句法槽位 3：數詞／指示詞 + 名量詞／動量詞（如「一記」「兩碗」「箇隻」；「個」作量詞嚴禁讀文讀 ku）
+            if curr.text == "個", curr.reading == "ku",
+               Self.determinersAndNumerals.contains(prev.text) || Self.determinersAndNumerals.contains(prevTail) || Self.demonstratives.contains(prev.text) {
+                bonus -= 8_000
+            } else if Self.determinersAndNumerals.contains(prev.text) || Self.determinersAndNumerals.contains(prevTail),
+                      Self.classifiers.contains(curr.text) {
                 bonus += 2_650
                 if curr.fwTag == "{gheq}" {
                     let prefClf = _options.preferredVariants["{gheq}（量詞）"]
@@ -4289,7 +4800,7 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
             }
         }
 
-        let sortedPaths = Array(best[count].sorted { $0.score > $1.score }.prefix(3))
+        let sortedPaths = Array(best[count].sorted { $0.score > $1.score }.prefix(6))
         sentencePathsCache.set(sortedPaths, forKey: pathKey, cost: sortedPaths.reduce(0) { $0 + $1.parts.count })
         return sortedPaths
     }
@@ -4434,6 +4945,17 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
             return true
         }
 
+        func scoreSegmentation(_ seq: [Syllabifier.Token]) -> (bestScore: Int, exactTopScore: Int) {
+            let reqs = toneRequirements(for: seq, tone1Ends: p.tone1Ends)
+            let coined = tailTokens.isEmpty ? matchingCoinedEntriesLocked(tokens: seq, toneReqs: reqs) : []
+            let exact = ((try? words(forTokens: seq, toneReqs: reqs, limit: 8, fullInputKey: whole, allowSelectionBoost: true)) ?? [])
+            let exactTop = max(coined.first?.score ?? 0, exact.first?.score ?? 0)
+            let k = seq.count
+            let wholeWordScore = exactTop > 0 ? (exactTop - segmentPenalty + (k >= 2 ? 5_500 * (k - 1) : 0)) : (Int.min / 4)
+            let pathScore = (k >= 2 ? (try? sentencePaths(tokens: seq, toneReqs: reqs))?.first?.score : nil) ?? wholeWordScore
+            return (max(wholeWordScore, pathScore), exactTop)
+        }
+
         let sameCountAlts = allCandidates.filter { $0.count == defaultTokens.count && isAllowedAlt($0) }
         var bestSameSeq: [Syllabifier.Token]?
         var bestSameScore = Int.min / 4
@@ -4566,11 +5088,156 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         var simp: String
         var pinyin: String
         var score: Int
+        var isUserMemory: Bool = false
     }
 
     struct MandarinPath {
         var score: Int
         var parts: [MandarinPart]
+    }
+
+    // MARK: - R4 High-Confidence English Recognition & Conflict-Safe Gate
+
+    private static let canonicalSpecialEnglishKeys: Set<String> = [
+        "ok", "ios", "ipad", "iphone", "macos", "watchos", "visionos",
+        "ai", "api", "wifi", "usb", "pdf", "url", "http", "https", "gps",
+        "tv", "pc", "mac", "github", "xcode", "wechat", "google", "navi",
+        "app", "email", "swift", "python",
+    ]
+
+    struct EnglishHit {
+        let display: String
+        let rank: Int
+        let isCanonicalSpecial: Bool
+    }
+
+    func lookupEnglishWordLocked(_ rawKey: String) -> EnglishHit? {
+        guard hasEnglishTable, (2...24).contains(rawKey.count),
+              rawKey.allSatisfy({ $0 >= "a" && $0 <= "z" }) else {
+            return nil
+        }
+        var found: EnglishHit?
+        try? db.query(
+            "SELECT COALESCE(text, key), rank FROM english WHERE key = ? LIMIT 1",
+            [.text(rawKey)]
+        ) { row in
+            let disp = row.string(0)
+            let rank = row.int(1)
+            let special = disp != rawKey || Self.canonicalSpecialEnglishKeys.contains(rawKey)
+            found = EnglishHit(display: disp, rank: rank, isCanonicalSpecial: special)
+        }
+        return found
+    }
+
+    func lookupEnglishT9WordsLocked(_ digits: String, limit: Int = 3) -> [EnglishHit] {
+        guard hasEnglishTable, (4...18).contains(digits.count),
+              digits.allSatisfy({ $0 >= "2" && $0 <= "9" }) else {
+            return []
+        }
+        var out: [EnglishHit] = []
+        try? db.query(
+            "SELECT COALESCE(text, key), key, rank FROM english WHERE t9_key = ? ORDER BY rank ASC LIMIT ?",
+            [.text(digits), .int(limit)]
+        ) { row in
+            let disp = row.string(0)
+            let key = row.string(1)
+            let rank = row.int(2)
+            let special = disp != key || Self.canonicalSpecialEnglishKeys.contains(key)
+            out.append(EnglishHit(display: disp, rank: rank, isCanonicalSpecial: special))
+        }
+        return out
+    }
+
+    private func maxChineseAcronymScoreLocked(_ whole: String) -> Int {
+        guard (2...6).contains(whole.count) else { return 0 }
+        var maxScore = 0
+        if !_options.isMandarinMode {
+            try? db.query(
+                "SELECT score, source, domain FROM entry WHERE initials = ? AND syllable_count = ? ORDER BY score DESC LIMIT 4",
+                [.text(whole), .int(whole.count)]
+            ) { row in
+                let probe = Entry(text: "", simp: "", reading: "", score: row.int(0), gloss: nil, fwTag: nil, source: row.string(1), domain: row.optionalString(2))
+                if let filtered = filterAndScoreDomain(probe) {
+                    maxScore = max(maxScore, filtered.score)
+                }
+            }
+        } else {
+            let domainClause = mandarinDomainSQLClause()
+            try? db.query(
+                "SELECT score, pinyin, domain FROM mandarin WHERE initials = ? \(domainClause) ORDER BY score DESC LIMIT 4",
+                [.text(whole)]
+            ) { row in
+                let py = row.string(1)
+                guard py.split(separator: " ").count == whole.count else { return }
+                if let sc = filterAndScoreMandarinDomain(score: row.int(0), domain: row.optionalString(2)) {
+                    maxScore = max(maxScore, sc)
+                }
+            }
+        }
+        return maxScore
+    }
+
+    private func evaluateEnglishGateLocked(
+        parsed p: ParsedInput,
+        wuTokens: [Syllabifier.Token],
+        mandarinTokens: [Syllabifier.Token],
+        coinedCount: Int,
+        exactWuCount: Int,
+        exactWuTopScore: Int,
+        exactMandarinCount: Int,
+        exactMandarinTopScore: Int,
+        hasSharpTouch: Bool
+    ) -> (candidate: Candidate, promotesToPrimary: Bool)? {
+        guard p.tone1Ends.isEmpty, p.apostropheEnds.isEmpty, (2...24).contains(p.letters.count) else {
+            return nil
+        }
+        let whole = p.letterString(0..<p.letters.count)
+        guard let hit = lookupEnglishWordLocked(whole) else { return nil }
+        let fullRaw = String(p.raw)
+        let cand = Candidate(
+            text: hit.display,
+            traditionalText: hit.display,
+            reading: hit.display,
+            matchedInput: fullRaw,
+            kind: .english
+        )
+
+        let n = whole.count
+        let isCuratedSpecial = Self.canonicalSpecialEnglishKeys.contains(whole)
+        let activeChineseTopScore = _options.isMandarinMode ? exactMandarinTopScore : exactWuTopScore
+        let exactThreshold = (isCuratedSpecial && n >= 3) ? 8_000 : 6_500
+        let lengthAllowed = n >= 4 || whole == "ok" || (n == 3 && (hit.rank <= 3_000 || hit.isCanonicalSpecial))
+        let rankAllowed = hit.rank <= 8_000 || hit.isCanonicalSpecial
+        guard lengthAllowed, rankAllowed,
+              coinedCount == 0,
+              exactWuTopScore < exactThreshold,
+              exactMandarinTopScore < exactThreshold,
+              !hasSharpTouch else {
+            return n >= 3 ? (cand, false) : nil
+        }
+
+        let isSingleWuSyl = wuTokens.count == 1 && wuTokens[0].kind == .syllable
+        let isSingleMdSyl = mandarinTokens.count == 1 && mandarinTokens[0].kind == .syllable
+        if isSingleWuSyl || isSingleMdSyl {
+            return n >= 3 ? (cand, false) : nil
+        }
+
+        let isPureWu = !wuTokens.isEmpty && wuTokens.allSatisfy { $0.kind == .syllable }
+        let isPureMd = !mandarinTokens.isEmpty && mandarinTokens.allSatisfy { $0.kind == .syllable }
+        let acronymScore = maxChineseAcronymScoreLocked(whole)
+        guard acronymScore < 8_000 else {
+            return n >= 3 ? (cand, false) : nil
+        }
+
+        if isPureWu || isPureMd {
+            if (isCuratedSpecial && n >= 3 && activeChineseTopScore < 8_000)
+                || (hit.isCanonicalSpecial && !isPureMd && exactWuCount == 0 && exactMandarinCount == 0) {
+                return (cand, true)
+            }
+            return n >= 3 ? (cand, false) : nil
+        }
+
+        return (cand, true)
     }
 
     private func matchesMandarinTokens(_ tokens: [Syllabifier.Token], pinyin: String) -> Bool {
@@ -4590,13 +5257,19 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
     private func mandarinWords(forTokens tokens: [Syllabifier.Token], limit: Int = 24) throws -> [MandarinPart] {
         guard !tokens.isEmpty else { return [] }
         let k = tokens.count
+        let standardCap = k == 1 ? 256 : 32
+        let cacheKey = tokens.map { "\($0.kind == .syllable ? "=" : "^")\($0.text)" }.joined(separator: " ")
+        if limit <= standardCap, let cached = mandarinWordCache[cacheKey] {
+            return cached.count > limit ? Array(cached.prefix(limit)) : cached
+        }
+
         let allComplete = tokens.allSatisfy { $0.kind == .syllable }
         let hasEnabledDomains = !_options.enabledDomains.isEmpty
         let domainClause = mandarinDomainSQLClause()
 
         if allComplete {
             let key = tokens.map(\.text).joined()
-            let exactLimit = k == 1 ? max(limit * 2, 256) : max(limit * 2, 48)
+            let exactLimit = k == 1 ? max(limit * 2, 256) : max(limit * 2, 64)
             var byText: [String: MandarinPart] = [:]
             var ordered: [MandarinPart] = []
             try db.query(
@@ -4617,11 +5290,16 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
                     ordered.append(part)
                 }
             }
-            if hasEnabledDomains && k >= 2 {
-                let sorted = byText.values.sorted { $0.score > $1.score }
-                return sorted.count > limit ? Array(sorted.prefix(limit)) : sorted
+            let res: [MandarinPart] = if hasEnabledDomains && k >= 2 {
+                byText.values.sorted { $0.score > $1.score }
+            } else {
+                ordered
             }
-            return ordered.count > limit ? Array(ordered.prefix(limit)) : ordered
+            let stored = res.count > standardCap ? Array(res.prefix(standardCap)) : res
+            if limit <= standardCap {
+                mandarinWordCache.set(stored, forKey: cacheKey, cost: max(1, stored.count))
+            }
+            return res.count > limit ? Array(res.prefix(limit)) : res
         }
 
         if k == 1 {
@@ -4629,60 +5307,36 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
             var ordered: [MandarinPart] = []
             var seen = Set<String>()
             let firstChar = prefix.first.map(String.init) ?? ""
-            if prefix.count == 1, !firstChar.isEmpty {
+            if !firstChar.isEmpty {
+                // 直接走預排序索引 mandarin_initials(initials, score DESC)，零臨時 B-Tree 排序開銷
+                let scanCap = prefix.count == 1 ? max(limit * 2, 256) : max(limit * 6, 512)
                 try db.query(
                     "SELECT text, COALESCE(simp, text), pinyin, score FROM mandarin WHERE initials = ? AND domain IS NULL ORDER BY score DESC LIMIT ?",
-                    [.text(firstChar), .int(max(limit * 2, 128))]
+                    [.text(firstChar), .int(scanCap)]
                 ) { row in
                     let t = row.string(0)
                     let py = row.string(2)
                     guard !py.contains(" "), py.hasPrefix(prefix), seen.insert(t).inserted else { return }
                     ordered.append(MandarinPart(text: t, simp: row.string(1), pinyin: py, score: row.int(3)))
                 }
-            } else {
-                try db.query(
-                    "SELECT text, COALESCE(simp, text), pinyin, score FROM mandarin WHERE replace(pinyin, ' ', '') >= ? AND replace(pinyin, ' ', '') < ? AND domain IS NULL ORDER BY score DESC LIMIT ?",
-                    [.text(prefix), .text(prefix + "{"), .int(max(limit * 4, 256))]
-                ) { row in
-                    let t = row.string(0)
-                    let py = row.string(2)
-                    guard !py.contains(" "), py.hasPrefix(prefix), seen.insert(t).inserted else { return }
-                    ordered.append(MandarinPart(text: t, simp: row.string(1), pinyin: py, score: row.int(3)))
-                }
-                ordered.sort { $0.score > $1.score }
+            }
+            let stored = ordered.count > standardCap ? Array(ordered.prefix(standardCap)) : ordered
+            if limit <= standardCap {
+                mandarinWordCache.set(stored, forKey: cacheKey, cost: max(1, stored.count))
             }
             return ordered.count > limit ? Array(ordered.prefix(limit)) : ordered
         }
 
-        // 前綴為完整音節，末尾為單一聲母或未完前綴（如 xih -> xi + h、rugu -> ru + gu/g）
-        let leadingCount = tokens.prefix(while: { $0.kind == .syllable }).count
-        if leadingCount == k - 1 {
-            let prefixKey = tokens.map(\.text).joined()
-            var byText: [String: MandarinPart] = [:]
-            try db.query(
-                "SELECT text, COALESCE(simp, text), pinyin, score, domain FROM mandarin WHERE replace(pinyin, ' ', '') >= ? AND replace(pinyin, ' ', '') < ? \(domainClause) ORDER BY score DESC LIMIT ?",
-                [.text(prefixKey), .text(prefixKey + "{"), .int(max(limit * 8, 192))]
-            ) { row in
-                let t = row.string(0)
-                let py = row.string(2)
-                guard matchesMandarinTokens(tokens, pinyin: py) else { return }
-                guard let sc = filterAndScoreMandarinDomain(score: row.int(3), domain: row.optionalString(4)) else { return }
-                if byText[t].map({ sc > $0.score }) ?? true {
-                    byText[t] = MandarinPart(text: t, simp: row.string(1), pinyin: py, score: sc)
-                }
-            }
-            let sorted = byText.values.sorted { $0.score > $1.score }
-            return sorted.count > limit ? Array(sorted.prefix(limit)) : sorted
-        }
-
-        // 多聲母簡拼或混合縮寫（如 rg -> 如果、sh -> 上海／什麼、zhm -> 週末）
+        // 多音節前綴／簡拼統一走 mandarin_initials(initials, score DESC) 等值索引（每個音節首字母皆確定，避免範圍掃描臨時排序）
         if k <= 6 {
             let initKey = tokens.compactMap { $0.text.first }.map(String.init).joined()
             guard initKey.count == k else { return [] }
+            let leadingCount = tokens.prefix(while: { $0.kind == .syllable }).count
+            let scanCap = leadingCount == k - 1 ? max(limit * 10, 320) : max(limit * 8, 224)
             var byText: [String: MandarinPart] = [:]
             try db.query(
                 "SELECT text, COALESCE(simp, text), pinyin, score, domain FROM mandarin WHERE initials = ? \(domainClause) ORDER BY score DESC LIMIT ?",
-                [.text(initKey), .int(max(limit * 8, 192))]
+                [.text(initKey), .int(scanCap)]
             ) { row in
                 let t = row.string(0)
                 let py = row.string(2)
@@ -4693,6 +5347,10 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
                 }
             }
             let sorted = byText.values.sorted { $0.score > $1.score }
+            let stored = sorted.count > standardCap ? Array(sorted.prefix(standardCap)) : sorted
+            if limit <= standardCap {
+                mandarinWordCache.set(stored, forKey: cacheKey, cost: max(1, stored.count))
+            }
             return sorted.count > limit ? Array(sorted.prefix(limit)) : sorted
         }
 
@@ -4702,6 +5360,10 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
     private func mandarinSentencePaths(tokens: [Syllabifier.Token]) throws -> [MandarinPath] {
         let count = tokens.count
         guard count >= 2, count <= 12 else { return [] }
+        let cacheKey = tokens.map { "\($0.kind == .syllable ? "=" : "^")\($0.text)" }.joined(separator: " ")
+        if let cached = mandarinSentencePathsCache[cacheKey] {
+            return cached
+        }
         let maxSpan = min(6, count)
         let beamSize = 3
         var best = Array(repeating: [MandarinPath](), count: count + 1)
@@ -4743,7 +5405,9 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
                 }
             }
         }
-        return best[count].sorted { $0.score > $1.score }
+        let result = best[count].sorted { $0.score > $1.score }
+        mandarinSentencePathsCache.set(result, forKey: cacheKey, cost: max(1, result.count))
+        return result
     }
 
     private static let mandarinBareSplitSyllables: Set<String> = ["a", "e", "o"]
@@ -4786,10 +5450,16 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
             if literalTokens.count == 1, touchSamples.isEmpty { return nil }
             if isAllInitials, touchSamples.isEmpty { return nil }
             if literalExactTopScore >= 7_800, !hasSharpTouch { return nil }
-            if touchSamples.isEmpty, literalTokens.count >= 3,
+            if !hasSharpTouch, literalTokens.count >= 2,
                let topLitPath = cachedTopLitPath,
-               topLitPath.parts.allSatisfy({ $0.pinyin.contains(" ") || $0.score >= 12_800 }) {
-                return nil
+               topLitPath.parts.contains(where: { $0.pinyin.contains(" ") && $0.score >= 7_800 }) {
+                let singleParts = topLitPath.parts.filter { !$0.pinyin.contains(" ") }
+                let multiPartsOk = topLitPath.parts.allSatisfy { !$0.pinyin.contains(" ") || $0.score >= 7_200 }
+                let singlePartsOk = (singleParts.count <= 1 && singleParts.allSatisfy { $0.score >= 10_200 })
+                    || (singleParts.count <= 2 && singleParts.allSatisfy { Self.pronouns.contains($0.text) || $0.score >= 12_200 })
+                if multiPartsOk && singlePartsOk {
+                    return nil
+                }
             }
         }
 
@@ -5091,8 +5761,19 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
                 var extraSeen = Set([best.primaryCandidate.text] + extras.map(\.text))
                 if let s = secondDistinct { extraSeen.insert(s.text) }
                 for prefLen in stride(from: min(4, best.state.tokens.count - 1), through: 2, by: -1) {
+                    let prefixMask: UInt32 = (UInt32(1) << UInt32(min(prefLen, 30))) - 1
+                    guard (best.state.editedMask & prefixMask) != 0 else { continue }
                     let prefToks = Array(best.state.tokens.prefix(prefLen))
                     let prefEnd = prefToks.last!.end
+                    if let litEndIdx = literalTokens.firstIndex(where: { $0.end == prefEnd }) {
+                        let litPrefToks = Array(literalTokens[0...litEndIdx])
+                        if litPrefToks.count >= 2,
+                           litPrefToks.allSatisfy({ $0.kind == .syllable }),
+                           let topLitPref = (try mandarinWords(forTokens: litPrefToks, limit: 1)).first,
+                           topLitPref.score >= 1_800 {
+                            continue
+                        }
+                    }
                     let prefMatched = p.rawPrefix(letters: prefEnd)
                     for pe in (try mandarinWords(forTokens: prefToks, limit: 3)).prefix(2)
                         where (2...4).contains(pe.text.count) {
@@ -5177,12 +5858,17 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
 
         var out: [Candidate] = []
         var seen = Set<String>()
+        var mandarinTriggers: [String] = []
         var literalExactTopScore = 0
+        var exactMandarinCount = 0
         var pinnedHeadCount = 1
 
-        func add(_ c: Candidate, trigger _: Bool = false) {
+        func add(_ c: Candidate, trigger: Bool = false) {
             if seen.insert(c.text).inserted {
                 out.append(c)
+                if trigger, mandarinTriggers.count < 4 {
+                    mandarinTriggers.append(c.traditionalText)
+                }
             }
         }
 
@@ -5192,8 +5878,18 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
                 traditionalText: part.text,
                 reading: part.pinyin,
                 matchedInput: matched,
-                kind: .mandarin
+                kind: .mandarin,
+                isUserMemory: part.isUserMemory
             )
+        }
+
+        let mdSelectionBoosts = whole.isEmpty ? [:] : memory.selectionPreferenceBoosts(for: "md:\(whole)")
+        let coinedMdParts = matchingMandarinCoinedEntriesLocked(tokens: tokens)
+        for part in coinedMdParts {
+            var boosted = part
+            if let sb = mdSelectionBoosts["text:\(part.text)"] { boosted.score += sb }
+            literalExactTopScore = max(literalExactTopScore, boosted.score)
+            add(makeMandarinCandidate(boosted, matched: fullRaw), trigger: true)
         }
 
         // 1. 整串直接匹配（若為全拼，直接查 whole key 以同時涵蓋 fang'an 與 fan'gan 等同鍵詞條）
@@ -5207,21 +5903,33 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
                 [.text(whole), .int(exactLimit)]
             ) { row in
                 guard let sc = filterAndScoreMandarinDomain(score: row.int(3), domain: row.optionalString(4)) else { return }
-                let part = MandarinPart(text: row.string(0), simp: row.string(1), pinyin: row.string(2), score: sc)
+                let t = row.string(0)
+                let sb = mdSelectionBoosts["text:\(t)"] ?? 0
+                let part = MandarinPart(text: t, simp: row.string(1), pinyin: row.string(2), score: sc + sb)
                 exactParts.append(part)
             }
-            if hasEnabledDomains && tokens.count >= 2 {
+            if (hasEnabledDomains && tokens.count >= 2) || !mdSelectionBoosts.isEmpty {
                 exactParts.sort { $0.score > $1.score }
             }
             let cap = tokens.count == 1 ? max(limit, 256) : 24
             for part in exactParts.prefix(cap) {
+                exactMandarinCount += 1
                 literalExactTopScore = max(literalExactTopScore, part.score)
                 add(makeMandarinCandidate(part, matched: fullRaw), trigger: true)
             }
         } else if !tokens.isEmpty {
             let tokenLimit = tokens.count == 1 ? max(limit, 256) : 20
-            let parts = try mandarinWords(forTokens: tokens, limit: tokenLimit)
+            var parts = try mandarinWords(forTokens: tokens, limit: tokenLimit)
+            if !mdSelectionBoosts.isEmpty {
+                for i in parts.indices {
+                    if let sb = mdSelectionBoosts["text:\(parts[i].text)"] {
+                        parts[i].score += sb
+                    }
+                }
+                parts.sort { $0.score > $1.score }
+            }
             if tokens.count >= 2, let topPart = parts.first {
+                exactMandarinCount = parts.count
                 let nonSylCount = tokens.filter { $0.kind != .syllable }.count
                 literalExactTopScore = max(literalExactTopScore, max(0, topPart.score - 2_800 * nonSylCount))
             }
@@ -5231,14 +5939,58 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         }
 
         // 2. 多音節整句組詞（Viterbi）
+        var sentencePaths: [MandarinPath] = []
         if tokens.count >= 2, tokens.count <= 12 {
-            let paths = try mandarinSentencePaths(tokens: tokens)
-            for path in paths where path.parts.count >= 2 || tokens.contains(where: { $0.kind != .syllable }) {
+            sentencePaths = try mandarinSentencePaths(tokens: tokens)
+            if !mdSelectionBoosts.isEmpty {
+                for i in sentencePaths.indices {
+                    let trad = sentencePaths[i].parts.map(\.text).joined()
+                    if let sb = mdSelectionBoosts["text:\(trad)"] {
+                        sentencePaths[i].score += sb
+                    }
+                }
+                sentencePaths.sort { $0.score > $1.score }
+            }
+            for path in sentencePaths where path.parts.count >= 2 || tokens.contains(where: { $0.kind != .syllable }) {
                 let text = path.parts.map { opts.script == .simplified ? $0.simp : $0.text }.joined()
                 let trad = path.parts.map(\.text).joined()
                 let py = path.parts.map(\.pinyin).joined(separator: " ")
                 add(Candidate(text: text, traditionalText: trad, reading: py, matchedInput: fullRaw, kind: .mandarin), trigger: true)
             }
+        }
+
+        // 2b. R4 輕量英語高置信識別閘門（優先於鄰鍵糾錯與諧音推導）
+        let hasSharpTouch = touchSamples.values.contains { $0.penalty1 <= 1550 }
+        let englishOutcome: (candidate: Candidate, promotesToPrimary: Bool)? = {
+            guard p.tone1Ends.isEmpty, p.apostropheEnds.isEmpty, (2...24).contains(n),
+                  lookupEnglishWordLocked(whole) != nil else {
+                return nil
+            }
+            let wuSeg = activeSyllabifier.segment(p.letters, forced: p.forced)
+            return evaluateEnglishGateLocked(
+                parsed: p,
+                wuTokens: wuSeg.tokens,
+                mandarinTokens: tokens,
+                coinedCount: coinedMdParts.count,
+                exactWuCount: 0,
+                exactWuTopScore: 0,
+                exactMandarinCount: allComplete ? exactMandarinCount : 0,
+                exactMandarinTopScore: allComplete ? literalExactTopScore : 0,
+                hasSharpTouch: hasSharpTouch
+            )
+        }()
+        let shouldPromoteEnglish = englishOutcome?.promotesToPrimary == true
+        if shouldPromoteEnglish, let engCand = englishOutcome?.candidate {
+            var engOut = [engCand]
+            for existing in out where existing.text != engCand.text {
+                engOut.append(existing)
+            }
+            var finalEng = Array(engOut.prefix(limit))
+            annotateMandarinCandidateWuReadingsLocked(&finalEng)
+            return LookupResult(
+                candidates: finalEng,
+                preedit: whole
+            )
         }
 
         // 3. 首字母縮寫補查（處理如 sh 預設切為單個雙字母聲母 sh，但用戶同時想打 s+h「上海／什麼」的情況）
@@ -5252,9 +6004,10 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
                 let py = row.string(2)
                 guard py.split(separator: " ").count == n else { return }
                 guard let sc = filterAndScoreMandarinDomain(score: row.int(3), domain: row.optionalString(4)) else { return }
-                initHits.append(MandarinPart(text: t, simp: row.string(1), pinyin: py, score: sc))
+                let sb = mdSelectionBoosts["text:\(t)"] ?? 0
+                initHits.append(MandarinPart(text: t, simp: row.string(1), pinyin: py, score: sc + sb))
             }
-            if hasEnabledDomains {
+            if hasEnabledDomains || !mdSelectionBoosts.isEmpty {
                 initHits.sort { $0.score > $1.score }
             }
             for (i, part) in initHits.prefix(16).enumerated() {
@@ -5263,7 +6016,6 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         }
 
         // 3b. Layer 2 預算受控漢語拼音音節格鄰鍵／換位動態糾錯與分詞邊界投射（嚴格跟隨 opts.enhancedTypoCorrection）
-        var didPromoteLattice = false
         if (2...24).contains(n),
            let latticeOutcome = try evaluateMandarinFuzzyLattice(
                parsed: p,
@@ -5273,12 +6025,12 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
                makeCandidate: { part, matched in makeMandarinCandidate(part, matched: matched) }
            ) {
             if latticeOutcome.promotesToPrimary {
-                didPromoteLattice = true
                 activeTokens = latticeOutcome.primaryTokens
-                let literalAsItIs = out.first
+                let literalAsItIs = out.first(where: { !$0.isEmoji })
                 let existingSnapshot = out
                 out.removeAll(keepingCapacity: true)
                 seen.removeAll(keepingCapacity: true)
+                mandarinTriggers.removeAll(keepingCapacity: true)
                 add(latticeOutcome.primaryCandidate, trigger: true)
                 if let second = latticeOutcome.secondaryDistinctCandidate {
                     add(second, trigger: true)
@@ -5303,23 +6055,30 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
                         let tail = out.dropFirst().filter { !freshTexts.contains($0.text) }
                         out = [head] + tail
                     }
-                    let fullMatchCount = out.prefix(while: { $0.matchedInput == fullRaw }).count
+                    let fullMatchCount = out.prefix(while: { $0.matchedInput == fullRaw && !$0.isEmoji }).count
                     let insertAt = literalExactTopScore >= 6_000 && !latticeOutcome.usedTouchSample
                         ? min(max(1, min(fullMatchCount, 2)), out.count)
                         : min(1, out.count)
                     out.insert(contentsOf: fresh, at: insertAt)
                     for c in fresh {
                         seen.insert(c.text)
+                        if mandarinTriggers.count < 4 {
+                            mandarinTriggers.append(c.traditionalText)
+                        }
                     }
                     pinnedHeadCount = max(pinnedHeadCount, min(insertAt + fresh.count, out.count))
                 }
             }
         }
 
-        // 4. 分段選詞前綴候選（支援如 ruguo 既可選整詞「如果」，也可逐個選「如」「果」；高置信度糾錯時同步提供糾錯前綴詞）
-        for tokenSeq in (activeTokens == tokens ? [tokens] : [activeTokens, tokens]) where tokenSeq.count >= 2 {
-            for len in stride(from: tokenSeq.count - 1, through: 1, by: -1) {
-                let prefixTokens = Array(tokenSeq.prefix(len))
+        if !shouldPromoteEnglish, let eng = englishOutcome?.candidate {
+            add(eng)
+        }
+
+        // 4. 分段選詞前綴候選（僅按原字面 tokens 提取前綴與單字，絕不讓鄰鍵糾錯音節劫持下拉候選欄單字；多字糾錯前綴已於 evaluateMandarinFuzzyLattice 按需提供）
+        if tokens.count >= 2 {
+            for len in stride(from: tokens.count - 1, through: 1, by: -1) {
+                let prefixTokens = Array(tokens.prefix(len))
                 let endIdx = prefixTokens.last!.end
                 guard endIdx < n else { continue }
                 let matched = p.rawPrefix(letters: endIdx)
@@ -5341,10 +6100,18 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
             out = head + tail
         }
 
-        let _ = didPromoteLattice
+        var finalCandidates = Array(out.prefix(limit))
+        annotateMandarinCandidateWuReadingsLocked(&finalCandidates)
+        var resolvedPreedit = Self.formatPreedit(tokens: activeTokens, parsed: p, fallbackSeg: seg)
+        if p.apostropheCounts.isEmpty,
+           let top = finalCandidates.first,
+           top.kind == .mandarin, !top.isEmoji, !top.reading.isEmpty,
+           top.reading.replacingOccurrences(of: " ", with: "") == whole {
+            resolvedPreedit = top.reading
+        }
         return LookupResult(
-            candidates: Array(out.prefix(limit)),
-            preedit: Self.formatPreedit(tokens: activeTokens, parsed: p, fallbackSeg: seg)
+            candidates: finalCandidates,
+            preedit: resolvedPreedit
         )
     }
 
@@ -5360,11 +6127,11 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         var yinping: Int
     }
 
-    private func queryExactEntryReadingsLocked(for queryText: String) -> [RawReadingCandidate] {
+    private func queryExactEntryReadingsLocked(for queryText: String, allowSimpFallback: Bool = false) -> [RawReadingCandidate] {
         var rows: [RawReadingCandidate] = []
-        func collect(column: String) {
+        func collect(column: String, extraWhere: String = "") {
             try? db.query(
-                "SELECT text, COALESCE(simp, text), reading, reading_weight, score, source, domain, yinping FROM entry WHERE \(column) = ? ORDER BY reading_weight DESC, score DESC LIMIT 16",
+                "SELECT text, COALESCE(simp, text), reading, reading_weight, score, source, domain, yinping FROM entry WHERE \(column) = ? \(extraWhere) ORDER BY reading_weight DESC, score DESC LIMIT 16",
                 [.text(queryText)]
             ) { row in
                 let text = row.string(0)
@@ -5389,8 +6156,8 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
             }
         }
         collect(column: "text")
-        if rows.isEmpty {
-            collect(column: "simp")
+        if rows.isEmpty, allowSimpFallback, queryText.count <= 4 {
+            collect(column: "simp", extraWhere: "AND simp IS NOT NULL")
         }
         if rows.isEmpty {
             let canonical = Self.canonicalizeOrthographySearchQuery(queryText)
@@ -5411,6 +6178,14 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
                     ))
                 }
             }
+        }
+        rows.sort { lhs, rhs in
+            if lhs.weight != rhs.weight { return lhs.weight > rhs.weight }
+            let tierL = Self.annotationSourceTier(for: lhs.source)
+            let tierR = Self.annotationSourceTier(for: rhs.source)
+            if tierL != tierR { return tierL > tierR }
+            if lhs.score != rhs.score { return lhs.score > rhs.score }
+            return lhs.reading < rhs.reading
         }
         return rows
     }
@@ -5433,7 +6208,7 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
     /// 計算指定文字的上海話讀音標註：
     /// 1. 詞庫內存在單字或精校整詞時優先使用，過濾極低權重生僻音與機械合成雜訊，多音以 ` / ` 分隔；
     /// 2. 詞庫內無精校整詞（或為 3 字以上自由合成短語）時，以 Viterbi 動態規劃最優切詞＋上下文文白異讀選音計算合成。
-    private func computeWuReadingAnnotationLocked(for rawText: String) -> String {
+    private func computeWuReadingAnnotationLocked(for rawText: String, allowSimpFallback: Bool = false) -> String {
         let trimmed = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return "" }
         if let cached = wuAnnotationCache[trimmed] {
@@ -5455,10 +6230,14 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         }
 
         let chars = Array(trimmed)
-        let directHits = queryExactEntryReadingsLocked(for: trimmed)
+        let directHits = queryExactEntryReadingsLocked(for: trimmed, allowSimpFallback: allowSimpFallback)
 
         if chars.count == 1 {
-            guard !directHits.isEmpty else { return "" }
+            guard !directHits.isEmpty else {
+                if wuAnnotationCache.count > 4096 { wuAnnotationCache.removeAll(keepingCapacity: true) }
+                wuAnnotationCache[trimmed] = ""
+                return ""
+            }
             // 單字：過濾極低權重（< 15）的罕見訓讀音，若全數低於閾值則保底保留首選
             let prominent = directHits.filter { $0.weight >= 15 }
             let selected = prominent.isEmpty ? [directHits[0]] : prominent
@@ -5480,9 +6259,9 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
                     )
                     guard !disp.isEmpty, seen.insert(disp).inserted else { continue }
                     formatted.append(disp)
-                    if formatted.count >= 4 { break }
+                    if formatted.count >= 2 { break }
                 }
-                if formatted.count >= 4 { break }
+                if formatted.count >= 2 { break }
             }
             let joined = formatted.joined(separator: " / ")
             if wuAnnotationCache.count > 2048 { wuAnnotationCache.removeAll(keepingCapacity: true) }
@@ -5495,7 +6274,15 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         if !curatedDirect.isEmpty || (chars.count == 2 && !directHits.isEmpty && !chars.contains(where: { Self.standaloneColloquialReading[$0] != nil })) {
             let selected: [RawReadingCandidate]
             if !curatedDirect.isEmpty {
-                let prominent = curatedDirect.filter { $0.weight >= 20 }
+                let hasAuthoritativePrimary = curatedDirect.contains {
+                    Self.annotationSourceTier(for: $0.source) >= 3 && $0.weight >= 100
+                }
+                let prominent = curatedDirect.filter { item in
+                    if hasAuthoritativePrimary {
+                        return (Self.annotationSourceTier(for: item.source) >= 3 && item.weight >= 20) || item.weight >= 75
+                    }
+                    return item.weight >= 20
+                }
                 selected = prominent.isEmpty ? [curatedDirect[0]] : prominent
             } else {
                 selected = [directHits[0]]
@@ -5506,7 +6293,7 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
                 let disp = formatReading(item.reading, text: item.canonicalText, yinping: item.yinping)
                 guard !disp.isEmpty, seen.insert(disp).inserted else { continue }
                 formatted.append(disp)
-                if formatted.count >= 3 { break }
+                if formatted.count >= 2 { break }
             }
             let joined = formatted.joined(separator: " / ")
             if wuAnnotationCache.count > 2048 { wuAnnotationCache.removeAll(keepingCapacity: true) }
@@ -5533,7 +6320,8 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
                 if k >= 2, hits.isEmpty { continue }
                 let stepScore: Int
                 if let top = hits.first {
-                    let curatedBonus = hits.contains(where: { Self.curatedLexiconSources.contains($0.source) }) ? 1_500 : 0
+                    let topTier = hits.map { Self.annotationSourceTier(for: $0.source) }.max() ?? 0
+                    let curatedBonus = topTier * 600
                     let multiBonus = k >= 2 ? 4_800 * (k - 1) : 0
                     stepScore = top.score + multiBonus + curatedBonus - segmentPenalty
                 } else {
@@ -5571,7 +6359,8 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
                 // AA 式動詞重疊（如「問問 + 問題」中的「問問」），優先採用口語白讀重疊
                 chosen = redupHit
             } else {
-                chosen = span.hits.first(where: { Self.curatedLexiconSources.contains($0.source) }) ?? span.hits[0]
+                let curatedSpanHits = span.hits.filter { Self.annotationSourceTier(for: $0.source) > 0 }
+                chosen = curatedSpanHits.first ?? span.hits[0]
             }
             let disp = formatReading(chosen.reading, text: chosen.canonicalText, yinping: chosen.yinping)
             if !disp.isEmpty {
@@ -5652,7 +6441,7 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
     }
 
     /// 將單一預測模板套用用戶當前的正字法偏好（涵蓋所有虛詞設定與方位詞 `{laon}（上面）`）。
-    private func resolvePreferredFunctionWords(in word: String, opts: EngineOptions) -> String {
+    func resolvePreferredFunctionWords(in word: String, opts: EngineOptions) -> String {
         let prefs = opts.effectivePreferredVariants
         func pref(_ tag: String, fallback: String) -> String {
             prefs[tag] ?? defaultWritingByTag[tag] ?? fallback
@@ -5747,7 +6536,7 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         case "埃點", "哀點": return prefE + "點"
         case "何裏", "阿里", "嚡裏", "阿裏": return prefGhaLi
         case "何裏𡍲", "阿里𡍲", "嚡裏𡍲", "何裏搭", "阿里搭", "嚡裏搭", "何裏墶", "阿里墶", "嚡裏墶": return prefGhaLi + prefTaq
-        case "何裏個", "阿里個", "嚡裏個", "何裏个", "阿里个", "嚡裏个": return prefGhaLi + prefClf
+        case "何裏個", "阿里個", "嚡裏個": return prefGhaLi + prefClf
         case "伊拉", "佢拉", "渠拉": return prefYi + "拉"
         case "伊個", "伊个": return prefYi + prefClf
         case "伊𡍲", "伊搭", "伊墶": return prefYi + prefTaq
@@ -5770,6 +6559,7 @@ public final class NaviLexiconEngine: InputEngine, @unchecked Sendable {
         default: return w
         }
     }
+
 }
 
 extension NaviLexiconEngine.Entry {

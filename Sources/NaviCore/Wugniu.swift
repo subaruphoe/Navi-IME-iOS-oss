@@ -81,7 +81,7 @@ public enum Wugniu {
         "au", "eu", "oe", "ia", "io", "ie", "iu", "ua", "ue",
         "iau", "ieu", "ioe", "uoe",
         "an", "aon", "en", "on", "in", "ian", "iaon", "ion", "iun", "uan", "uaon", "uen", "un", "yun",
-        "aq", "aeq", "oq", "eq", "iq", "iaq", "ioq", "iuq", "uaq", "ueq", "uq", "yuq",
+        "aq", "aeq", "oq", "eq", "iq", "iaq", "iaeq", "ioq", "iuq", "uaq", "uaeq", "ueq", "uq", "yuq",
         "ae", "iae", "uae",
         "m", "n", "ng",
     ]

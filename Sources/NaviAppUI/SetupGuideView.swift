@@ -2,6 +2,10 @@ import NaviCore
 import NaviKeyboardUI
 import SwiftUI
 
+#if canImport(AVFoundation)
+import AVFoundation
+#endif
+
 #if canImport(UIKit)
 import Symbols
 import UIKit
@@ -184,13 +188,14 @@ enum OnboardingStep: Int, CaseIterable, Hashable {
     case permissions = 1
     case romanization = 2
     case phoneticReference = 3
-    case ready = 4
+    case enhancedVoice = 4
+    case ready = 5
 
-    var skipTarget: OnboardingStep? { self == .romanization ? .ready : nil }
+    var skipTarget: OnboardingStep? { self == .romanization ? .enhancedVoice : nil }
 
     var actionTitleKey: String {
         switch self {
-        case .addKeyboard, .permissions, .phoneticReference: "接落來"
+        case .addKeyboard, .permissions, .phoneticReference, .enhancedVoice: "接落來"
         case .romanization: "繼續"
         case .ready: "開始使用"
         }
@@ -203,6 +208,7 @@ enum OnboardingStep: Int, CaseIterable, Hashable {
         case .permissions: NaviI18n.text("（可選）允許完全取用", script: script)
         case .romanization: NaviI18n.text("認得認得儂个拼音", script: script)
         case .phoneticReference: scheme.title(for: script)
+        case .enhancedVoice: NaviI18n.text("開啓增強語音輸入？", script: script)
         case .ready: NaviI18n.text("好哉", script: script)
         }
     }
@@ -212,7 +218,8 @@ enum OnboardingStep: Int, CaseIterable, Hashable {
         case .addKeyboard: .permissions
         case .permissions: .romanization
         case .romanization: .phoneticReference
-        case .phoneticReference: .ready
+        case .phoneticReference: .enhancedVoice
+        case .enhancedVoice: .ready
         case .ready: nil
         }
     }
@@ -363,6 +370,8 @@ struct SetupGuideView: View {
                     RomanizationIntroContent(uiScript: uiScript, outputScript: outputScript, accentColor: accentColor, hasPreviouslyUsedApp: hasPreviouslyUsedApp)
                 case .phoneticReference:
                     PhoneticReferenceContent(script: uiScript, accentColor: accentColor)
+                case .enhancedVoice:
+                    EnhancedVoiceOnboardingContent(script: uiScript, accentColor: accentColor)
                 }
             }
             .padding(.horizontal, 20)
@@ -1124,5 +1133,243 @@ private struct OnboardingWordFlow: Layout {
             rowHeight = max(rowHeight, size.height)
         }
         return (CGSize(width: min(usedWidth, available), height: y + rowHeight), positions)
+    }
+}
+
+// MARK: - Screen: 開啓增強語音輸入？
+
+private struct EnhancedVoiceOnboardingContent: View {
+    let script: ScriptOutput
+    let accentColor: Color
+
+    @AppStorage(NaviSettingsKey.voiceInputEnabled, store: NaviSettingsStore.defaults)
+    private var voiceInputEnabled = false
+    @State private var demoShowsMirrorPhase = false
+    @State private var demoSelectedWord = "白相"
+    @State private var demoThumbPulse = false
+
+    private let demoVariantPool = ["白相", "薄相", "孛相"]
+    private var modelManager: VoiceModelManager { VoiceModelManager.shared }
+
+    private func t(_ key: String) -> String {
+        NaviI18n.text(key, script: script)
+    }
+
+    var body: some View {
+        VStack(spacing: 16) {
+            VStack(spacing: 10) {
+                ZStack {
+                    #if canImport(UIKit)
+                    OnboardingDrawOnSymbol(
+                        symbolName: "waveform.badge.mic",
+                        pointSize: 34,
+                        weight: .semibold,
+                        tintColor: accentColor,
+                        byLayer: true,
+                        waitsForNavigationTransition: true
+                    )
+                    #else
+                    Image(systemName: "waveform.badge.mic")
+                        .font(.system(size: 34, weight: .semibold))
+                        .foregroundStyle(accentColor)
+                    #endif
+                }
+                .frame(width: 72, height: 72)
+                .background(CleanSurface.cardBackground, in: .circle)
+
+                Text(t("開啓增強語音輸入？"))
+                    .font(.title2.weight(.bold))
+                    .multilineTextAlignment(.center)
+
+                Text(t("大拇指指腹撳牢鍵盤就好開始聽寫；轉好仔之後好扗候選欄揀別它寫法。"))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 6)
+            }
+            .padding(.top, 4)
+
+            voiceInteractiveDemoCard
+
+            VStack(alignment: .leading, spacing: 10) {
+                VStack(spacing: 0) {
+                    Toggle(t("增強語音輸入"), isOn: $voiceInputEnabled)
+                        .frame(minHeight: 46)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 4)
+
+                    if voiceInputEnabled {
+                        Divider().padding(.horizontal, 16)
+                        VStack(alignment: .leading, spacing: 10) {
+                            VoiceModelDownloadRows(script: script)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                    }
+                }
+                .background(CleanSurface.cardBackground, in: .rect(cornerRadius: 24, style: .continuous))
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(t("增強語音輸入由千問開源模型 Qwen3-ASR 提供，儂會得需要下載模型。"))
+                    Text(t("假使弗去用增強語音輸入，儂好繼續使用 iOS 个上海閑話「聽寫」來語音輸入。"))
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 8)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .animation(.easeInOut(duration: 0.2), value: voiceInputEnabled)
+        .onAppear {
+            modelManager.refreshState()
+            withAnimation(.easeInOut(duration: 1.0).repeatForever(autoreverses: true)) {
+                demoThumbPulse = true
+            }
+        }
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(2600))
+                guard !Task.isCancelled else { break }
+                withAnimation(.easeInOut(duration: 0.25)) {
+                    demoShowsMirrorPhase.toggle()
+                }
+            }
+        }
+        .onChange(of: voiceInputEnabled) { _, enabled in
+            guard enabled else { return }
+            #if canImport(AVFoundation) && os(iOS)
+            if AVAudioApplication.shared.recordPermission == .undetermined {
+                Task { @MainActor in
+                    _ = await AVAudioApplication.requestRecordPermission()
+                }
+            }
+            #endif
+        }
+    }
+
+    private var voiceInteractiveDemoCard: some View {
+        let prefixText = script == .simplified ? "侬今朝去" : "儂今朝去"
+        let streamingText = script == .simplified ? "侬今朝去白相伐…" : "儂今朝去白相伐…"
+        let demoAlternatives = demoVariantPool.filter { $0 != demoSelectedWord }
+
+        return VStack(spacing: 8) {
+            // 模擬頂欄：交替呈現「Intelligence Sweep 即時串流膠囊」與「藍線點選換字選單」
+            ZStack {
+                if !demoShowsMirrorPhase {
+                    VoiceIntelligenceSweepCapsule(text: streamingText)
+                        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                } else {
+                    HStack(spacing: 2) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 13.5, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .padding(.trailing, 6)
+
+                        Text(prefixText)
+                            .font(.system(size: 16.5))
+                            .foregroundStyle(.primary.opacity(0.85))
+
+                        Text(demoSelectedWord)
+                            .font(.system(size: 16.5, weight: .medium))
+                            .foregroundStyle(.primary)
+                            .padding(.horizontal, 3)
+                            .padding(.vertical, 2)
+                            .background(accentColor.opacity(0.14), in: .rect(cornerRadius: 5, style: .continuous))
+                            .overlay(alignment: .bottom) {
+                                Capsule()
+                                    .fill(accentColor)
+                                    .frame(height: 2.2)
+                                    .offset(y: 1)
+                            }
+
+                        Text("伐")
+                            .font(.system(size: 16.5))
+                            .foregroundStyle(.primary.opacity(0.85))
+
+                        Spacer(minLength: 6)
+
+                        Text(t("點藍線詞揀其他寫法"))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 10)
+                    .transition(.opacity)
+                }
+            }
+            .frame(height: 36)
+
+            // 模擬鍵位區（收音期呈現 1.7pt 微模糊與指腹觸控圈，定稿期呈現無灰字乾淨選字膠囊）
+            ZStack {
+                VStack(spacing: 6) {
+                    ForEach([["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
+                             ["A", "S", "D", "F", "G", "H", "J", "K", "L"]], id: \.self) { row in
+                        HStack(spacing: 5) {
+                            ForEach(row, id: \.self) { key in
+                                Text(key)
+                                    .font(.system(size: 13.5, weight: .regular))
+                                    .foregroundStyle(.primary.opacity(0.8))
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 30)
+                                    .background(CleanSurface.cardBackground, in: .rect(cornerRadius: 6.5, style: .continuous))
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, 6)
+                .blur(radius: demoShowsMirrorPhase ? 0 : 1.7)
+
+                if !demoShowsMirrorPhase {
+                    HStack(spacing: 6) {
+                        Image(systemName: "hand.tap.fill")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(accentColor)
+                            .scaleEffect(demoThumbPulse ? 1.08 : 0.94)
+                        Text(t("大面積指腹撳牢講閑話"))
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.primary.opacity(0.86))
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(.ultraThinMaterial, in: .capsule)
+                    .transition(.opacity)
+                } else {
+                    HStack(spacing: 2) {
+                        ForEach(Array(demoAlternatives.enumerated()), id: \.offset) { idx, alt in
+                            if idx > 0 {
+                                Rectangle()
+                                    .fill(.separator)
+                                    .frame(width: 1, height: 16)
+                            }
+                            Button {
+                                withAnimation(.spring(response: 0.24, dampingFraction: 0.78)) {
+                                    demoSelectedWord = alt
+                                }
+                            } label: {
+                                Text(alt)
+                                    .font(.system(size: 15.5, weight: .medium))
+                                    .foregroundStyle(.primary)
+                                    .padding(.horizontal, 12)
+                                    .frame(height: 34)
+                                    .contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 4)
+                    .background(.regularMaterial, in: .capsule)
+                    .shadow(color: .black.opacity(0.10), radius: 8, y: 2)
+                    .transition(.opacity.combined(with: .scale(scale: 0.86, anchor: .top)))
+                }
+            }
+            .padding(.vertical, 4)
+        }
+        .padding(10)
+        .background(CleanSurface.cardBackground, in: .rect(cornerRadius: 22, style: .continuous))
+        .onTapGesture {
+            withAnimation(.easeInOut(duration: 0.22)) {
+                demoShowsMirrorPhase.toggle()
+            }
+        }
     }
 }

@@ -60,11 +60,11 @@ struct MandarinReverseLookupTests {
         // 打開詞典預設為常規速查態，按下「反查」進入漢語拼音模式
         model.togglePanel(.dictionary)
         #expect(model.activePanel == .dictionary)
-        #expect(!model.isMandarinReverseLookup)
+        #expect(!model.isMandarinMode)
 
-        model.activateMandarinReverseLookup()
-        #expect(model.isMandarinReverseLookup)
-        #expect(engine.options.isMandarinReverseLookup)
+        model.toggleMandarinMode()
+        #expect(model.isMandarinMode)
+        #expect(engine.options.isMandarinMode)
 
         // 1. 打 ruguo 直接選整詞「如果」 -> 單一完整 block（上方 zy ku）
         for ch in "ruguo" {
@@ -123,15 +123,19 @@ struct MandarinReverseLookupTests {
         #expect(model.displayedReverseLookupBlocks[0].text == "如")
         #expect(model.displayedReverseLookupBlocks[0].reading.hasPrefix("zy"))
 
-        // 4. 退出只能點詞典按鈕關閉；重開後恢復預設速查態且引擎切回上海話
+        // 4. 退出詞典面板時維持普通話模式；再透過模式切換鍵切回上海話，重開詞典恢復速查態
         model.togglePanel(.dictionary)
         #expect(model.activePanel == nil)
-        #expect(!model.isMandarinReverseLookup)
-        #expect(!engine.options.isMandarinReverseLookup)
+        #expect(model.isMandarinMode)
+        #expect(engine.options.isMandarinMode)
+
+        model.toggleMandarinMode()
+        #expect(!model.isMandarinMode)
+        #expect(!engine.options.isMandarinMode)
 
         model.togglePanel(.dictionary)
         #expect(model.activePanel == .dictionary)
-        #expect(!model.isMandarinReverseLookup)
+        #expect(!model.isMandarinMode)
     }
 
     @Test func reverseLookupSelectionDoesNotPolluteWuMemory() throws {
@@ -141,8 +145,8 @@ struct MandarinReverseLookupTests {
         let model = KeyboardViewModel(session: session)
         model.feedback = SilentKeyFeedback()
 
+        model.setMandarinMode(true)
         model.togglePanel(.dictionary)
-        model.activateMandarinReverseLookup()
 
         for ch in "xihuan" {
             model.handle(.character(String(ch)))
@@ -156,8 +160,9 @@ struct MandarinReverseLookupTests {
         #expect(output.text == "喜歡")
         #expect(model.displayedReverseLookupBlocks.last?.text == "喜歡")
 
-        // 關閉反查切回上海話：記憶中不應將漢語拼音鍵 "xihuan" 存為吳拼詞條
+        // 切回上海話：記憶中不應將漢語拼音鍵 "xihuan" 存為吳拼詞條
         model.togglePanel(.dictionary)
+        model.toggleMandarinMode()
         #expect(engine.memory.learnedItems(for: "xihuan").isEmpty)
     }
 
@@ -180,8 +185,8 @@ struct MandarinReverseLookupTests {
         let model = KeyboardViewModel(session: session)
         model.feedback = SilentKeyFeedback()
 
+        model.setMandarinMode(true)
         model.togglePanel(.dictionary)
-        model.activateMandarinReverseLookup()
 
         for ch in "ruguonihao" {
             model.handle(.character(String(ch)))
@@ -221,8 +226,8 @@ struct MandarinReverseLookupTests {
         let model = KeyboardViewModel(session: session)
         model.feedback = SilentKeyFeedback()
 
+        model.setMandarinMode(true)
         model.togglePanel(.dictionary)
-        model.activateMandarinReverseLookup()
 
         // 1. 開啟「增強糾錯」（預設）：
         //    (a) 鄰鍵碎裂（xihusn -> 喜歡，a 滑到 s）：升任第 1 候選、預編輯投射為 "xi husn"
@@ -322,8 +327,8 @@ struct MandarinReverseLookupTests {
         let model = KeyboardViewModel(session: session)
         model.feedback = SilentKeyFeedback()
 
+        model.setMandarinMode(true)
         model.togglePanel(.dictionary)
-        model.activateMandarinReverseLookup()
 
         // 1. 未開啟領域詞庫時，純領域詞（如「右美沙芬」「三界唯心」「父類」「區塊鏈」）不出現在普通話反查與詞典反查
         #expect(!engine.lookup("youmeishafen", limit: 12).candidates.contains { $0.traditionalText == "右美沙芬" })
@@ -368,5 +373,13 @@ struct MandarinReverseLookupTests {
         #expect(engine.lookup("fulei", limit: 12).candidates.contains { $0.traditionalText == "父類" })
         #expect(engine.lookup("qukuailian", limit: 12).candidates.first?.traditionalText == "區塊鏈")
         #expect(engine.lookup("liangzijisuan", limit: 12).candidates.first?.traditionalText == "量子計算")
+    }
+
+    @Test func r2WuReadingAnnotationPrefersColloquialPrimaryAndMaxTwoReadings() throws {
+        let engine = try #require(NaviLexiconData.makeEngine(options: EngineOptions()) as? NaviLexiconEngine)
+        #expect(engine.wuReadingAnnotation(for: "自家") == "zy ka")
+        #expect(engine.wuReadingAnnotation(for: "我自家") == "ngu zy ka")
+        #expect(engine.wuReadingAnnotation(for: "大家") == "da ka")
+        #expect(engine.wuReadingAnnotation(for: "大人") == "du gnin")
     }
 }

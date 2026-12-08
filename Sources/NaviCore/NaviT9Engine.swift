@@ -704,7 +704,7 @@ extension NaviLexiconEngine {
         var longSentenceVariants = 0
 
         func add(_ c: Candidate, trigger: Bool = false) {
-            if c.kind == .lexicon, c.matchedInput == fullRaw, c.text.count >= 5 {
+            if c.kind == .lexicon, !c.isEmoji, c.matchedInput == fullRaw, c.text.count >= 5 {
                 let chars = Array(c.text)
                 if let primary = primaryLongSentence {
                     let difference = abs(chars.count - primary.count) + zip(chars, primary).filter { $0 != $1 }.count
@@ -740,9 +740,9 @@ extension NaviLexiconEngine {
             )
         }
 
-        let normSelectionKey: String = {
+        let normSelectionKey: String? = {
             let cleaned = String(parsed.raw.filter { ("a"..."z").contains($0) || ("2"..."9").contains($0) })
-            guard !cleaned.isEmpty else { return "" }
+            guard !cleaned.isEmpty else { return nil }
             return parsed.hasAnyDigits ? "t9:\(cleaned)" : cleaned
         }()
 
@@ -770,7 +770,6 @@ extension NaviLexiconEngine {
             exactFullEntries.sort { $0.score > $1.score }
         }
 
-
         // 2. 直接在單元格（Unit Lattice）上執行上下文感知整句 Viterbi（自動消解入聲韻尾 -q=7 等跨音節切分歧義）
         let latticePaths = try evaluateT9LatticeViterbi(
             uCount: uCount,
@@ -779,22 +778,33 @@ extension NaviLexiconEngine {
         )
 
         // 3. 2~5 鍵九鍵首字母簡拼（如 94「上海」、64「儂好」、99「謝謝」）
-        let acronymEntries: [Entry] = if parsed.isPureDigitsWithoutTone && (2...5).contains(uCount) {
+        let rawAcronymEntries: [Entry] = if parsed.isPureDigitsWithoutTone && (2...5).contains(uCount) {
             try t9AcronymWords(digits: parsed.firstDigitChunk, limit: 16)
         } else {
             []
         }
+        let acronymEntries: [Entry] = if !rawAcronymEntries.isEmpty, let selKey = normSelectionKey {
+            applyMemoryAndContext(rawAcronymEntries, inputKey: selKey, allowSelectionBoost: true)
+        } else {
+            rawAcronymEntries
+        }
 
         // 4. 決定首選與組裝整串候選（僅長度 >= 2 的實質音節計入多音節成詞加成，防止單鍵碎裂詞膨脹）
+        let t9SelectionBoosts = normSelectionKey.map { memory.selectionPreferenceBoosts(for: $0) } ?? [:]
+        let headExactSelBoost: Int = if !t9SelectionBoosts.isEmpty,
+                                        let topE = exactFullEntries.first,
+                                        let target = selectionPreferenceTargetLocked(text: topE.text, reading: topE.reading, explicitTag: topE.fwTag) {
+            t9SelectionBoosts[target] ?? 0
+        } else {
+            0
+        }
         let bestExactScore: Int = {
             guard let topE = exactFullEntries.first else { return Int.min / 4 }
             let substantialSyls = topE.reading.split(separator: " ").filter { $0.count >= 2 }.count
             return topE.score - segmentPenalty + 5_500 * max(0, substantialSyls - 1)
         }()
-        let bestPath = latticePaths.first
-        let bestPathScore = bestPath?.score ?? (Int.min / 4)
 
-        var sentenceCandidates: [(cand: Candidate, path: T9EvaluatedPath)] = []
+        var sentenceCandidates: [(cand: Candidate, path: T9EvaluatedPath, totalScore: Int, selBoost: Int)] = []
         for path in latticePaths where path.parts.count >= 2 {
             let text = path.parts.map { opts.script == .simplified ? $0.simp : $0.text }.joined()
             let trad = path.parts.map(\.text).joined()
@@ -808,6 +818,12 @@ extension NaviLexiconEngine {
                 text: trad
             )
             let hasFW = path.parts.contains { NaviLexiconEngine.isGrammaticalFunctionTag($0.fwTag) || functionWordClusterTexts.contains($0.text) }
+            let sb: Int = if !t9SelectionBoosts.isEmpty,
+                             let target = selectionPreferenceTargetLocked(text: trad, reading: canonReading, explicitTag: nil) {
+                t9SelectionBoosts[target] ?? 0
+            } else {
+                0
+            }
             let cand = Candidate(
                 text: text,
                 traditionalText: trad,
@@ -818,11 +834,18 @@ extension NaviLexiconEngine {
                 kind: .lexicon,
                 isUserMemory: path.parts.count == 1 && path.parts[0].source == "user"
             )
-            sentenceCandidates.append((cand, path))
+            sentenceCandidates.append((cand, path, path.score + sb, sb))
         }
+        if sentenceCandidates.contains(where: { $0.selBoost != 0 }) {
+            sentenceCandidates.sort { $0.totalScore > $1.totalScore }
+        }
+        let bestPath = sentenceCandidates.first?.path ?? latticePaths.first
+        let bestPathScore = sentenceCandidates.first?.totalScore ?? bestPath?.score ?? (Int.min / 4)
+        let topSentSelBoost = sentenceCandidates.first?.selBoost ?? 0
 
         let keepsAllSingleSyllableMatches = uCount <= 5 || fullSpans.contains { $0.atoms.count == 1 }
-        let pathBeatsExact = bestPath != nil && bestPath!.parts.count >= 2 && bestPathScore > bestExactScore + 400
+        let pathBeatsExact = (bestPath != nil && bestPath!.parts.count >= 2 && bestPathScore > bestExactScore + 400)
+            || (topSentSelBoost >= 3_700 && headExactSelBoost == 0)
         if pathBeatsExact {
             for (i, sc) in sentenceCandidates.enumerated() {
                 add(sc.cand, trigger: i == 0 || (i < 3 && sc.cand.traditionalText.contains("不")))
@@ -837,7 +860,7 @@ extension NaviLexiconEngine {
                 add(makeCandidate(e, matched: fullRaw), trigger: i < 3)
             }
             for (i, sc) in sentenceCandidates.enumerated() {
-                add(sc.cand, trigger: i < 2 && sc.cand.traditionalText.hasPrefix("不"))
+                add(sc.cand, trigger: i < 2 && sc.cand.traditionalText.contains("不"))
             }
         } else {
             for (i, sc) in sentenceCandidates.enumerated() {
@@ -924,13 +947,42 @@ extension NaviLexiconEngine {
             }
         }
 
+        // 5b. R4 九鍵輕量英語高置信識別（嚴格受控於數字碰撞閘門）
+        if parsed.isPureDigitsWithoutTone, uCount >= 4, exactFullEntries.isEmpty {
+            let hasStrongMultiWu = bestPath?.parts.contains { $0.reading.contains(" ") && $0.score >= 6_500 } == true
+            let hasStrongAcronym = (2...5).contains(uCount) && (acronymEntries.first?.score ?? 0) >= 8_000
+            let digitsStr = String(parsed.firstDigitChunk)
+            let engHits = lookupEnglishT9WordsLocked(digitsStr, limit: 2)
+            if let topEng = engHits.first {
+                let engCand = Candidate(
+                    text: topEng.display,
+                    traditionalText: topEng.display,
+                    reading: topEng.display,
+                    matchedInput: fullRaw,
+                    kind: .english
+                )
+                if !hasStrongMultiWu, !hasStrongAcronym, (topEng.rank <= 4_500 || topEng.isCanonicalSpecial) {
+                    out.removeAll { $0.text == engCand.text }
+                    out.insert(engCand, at: 0)
+                    seen.insert(engCand.text)
+                } else {
+                    add(engCand)
+                }
+            }
+        }
+
         // 6. 投射與首選候選對齊的可讀拼音預編輯文字（如 666428 → "non hau"，保留用戶 ' 與 ´）
-        let resolvedPreedit = formatT9Preedit(
-            primaryCandidate: out.first(where: { $0.matchedInput == fullRaw }),
-            bestPath: bestPath,
-            parsed: parsed,
-            t9Index: t9Index
-        )
+        let topOut = out.first(where: { $0.matchedInput == fullRaw && !$0.isEmoji })
+        let resolvedPreedit: String = if topOut?.kind == .english {
+            topOut!.text.lowercased()
+        } else {
+            formatT9Preedit(
+                primaryCandidate: topOut,
+                bestPath: bestPath,
+                parsed: parsed,
+                t9Index: t9Index
+            )
+        }
 
         return LookupResult(
             candidates: Array(out.prefix(limit)),
@@ -1868,6 +1920,62 @@ extension NaviLexiconEngine {
 
     // MARK: - Mandarin T9 Reverse Lookup
 
+    func matchesMandarinT9MemoryInput(_ input: String, pinyin: String) -> Bool {
+        let syls = pinyin.lowercased().split(separator: " ").map(String.init)
+        guard !syls.isEmpty else { return false }
+        let parsed = T9ParsedInput(input, syllabifier: pinyinInputSyllabifier)
+        let uCount = parsed.units.count
+        guard uCount > 0 else { return false }
+
+        let m = syls.count
+        var dp = Array(repeating: Array(repeating: false, count: uCount + 1), count: m + 1)
+        dp[0][0] = true
+
+        for sIdx in 0..<m {
+            let pySyl = syls[sIdx]
+            for uIdx in 0..<uCount where dp[sIdx][uIdx] {
+                switch parsed.units[uIdx].kind {
+                case .alpha(let s):
+                    if mandarinAtomMatches(.alpha(s), pySyl: pySyl) {
+                        dp[sIdx + 1][uIdx + 1] = true
+                    }
+                case .digit:
+                    var digits: [Character] = []
+                    let maxEnd = min(uCount, uIdx + 6)
+                    for endU in (uIdx + 1)...maxEnd {
+                        guard case .digit(let d) = parsed.units[endU - 1].kind else { break }
+                        digits.append(d)
+                        let sub = String(digits)
+                        if mandarinAtomMatches(.t9Complete(sub), pySyl: pySyl)
+                            || ((endU == uCount || digits.count == 1) && mandarinAtomMatches(.t9Prefix(sub), pySyl: pySyl)) {
+                            dp[sIdx + 1][endU] = true
+                        }
+                        if parsed.units[endU - 1].forcedAfter {
+                            break
+                        }
+                    }
+                }
+            }
+        }
+        return dp[m][uCount]
+    }
+
+    private func matchingMandarinT9CoinedEntriesLocked(atoms: [T9SpanAtom]) -> [MandarinPart] {
+        let k = atoms.count
+        guard (2...5).contains(k) else { return [] }
+        refreshCoinedIndexIfNeededLocked()
+        guard let bucket = cachedMandarinCoinedByCount[k], !bucket.isEmpty else { return [] }
+        return bucket.filter { part in
+            let syls = part.pinyin.split(separator: " ").map(String.init)
+            guard syls.count == k else { return false }
+            for idx in 0..<k where !mandarinAtomMatches(atoms[idx], pySyl: syls[idx]) {
+                return false
+            }
+            return true
+        }
+    }
+
+
     func computeMandarinT9ReverseLookup(_ input: String, limit: Int) throws -> LookupResult {
         let parsed = T9ParsedInput(input, syllabifier: pinyinInputSyllabifier)
         let uCount = parsed.units.count
@@ -1900,15 +2008,30 @@ extension NaviLexiconEngine {
                 traditionalText: part.text,
                 reading: part.pinyin,
                 matchedInput: matched,
-                kind: .mandarin
+                kind: .mandarin,
+                isUserMemory: part.isUserMemory
             )
         }
 
-        // 1. 覆蓋整串 0..<uCount 的單一整詞匹配（含末尾未完前綴補全）
+        let normMdSelectionKey: String? = {
+            let cleaned = String(parsed.raw.filter { ("a"..."z").contains($0) || ("2"..."9").contains($0) })
+            guard !cleaned.isEmpty else { return nil }
+            return parsed.hasAnyDigits ? "mdt9:\(cleaned)" : "md:\(cleaned)"
+        }()
+        let mdT9Boosts = normMdSelectionKey.map { memory.selectionPreferenceBoosts(for: $0) } ?? [:]
+
+        // 1. 覆蓋整串 0..<uCount 的單一整詞匹配（含自組詞與末尾未完前綴補全）
         let fullSpans = spansByStart[0].filter { $0.endUnit == uCount }
         var exactFullParts: [MandarinPart] = []
         var exactSeen = Set<String>()
         for sp in fullSpans {
+            for var coined in matchingMandarinT9CoinedEntriesLocked(atoms: sp.atoms) {
+                coined.score -= sp.penalty
+                if let sb = mdT9Boosts["text:\(coined.text)"] { coined.score += sb }
+                if exactSeen.insert(coined.text).inserted {
+                    exactFullParts.append(coined)
+                }
+            }
             let fetchCap = sp.atoms.count == 1 ? max(limit, 256) : 24
             let hits = try t9MandarinWords(
                 forAtoms: sp.atoms,
@@ -1917,23 +2040,41 @@ extension NaviLexiconEngine {
             )
             for var item in hits {
                 item.score -= sp.penalty
+                if let sb = mdT9Boosts["text:\(item.text)"] { item.score += sb }
                 if exactSeen.insert(item.text).inserted {
                     exactFullParts.append(item)
                 }
             }
         }
-        if exactFullParts.count > 1 && fullSpans.count > 1 {
+        if exactFullParts.count > 1 && (fullSpans.count > 1 || !mdT9Boosts.isEmpty) {
             exactFullParts.sort { $0.score > $1.score }
         }
 
         // 2. 多詞整句 Viterbi（如 9694482664 → 我喜歡你 → 推薦「我歡喜儂」）
-        let sentencePaths = try evaluateMandarinT9Viterbi(uCount: uCount, spansByStart: spansByStart)
+        var sentencePaths = try evaluateMandarinT9Viterbi(uCount: uCount, spansByStart: spansByStart)
+        if !mdT9Boosts.isEmpty {
+            for i in sentencePaths.indices {
+                let trad = sentencePaths[i].parts.map(\.text).joined()
+                if let sb = mdT9Boosts["text:\(trad)"] {
+                    sentencePaths[i].score += sb
+                }
+            }
+            sentencePaths.sort { $0.score > $1.score }
+        }
 
         // 3. 2~5 鍵漢語拼音首字母簡拼（如 39 → 東西 → 物事，94 → 喜歡 → 歡喜，96 → 怎麼 → 哪能）
-        let acronymParts: [MandarinPart] = if parsed.isPureDigitsWithoutTone && (2...5).contains(uCount) {
+        var acronymParts: [MandarinPart] = if parsed.isPureDigitsWithoutTone && (2...5).contains(uCount) {
             try t9MandarinAcronymWords(digits: parsed.firstDigitChunk, limit: 16)
         } else {
             []
+        }
+        if !mdT9Boosts.isEmpty && !acronymParts.isEmpty {
+            for i in acronymParts.indices {
+                if let sb = mdT9Boosts["text:\(acronymParts[i].text)"] {
+                    acronymParts[i].score += sb
+                }
+            }
+            acronymParts.sort { $0.score > $1.score }
         }
 
         let bestExactScore: Int = {
@@ -1970,6 +2111,30 @@ extension NaviLexiconEngine {
                 let trad = path.parts.map(\.text).joined()
                 let py = path.parts.map(\.pinyin).joined(separator: " ")
                 add(Candidate(text: text, traditionalText: trad, reading: py, matchedInput: fullRaw, kind: .mandarin), trigger: true)
+            }
+        }
+
+        // 3c. R4 九鍵普通話模式英語高置信識別（嚴格受控於數字碰撞閘門）
+        if parsed.isPureDigitsWithoutTone, uCount >= 4, exactFullParts.isEmpty {
+            let hasStrongMultiMd = bestPath?.parts.contains { $0.pinyin.contains(" ") && $0.score >= 6_500 } == true
+            let hasStrongAcronym = (2...5).contains(uCount) && (acronymParts.first?.score ?? 0) >= 8_000
+            let digitsStr = String(parsed.firstDigitChunk)
+            let engHits = lookupEnglishT9WordsLocked(digitsStr, limit: 2)
+            if let topEng = engHits.first {
+                let engCand = Candidate(
+                    text: topEng.display,
+                    traditionalText: topEng.display,
+                    reading: topEng.display,
+                    matchedInput: fullRaw,
+                    kind: .english
+                )
+                if !hasStrongMultiMd, !hasStrongAcronym, (topEng.rank <= 4_500 || topEng.isCanonicalSpecial) {
+                    out.removeAll { $0.text == engCand.text }
+                    out.insert(engCand, at: 0)
+                    seen.insert(engCand.text)
+                } else {
+                    add(engCand)
+                }
             }
         }
 
@@ -2026,14 +2191,21 @@ extension NaviLexiconEngine {
             }
         }
 
-        let resolvedPreedit = formatMandarinT9Preedit(
-            primaryCandidate: out.first(where: { $0.matchedInput == fullRaw }),
-            parsed: parsed,
-            mdIndex: mdIndex
-        )
+        let topPrimary = out.first(where: { $0.matchedInput == fullRaw && !$0.isEmoji })
+        let resolvedPreedit: String = if topPrimary?.kind == .english {
+            topPrimary!.text.lowercased()
+        } else {
+            formatMandarinT9Preedit(
+                primaryCandidate: topPrimary,
+                parsed: parsed,
+                mdIndex: mdIndex
+            )
+        }
 
+        var finalCandidates = Array(out.prefix(limit))
+        annotateMandarinCandidateWuReadingsLocked(&finalCandidates)
         return LookupResult(
-            candidates: Array(out.prefix(limit)),
+            candidates: finalCandidates,
             preedit: resolvedPreedit,
             syllableOptions: syllableOptions
         )

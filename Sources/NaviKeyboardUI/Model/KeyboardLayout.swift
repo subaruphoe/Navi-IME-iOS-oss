@@ -199,7 +199,7 @@ public struct KeyboardLayout: Sendable {
             )
         }
 
-        if mode == .letters, letters == .t9, !isEnglish, !isInlineDictionarySearch {
+        if mode == .letters, letters == .t9, !isEnglish {
             return makeCompactT9Layout(
                 showsNextKeyboardKey: showsNextKeyboardKey,
                 showsToneKey: showsToneKey

@@ -5,9 +5,9 @@
 
 設計原則：
   1. 與 26 鍵主詞庫 `navi.sqlite` 100% 獨立隔離（主詞庫語料權重零改動）；
-  2. 剔除普通話 13 萬條全表、`t2s`、`function_word` 等已在主引擎常駐的數據，
+  2. 剔除普通話 13 萬條大表、`t2s`、`suggestion`、`function_word` 等已在主引擎常駐的數據，
      以 2-byte 音節字典 BLOB + 64-bit 無損整數 T9 鍵 `k_wugniu`（三套方案統一經執行期 `acceptableInputs` 映射至底層粗桶）
-     + 2–5 字首字母簡拼 Partial Index（`k_init` / `k_init_qian`），將體積控制在 ~16MB；
+     + 2–5 字首字母簡拼 Partial Index（`k_init` / `k_init_qian`），將體積控制在 ~12MB；
   3. 完整支援三套拼音方案（吳語學堂、吳語協會式、錢乃榮方案）、自訂入聲韻尾、簡打與尖團／口音合流；
   4. 針對九鍵高重碼環境執行單字口語度校準（壓制書面文言虛字與非吳語核心官話單字動詞，護航高頻滬語口語單字）。
 
@@ -180,9 +180,17 @@ def build_t9_sqlite(src_path: str = MAIN_DB, out_path: str = T9_DB_OUT) -> None:
     rows = src.execute(
         "SELECT text, reading, score, syllable_count, yinping, fw_tag, source, domain, fuzzy_key, initials FROM entry"
     ).fetchall()
-    md_rows = src.execute(
-        "SELECT text, pinyin, score, domain, initials FROM mandarin ORDER BY score DESC"
-    ).fetchall()
+    has_wu_text = "wu_text" in {r[1] for r in src.execute("PRAGMA table_info(mandarin)")}
+    if has_wu_text:
+        md_rows = src.execute(
+            "SELECT text, pinyin, wu_text, score, domain, initials FROM mandarin ORDER BY score DESC"
+        ).fetchall()
+    else:
+        wu_entry_texts = {r[0] for r in rows if r[6] in ("extra", "manual", "zaonhe", "fw")}
+        raw_md_rows = src.execute(
+            "SELECT text, pinyin, score, domain, initials FROM mandarin ORDER BY score DESC"
+        ).fetchall()
+        md_rows = [(r[0], r[1], r[0] if r[0] in wu_entry_texts else None, r[2], r[3], r[4]) for r in raw_md_rows]
     py_syl_rows = src.execute("SELECT text FROM pinyin_syllable ORDER BY text").fetchall()
     log_total_row = src.execute("SELECT v FROM meta WHERE k = 'log_total'").fetchone()
     log_total = log_total_row[0] if log_total_row else "19000"
@@ -202,7 +210,7 @@ def build_t9_sqlite(src_path: str = MAIN_DB, out_path: str = T9_DB_OUT) -> None:
         if r[7] and r[7] not in dom_vocab:
             dom_vocab[r[7]] = len(dom_vocab) + 1
 
-    for _, py_str, _, dom, _ in md_rows:
+    for _, py_str, _, _, dom, _ in md_rows:
         for ps in py_str.split(" "):
             if ps and ps not in py_vocab:
                 py_vocab[ps] = len(py_vocab)
@@ -308,10 +316,10 @@ def build_t9_sqlite(src_path: str = MAIN_DB, out_path: str = T9_DB_OUT) -> None:
         batch,
     )
 
-    # 建立普通話反查九鍵表（單字每音節取前 28 個常用字剔除罕用擴展字，多音節保留常用詞與專業領域詞，體積緊湊 ~16MB）
+    # 建立普通話反查九鍵表（單字每音節取前 28 個常用字剔除罕用擴展字，多音節保留常用詞與全部帶滬語推薦映射詞，體積緊湊 <16MB）
     md_single_per_py: dict[str, int] = {}
     md_batch = []
-    for txt, py_str, sc, dom, ini in md_rows:
+    for txt, py_str, wu_hint, sc, dom, ini in md_rows:
         py_syls = [s for s in py_str.split(" ") if s]
         scnt = len(py_syls)
         if scnt == 0 or scnt > 6:
@@ -320,12 +328,16 @@ def build_t9_sqlite(src_path: str = MAIN_DB, out_path: str = T9_DB_OUT) -> None:
             if dom is not None:
                 continue
             cur_cnt = md_single_per_py.get(py_syls[0], 0)
-            if cur_cnt >= 28 and sc < 8500:
+            if cur_cnt >= 28 and sc < 8500 and not wu_hint:
                 continue
             md_single_per_py[py_syls[0]] = cur_cnt + 1
         else:
-            if sc < 6500 and dom is None:
-                continue
+            if dom is None:
+                if wu_hint:
+                    if sc < 5800:
+                        continue
+                elif sc < 7600:
+                    continue
 
         joined_py = "".join(py_syls)
         t9_digits = to_t9_digits(joined_py)
@@ -340,7 +352,7 @@ def build_t9_sqlite(src_path: str = MAIN_DB, out_path: str = T9_DB_OUT) -> None:
             py_bytes.append(pidx & 0xFF)
 
         k_md_init = None
-        if 2 <= scnt <= 5 and sc >= 7200 and ini and len(ini) == scnt:
+        if 2 <= scnt <= 5 and (sc >= 7200 or wu_hint) and ini and len(ini) == scnt:
             ini_digits = to_t9_digits(ini)
             if len(ini_digits) == scnt:
                 k_md_init = pack_t9_int64(ini_digits)

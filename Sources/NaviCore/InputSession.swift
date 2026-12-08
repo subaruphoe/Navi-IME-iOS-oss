@@ -10,6 +10,8 @@ public protocol TextOutput: AnyObject {
     var supportsMarkedText: Bool { get }
     /// 設定／替換暫定文字。
     func setMarkedText(_ text: String)
+    /// 設定／替換暫定文字並指定暫定文字內的游標位置（UTF-16 偏移量；`nil` 表示置於末尾）。
+    func setMarkedText(_ text: String, selectedUTF16Offset: Int?)
     /// 把暫定文字確定為正式文字。
     func unmarkText()
     /// 取得輸入框當前選中文字或游標前的最近詞字（供詞典速查使用）。
@@ -20,16 +22,31 @@ public protocol TextOutput: AnyObject {
     func canMoveCursor(by offset: Int) -> Bool
     /// 左右移動輸入框游標位置（`offset < 0` 向左、`offset > 0` 向右）。
     func adjustCursor(by offset: Int)
+    /// 原地改寫游標前剛上屏的尾部字串（供語音頂欄藍線點擊替換詞段使用，無需依賴非同步移標）。
+    @discardableResult
+    func replaceTrailingText(expectedSuffix: String, with replacement: String) -> Bool
 }
 
 extension TextOutput {
     public var supportsMarkedText: Bool { false }
     public func setMarkedText(_ text: String) {}
+    public func setMarkedText(_ text: String, selectedUTF16Offset: Int?) { setMarkedText(text) }
     public func unmarkText() {}
     public var contextTextForLookup: String? { nil }
     public var hasTextBeforeCursor: Bool { true }
     public func canMoveCursor(by offset: Int) -> Bool { offset != 0 && hasTextBeforeCursor }
     public func adjustCursor(by offset: Int) {}
+    @discardableResult
+    public func replaceTrailingText(expectedSuffix: String, with replacement: String) -> Bool {
+        guard !expectedSuffix.isEmpty else { return false }
+        for _ in 0..<expectedSuffix.count {
+            deleteBackward()
+        }
+        if !replacement.isEmpty {
+            insert(replacement)
+        }
+        return true
+    }
 }
 
 /// 記憶體內的輸出緩衝，供預覽、試打與測試使用。行為模擬 UITextInput 的 marked text。
@@ -39,6 +56,8 @@ public final class BufferTextOutput: TextOutput {
     public var text: String
     /// 當前暫定文字（顯示在 `text` 之後，帶下劃線）。
     public private(set) var markedText = ""
+    /// 當前暫定文字內的游標 UTF-16 偏移量（無暫定文字時為 `nil`）。
+    public private(set) var markedCursorOffset: Int? = nil
     /// 模擬游標相對偏移量（供測試驗證空白鍵滑動移標）。
     public private(set) var cursorOffset = 0
 
@@ -48,11 +67,16 @@ public final class BufferTextOutput: TextOutput {
 
     public func insert(_ text: String) {
         markedText = "" // 與 UITextInput 一致：insertText 會替換掉暫定文字
+        markedCursorOffset = nil
         self.text += text
     }
 
     public func deleteBackward() {
-        if !markedText.isEmpty { markedText = ""; return }
+        if !markedText.isEmpty {
+            markedText = ""
+            markedCursorOffset = nil
+            return
+        }
         if !text.isEmpty { text.removeLast() }
     }
 
@@ -60,11 +84,19 @@ public final class BufferTextOutput: TextOutput {
 
     public func setMarkedText(_ text: String) {
         markedText = text
+        markedCursorOffset = text.utf16.count
+    }
+
+    public func setMarkedText(_ text: String, selectedUTF16Offset: Int?) {
+        markedText = text
+        let maxLen = text.utf16.count
+        markedCursorOffset = min(max(selectedUTF16Offset ?? maxLen, 0), maxLen)
     }
 
     public func unmarkText() {
         text += markedText
         markedText = ""
+        markedCursorOffset = nil
     }
 
     public var contextTextForLookup: String? {
@@ -103,6 +135,17 @@ public final class InputSession {
     private struct SelectedSegmentSnapshot {
         let remainingInputCountAtSelection: Int
         let removedTouchSamples: [Int: KeyTouchSample]
+        let consumedLockSnapshots: [LockedSyllableSnapshot]
+
+        init(
+            remainingInputCountAtSelection: Int,
+            removedTouchSamples: [Int: KeyTouchSample],
+            consumedLockSnapshots: [LockedSyllableSnapshot] = []
+        ) {
+            self.remainingInputCountAtSelection = remainingInputCountAtSelection
+            self.removedTouchSamples = removedTouchSamples
+            self.consumedLockSnapshots = consumedLockSnapshots
+        }
     }
 
     private struct LockedSyllableSnapshot {
@@ -135,8 +178,21 @@ public final class InputSession {
     /// 是否正在組字。存成獨立屬性且只在真正變化時寫入，
     /// 讓只關心「是否組字」的視圖（如整排按鍵）不會因每次敲擊 `rawInput` 改變而全部重繪。
     public private(set) var isComposing = false
+    /// 內嵌組字期間由長按空白鍵移動的光標位置（位於 `rawInput` 內的字元偏移 `0..<rawInput.count`；`nil` 表示位於最末端 `rawInput.count`）。
+    public private(set) var composingCursorIndex: Int? = nil
 
     @ObservationIgnored public weak var output: (any TextOutput)?
+    /// 臨時接管組字與上屏輸出的覆寫目標（如上海話模式下展開詞典搜尋欄時將選詞寫入搜尋框，不寫入宿主 `output` 亦不記錄個人記憶）。
+    @ObservationIgnored public weak var overrideOutput: (any TextOutput)? {
+        didSet {
+            if overrideOutput !== oldValue {
+                isMarking = false
+                lastMarkedText = ""
+                lastMarkedCursorOffset = nil
+            }
+        }
+    }
+    private var activeOutput: (any TextOutput)? { overrideOutput ?? output }
     @ObservationIgnored public var engine: any InputEngine {
         didSet { refresh() }
     }
@@ -160,6 +216,7 @@ public final class InputSession {
     }
     @ObservationIgnored private var isMarking = false
     @ObservationIgnored private var lastMarkedText = ""
+    @ObservationIgnored private var lastMarkedCursorOffset: Int? = nil
     /// 組字中直接輸入標點／字面量時，暫存 `commitBest()` 產生的文字，與標點合併為單次 `setMarkedText + unmarkText` 上屏。
     @ObservationIgnored private var deferredCommitBuffer: String?
     /// 上一次已上屏的繁體詞，用於上下文（Bigram）預測與記憶。
@@ -189,9 +246,9 @@ public final class InputSession {
     /// 剩餘拼音的顯示形式（由引擎切分，例如 "non hau"）。
     public private(set) var preeditReading = ""
 
-    /// 當前組字查詢應參考的前文上下文：若正在分段選詞，優先採用剛揀定的前綴片段；否則採用上一輪已上屏詞。
+    /// 當前組字查詢應參考的前文語義上下文：若正在分段選詞，優先採用剛揀定的前綴片段；否則採用上一輪已上屏詞。
     private var activeComposingContext: String? {
-        if let lastSeg = selectedSegments.last(where: { !$0.traditionalText.isEmpty }) {
+        if let lastSeg = selectedSegments.last(where: { !$0.isEmoji && !$0.traditionalText.isEmpty }) {
             return lastSeg.traditionalText
         }
         return lastCommittedTraditional.isEmpty ? nil : lastCommittedTraditional
@@ -210,7 +267,7 @@ public final class InputSession {
         isSelectingSyllable = false
         highlightedSyllableIndex = 0
         (engine as? NaviLexiconEngine)?.memory.notifyTypingActivity()
-        rawInput += digit
+        insertIntoRawInput(digit, touchSample: nil)
         refresh()
     }
 
@@ -229,7 +286,13 @@ public final class InputSession {
         isSelectingSyllable = false
         highlightedSyllableIndex = 0
         (engine as? NaviLexiconEngine)?.memory.notifyTypingActivity()
-        rawInput += digits.joined()
+        if composingCursorIndex != nil {
+            for d in digits {
+                insertIntoRawInput(d, touchSample: nil)
+            }
+        } else {
+            rawInput += digits.joined()
+        }
         refresh()
     }
 
@@ -253,10 +316,15 @@ public final class InputSession {
         let originalDigits = String(chars[firstDigitIdx..<endIdx])
         let prefix = String(chars[0..<firstDigitIdx])
         var suffix = String(chars[endIdx..<chars.count])
-        if suffix.hasPrefix("'") {
+        let removedTrailingApos = suffix.hasPrefix("'")
+        if removedTrailingApos {
             suffix.removeFirst()
         }
         let inserted = option.text + "'"
+        let delta = inserted.count - originalDigits.count - (removedTrailingApos ? 1 : 0)
+        for i in syllableLockSnapshots.indices where syllableLockSnapshots[i].prefixLength >= endIdx {
+            syllableLockSnapshots[i].prefixLength += delta
+        }
         syllableLockSnapshots.append(
             LockedSyllableSnapshot(
                 prefixLength: prefix.count,
@@ -265,10 +333,33 @@ public final class InputSession {
                 remainingCountAfterLock: suffix.count
             )
         )
+        syllableLockSnapshots.sort { $0.prefixLength < $1.prefixLength }
+        let newRawInput = prefix + inserted + suffix
+        if let cur = composingCursorIndex, cur > firstDigitIdx {
+            let nextCur = cur >= endIdx ? (cur + delta) : (prefix.count + inserted.count)
+            composingCursorIndex = nextCur < newRawInput.count ? nextCur : nil
+        }
         isSelectingSyllable = false
         highlightedSyllableIndex = 0
-        rawInput = prefix + inserted + suffix
+        rawInput = newRawInput
         return true
+    }
+
+    private func isTrailingApostropheOfLockedSyllable(at index: Int, in chars: [Character]) -> Bool {
+        guard index >= 0, index < chars.count, chars[index] == "'" else { return false }
+        return syllableLockSnapshots.contains { $0.prefixLength + $0.insertedLength - 1 == index }
+    }
+
+    private func restoreSyllableLocks(_ consumedLocks: [LockedSyllableSnapshot]?, shiftingExistingBy shift: Int) {
+        if shift > 0 {
+            for i in syllableLockSnapshots.indices {
+                syllableLockSnapshots[i].prefixLength += shift
+            }
+        }
+        if let consumedLocks, !consumedLocks.isEmpty {
+            syllableLockSnapshots.append(contentsOf: consumedLocks)
+            syllableLockSnapshots.sort { $0.prefixLength < $1.prefixLength }
+        }
     }
 
     private var activeHighlightedSyllableOption: SyllableOption? {
@@ -296,11 +387,55 @@ public final class InputSession {
     }
 
     private var effectiveLookupInput: String {
+        if let cur = composingCursorIndex {
+            let clamped = min(max(cur, 0), rawInput.count)
+            return String(rawInput.prefix(clamped))
+        }
         if let option = activeHighlightedSyllableOption,
            let preview = previewInputForSyllableOption(option) {
             return preview
         }
         return rawInput
+    }
+
+    private var effectiveTouchSamples: [Int: KeyTouchSample] {
+        if activeHighlightedSyllableOption != nil {
+            return [:]
+        }
+        if let cur = composingCursorIndex {
+            return touchSamples.filter { $0.key < cur }
+        }
+        return touchSamples
+    }
+
+    private func insertIntoRawInput(_ character: String, touchSample: KeyTouchSample?) {
+        guard let cur = composingCursorIndex, cur >= 0, cur < rawInput.count else {
+            composingCursorIndex = nil
+            let index = rawInput.count
+            if let touchSample, character != "'", (touchSample.alt1 != nil || touchSample.alt2 != nil) {
+                touchSamples[index] = touchSample
+            }
+            rawInput += character
+            return
+        }
+        let delta = character.count
+        if !touchSamples.isEmpty || (touchSample != nil && character != "'") {
+            var shifted: [Int: KeyTouchSample] = [:]
+            for (k, v) in touchSamples {
+                shifted[k >= cur ? k + delta : k] = v
+            }
+            if let touchSample, character != "'", (touchSample.alt1 != nil || touchSample.alt2 != nil) {
+                shifted[cur] = touchSample
+            }
+            touchSamples = shifted
+        }
+        for i in syllableLockSnapshots.indices where syllableLockSnapshots[i].prefixLength >= cur {
+            syllableLockSnapshots[i].prefixLength += delta
+        }
+        let chars = Array(rawInput)
+        rawInput = String(chars[0..<cur]) + character + String(chars[cur..<chars.count])
+        let nextCur = cur + delta
+        composingCursorIndex = nextCur < rawInput.count ? nextCur : nil
     }
 
     /// 九鍵左下角「選拼音」鍵：首次按下聚焦高亮頂部首個讀音，再次按下循環切換至下一個讀音，並即時同步更新候選詞與內嵌預編輯。
@@ -330,28 +465,36 @@ public final class InputSession {
     public func type(_ character: String, touchSample: KeyTouchSample?) {
         ClipboardHistoryStore.shared.notifyTypingActivity()
         if character == "´" {
+            let inspectChar: Character? = if let cur = composingCursorIndex, cur > 0, cur <= rawInput.count {
+                Array(rawInput)[cur - 1]
+            } else if composingCursorIndex == nil {
+                rawInput.last
+            } else {
+                nil
+            }
             // 聲調撳鈕：在已輸入拼音字母或九鍵數字之後標註當前音節為陰平 1 調（兼作音節邊界）；空輸入或已帶分隔符時忽略
-            if let last = rawInput.last, last.isASCII, (last.isLetter && last.isLowercase) || ("2"..."9").contains(last) {
+            if let last = inspectChar, last.isASCII, (last.isLetter && last.isLowercase) || ("2"..."9").contains(last) {
                 canUndoLastCommitMemory = false
                 isSelectingSyllable = false
                 highlightedSyllableIndex = 0
                 (engine as? NaviLexiconEngine)?.memory.notifyTypingActivity()
-                rawInput += "´"
+                insertIntoRawInput("´", touchSample: nil)
                 refresh()
             }
             return
         }
+        let allowsApostropheHere: Bool = if let cur = composingCursorIndex {
+            cur > 0
+        } else {
+            !rawInput.isEmpty
+        }
         if character.count == 1, let scalar = character.unicodeScalars.first,
-           ("a"..."z").contains(Character(scalar)) || (character == "'" && !rawInput.isEmpty) {
+           ("a"..."z").contains(Character(scalar)) || (character == "'" && allowsApostropheHere) {
             canUndoLastCommitMemory = false
             isSelectingSyllable = false
             highlightedSyllableIndex = 0
             (engine as? NaviLexiconEngine)?.memory.notifyTypingActivity()
-            let index = rawInput.count
-            if let touchSample, character != "'", (touchSample.alt1 != nil || touchSample.alt2 != nil) {
-                touchSamples[index] = touchSample
-            }
-            rawInput += character
+            insertIntoRawInput(character, touchSample: touchSample)
             refresh()
         } else {
             insertLiteral(character)
@@ -379,6 +522,13 @@ public final class InputSession {
         ClipboardHistoryStore.shared.notifyTypingActivity()
         canUndoLastCommitMemory = false
         (engine as? NaviLexiconEngine)?.memory.notifyTypingActivity()
+        if composingCursorIndex != nil {
+            for item in items {
+                insertIntoRawInput(item.character, touchSample: item.touchSample)
+            }
+            refresh()
+            return
+        }
         var pendingSamples = touchSamples
         var nextIndex = rawInput.count
         var appended = ""
@@ -411,7 +561,7 @@ public final class InputSession {
         } else {
             canUndoLastCommitMemory = false
             clearPredictions()
-            output?.insert(text)
+            activeOutput?.insert(text)
             onDidInsertLiteral?(text)
         }
     }
@@ -420,6 +570,81 @@ public final class InputSession {
         ClipboardHistoryStore.shared.notifyTypingActivity()
         isSelectingSyllable = false
         highlightedSyllableIndex = 0
+        if let cur = composingCursorIndex {
+            if cur > 0, cur <= rawInput.count {
+                let removeIdx = cur - 1
+                var chars = Array(rawInput)
+                if let lockIdx = syllableLockSnapshots.firstIndex(where: {
+                    $0.prefixLength + $0.insertedLength - 1 == removeIdx
+                }), chars[removeIdx] == "'" {
+                    let lockSnap = syllableLockSnapshots.remove(at: lockIdx)
+                    let lockStart = lockSnap.prefixLength
+                    let lockEnd = lockSnap.prefixLength + lockSnap.insertedLength
+                    let origCount = lockSnap.originalDigits.count
+                    let delta = origCount - lockSnap.insertedLength
+                    if !touchSamples.isEmpty {
+                        var shifted: [Int: KeyTouchSample] = [:]
+                        for (k, v) in touchSamples {
+                            if k < lockStart {
+                                shifted[k] = v
+                            } else if k >= lockEnd {
+                                shifted[k + delta] = v
+                            }
+                        }
+                        touchSamples = shifted
+                    }
+                    for i in syllableLockSnapshots.indices where syllableLockSnapshots[i].prefixLength >= lockEnd {
+                        syllableLockSnapshots[i].prefixLength += delta
+                    }
+                    let prefix = String(chars[0..<lockStart])
+                    let suffix = String(chars[lockEnd..<chars.count])
+                    rawInput = prefix + lockSnap.originalDigits + suffix
+                    let nextCur = lockStart + origCount
+                    composingCursorIndex = (rawInput.isEmpty && selectedSegments.isEmpty) ? nil : (nextCur < rawInput.count ? nextCur : nil)
+                    refresh()
+                    return
+                }
+                chars.remove(at: removeIdx)
+                if !touchSamples.isEmpty {
+                    var shifted: [Int: KeyTouchSample] = [:]
+                    for (k, v) in touchSamples where k != removeIdx {
+                        shifted[k > removeIdx ? k - 1 : k] = v
+                    }
+                    touchSamples = shifted
+                }
+                syllableLockSnapshots = syllableLockSnapshots.compactMap { snap in
+                    if snap.prefixLength > removeIdx {
+                        var s = snap
+                        s.prefixLength -= 1
+                        return s
+                    } else if removeIdx < snap.prefixLength + snap.insertedLength {
+                        return nil
+                    }
+                    return snap
+                }
+                rawInput = String(chars)
+                let nextCur = cur - 1
+                composingCursorIndex = (rawInput.isEmpty && selectedSegments.isEmpty) ? nil : (nextCur < rawInput.count ? nextCur : nil)
+                refresh()
+            } else if let last = selectedSegments.popLast() {
+                let snap = segmentSnapshots.popLast()
+                let restored = last.matchedInput
+                let shift = restored.count
+                restoreSyllableLocks(snap?.consumedLockSnapshots, shiftingExistingBy: shift)
+                let existingSamples = touchSamples
+                rawInput = restored + rawInput
+                if !existingSamples.isEmpty || (snap?.removedTouchSamples.isEmpty == false) {
+                    var merged = snap?.removedTouchSamples ?? [:]
+                    for (k, v) in existingSamples {
+                        merged[k + shift] = v
+                    }
+                    touchSamples = merged
+                }
+                composingCursorIndex = restored.count < rawInput.count ? restored.count : nil
+                refresh()
+            }
+            return
+        }
         if let last = selectedSegments.last,
            let snap = segmentSnapshots.last,
            rawInput.count <= snap.remainingInputCountAtSelection {
@@ -428,9 +653,7 @@ public final class InputSession {
             _ = segmentSnapshots.popLast()
             let restored = last.matchedInput
             let shift = restored.count
-            for i in syllableLockSnapshots.indices {
-                syllableLockSnapshots[i].prefixLength += shift
-            }
+            restoreSyllableLocks(snap.consumedLockSnapshots, shiftingExistingBy: shift)
             let existingSamples = touchSamples
             rawInput = restored + rawInput
             if !existingSamples.isEmpty || !snap.removedTouchSamples.isEmpty {
@@ -457,7 +680,8 @@ public final class InputSession {
             refresh()
         } else if let last = selectedSegments.popLast() {
             // 兜底：若無對應快照，仍撤銷上一次選詞並恢復其拼音
-            _ = segmentSnapshots.popLast()
+            let snap = segmentSnapshots.popLast()
+            restoreSyllableLocks(snap?.consumedLockSnapshots, shiftingExistingBy: last.matchedInput.count)
             rawInput = last.matchedInput
             refresh()
         } else {
@@ -467,40 +691,129 @@ public final class InputSession {
             }
             clearPredictions()
             lastCommittedTraditional = ""
-            output?.deleteBackward()
+            activeOutput?.deleteBackward()
             onDidDeleteCommittedCharacter?()
         }
     }
 
-    /// 按住空白鍵左右滑動時移動輸入框游標。
+    /// 當前內嵌組字狀態在指定方向（`< 0` 向左、`> 0` 向右）是否仍可移動組字光標。
+    public func canMoveComposingCursor(by offset: Int) -> Bool {
+        guard isComposing, offset != 0 else { return false }
+        if offset < 0 {
+            let cur = composingCursorIndex ?? rawInput.count
+            return cur > 0 || !selectedSegments.isEmpty
+        } else {
+            return composingCursorIndex != nil
+        }
+    }
+
+    /// 按住空白鍵左右滑動時移動游標：
+    /// - 組字中（對齊 iOS 原生拼音）：在內嵌暫定文字（`markedText`）內左右移動光標，候選列即時調整為光標前方拼音的候選（絕不提前上屏）；
+    /// - 非組字中：直接移動宿主輸入框游標。
     public func moveCursor(by offset: Int) {
         guard offset != 0 else { return }
         if isComposing {
-            commitBest()
+            isSelectingSyllable = false
+            highlightedSyllableIndex = 0
+            canUndoLastCommitMemory = false
+            var moved = false
+            let steps = abs(offset)
+            if offset < 0 {
+                for _ in 0..<steps {
+                    let cur = composingCursorIndex ?? rawInput.count
+                    if cur > 0 {
+                        let chars = Array(rawInput)
+                        var next = cur - 1
+                        if isTrailingApostropheOfLockedSyllable(at: next, in: chars), next > 0 {
+                            next -= 1
+                        }
+                        composingCursorIndex = next
+                        moved = true
+                    } else if let last = selectedSegments.popLast() {
+                        let snap = segmentSnapshots.popLast()
+                        let restored = last.matchedInput
+                        let shift = restored.count
+                        restoreSyllableLocks(snap?.consumedLockSnapshots, shiftingExistingBy: shift)
+                        let existingSamples = touchSamples
+                        rawInput = restored + rawInput
+                        if !existingSamples.isEmpty || (snap?.removedTouchSamples.isEmpty == false) {
+                            var merged = snap?.removedTouchSamples ?? [:]
+                            for (k, v) in existingSamples {
+                                merged[k + shift] = v
+                            }
+                            touchSamples = merged
+                        }
+                        var landed = restored.count < rawInput.count ? restored.count : max(0, restored.count - 1)
+                        if restored.count == rawInput.count, landed > 0 {
+                            let chars = Array(rawInput)
+                            if isTrailingApostropheOfLockedSyllable(at: landed, in: chars)
+                                || (chars[landed] == "'" && chars[landed - 1].isLetter
+                                    && ((engine as? NaviLexiconEngine)?.options.letterLayout == .t9
+                                        || rawInput.contains(where: { ("2"..."9").contains($0) }))) {
+                                landed -= 1
+                            }
+                        }
+                        composingCursorIndex = landed < rawInput.count ? landed : nil
+                        moved = true
+                    } else {
+                        break
+                    }
+                }
+            } else {
+                for _ in 0..<steps {
+                    guard let cur = composingCursorIndex else { break }
+                    let chars = Array(rawInput)
+                    var next = cur + 1
+                    if isTrailingApostropheOfLockedSyllable(at: cur, in: chars), next < chars.count {
+                        next += 1
+                    }
+                    if isTrailingApostropheOfLockedSyllable(at: next, in: chars) {
+                        next += 1
+                    }
+                    composingCursorIndex = next < rawInput.count ? next : nil
+                    moved = true
+                }
+            }
+            if moved {
+                refresh()
+            }
+            return
         }
         canUndoLastCommitMemory = false
         clearPredictions()
-        output?.adjustCursor(by: offset)
+        activeOutput?.adjustCursor(by: offset)
     }
 
     public func select(_ candidate: Candidate) {
         ClipboardHistoryStore.shared.notifyTypingActivity()
         let signpost = NaviSignpost.signposter.beginInterval("commit")
         defer { NaviSignpost.signposter.endInterval("commit", signpost) }
-        let isMandarinLookupMode = (engine as? NaviLexiconEngine)?.options.isMandarinReverseLookup ?? false
+        let isMandarinMode = (engine as? NaviLexiconEngine)?.options.isMandarinMode ?? false
         if !isComposing {
-            output?.insert(candidate.text)
+            activeOutput?.insert(candidate.text)
             onDidCommitSegments?([candidate])
-            recordCommittedTurn(
-                segments: [candidate],
-                composed: nil,
-                previousContext: lastCommittedTraditional.isEmpty ? nil : lastCommittedTraditional
-            )
-            canUndoLastCommitMemory = true
-            lastCommittedTraditional = candidate.traditionalText
-            invalidatePendingLookup()
-            if !isMandarinLookupMode {
-                schedulePredictions(after: lastCommittedTraditional, removing: nil)
+            if candidate.isEmoji {
+                candidates.removeAll { $0.id == candidate.id }
+            } else if candidate.kind == .english {
+                canUndoLastCommitMemory = false
+                lastCommittedTraditional = ""
+                invalidatePendingLookup()
+            } else {
+                recordCommittedTurn(
+                    segments: [candidate],
+                    composed: nil,
+                    previousContext: lastCommittedTraditional.isEmpty ? nil : lastCommittedTraditional
+                )
+                if overrideOutput == nil {
+                    canUndoLastCommitMemory = true
+                    lastCommittedTraditional = candidate.traditionalText
+                } else {
+                    canUndoLastCommitMemory = false
+                }
+                invalidatePendingLookup()
+                if overrideOutput == nil {
+                    schedulePredictions(after: lastCommittedTraditional, removing: nil)
+                }
             }
             return
         }
@@ -510,64 +823,81 @@ public final class InputSession {
             _ = materializeSyllableLock(highlightedOpt)
         }
 
+        let activeSlice = effectiveLookupInput
         // 背景查詢尚未追上時，畫面上的候選可能對應舊輸入（如剛刪過字）：先取得最新候選，
         // 再按文字對應到新列表裏的同一個詞上屏；新列表已無此詞才放棄這次點選。
         var candidate = candidate
-        if !candidate.matchedInput.isEmpty, !rawInput.hasPrefix(candidate.matchedInput) {
+        if !candidate.matchedInput.isEmpty, !activeSlice.hasPrefix(candidate.matchedInput) {
             ensureFreshCandidates()
-            guard let fresh = candidates.first(where: { $0.text == candidate.text && rawInput.hasPrefix($0.matchedInput) }) else {
+            let updatedSlice = effectiveLookupInput
+            guard let fresh = candidates.first(where: { $0.text == candidate.text && updatedSlice.hasPrefix($0.matchedInput) }) else {
                 return
             }
             candidate = fresh
         }
+        let underlyingWord = candidates.first(where: { !$0.isEmoji })?.traditionalText
         let prevScheduledCommit = lastCommittedTraditional.isEmpty ? nil : lastCommittedTraditional
-        let consumed = min(candidate.matchedInput.count, rawInput.count)
+        let sliceLimit = composingCursorIndex.map { min(max($0, 0), rawInput.count) } ?? rawInput.count
+        let consumed = min(candidate.matchedInput.count, sliceLimit)
 
         if consumed >= rawInput.count {
+            composingCursorIndex = nil
             let allSegments = selectedSegments + [candidate]
             let finalText = allSegments.map(\.text).joined()
             let fullTraditional = allSegments.map(\.traditionalText).joined()
+            let isPureEnglishCommit = allSegments.contains(where: { $0.kind == .english })
+                && allSegments.allSatisfy { $0.isEmoji || $0.kind == .english }
+            let contextWord = (isPureEnglishCommit || candidate.kind == .english)
+                ? ""
+                : (candidate.isEmoji ? (underlyingWord ?? lastCommittedTraditional) : fullTraditional)
             touchSamples.removeAll(keepingCapacity: true)
-            lastCommittedTraditional = fullTraditional
+            if overrideOutput == nil {
+                lastCommittedTraditional = contextWord
+            }
             // 第一時間將文字提交至宿主輸入框並重置組字狀態，消除點選候選詞時因等待詞庫鎖與記憶寫入造成的上屏延遲，且避免 selectedSegments 二次觸發 @Observable 重繪
             commit(finalText)
             onDidCommitSegments?(allSegments)
 
-            let validSegments = allSegments.filter { !$0.matchedInput.isEmpty }
-            let lexEngine = engine as? NaviLexiconEngine
-            var composedCandidate: Candidate?
-            if !isMandarinLookupMode,
-               allSegments.count >= 2,
-               (2...5).contains(fullTraditional.count),
-               !allSegments.contains(where: { $0.kind != .lexicon || $0.reading.isEmpty || $0.containsFunctionWord }),
-               allSegments.allSatisfy({ lexEngine?.isFunctionWordCluster($0.traditionalText) != true }),
-               lexEngine?.isFunctionWordCluster(fullTraditional) != true {
-                let fullInput = allSegments.map(\.matchedInput).joined()
-                let fullDisplayReading = allSegments.map(\.reading).joined(separator: " ")
-                let fullCanonicalReading = allSegments.map { $0.canonicalReading ?? $0.reading }.joined(separator: " ")
-                if fullCanonicalReading.split(separator: " ").count == fullTraditional.count {
-                    composedCandidate = Candidate(
-                        text: finalText,
-                        traditionalText: fullTraditional,
-                        reading: fullDisplayReading,
-                        canonicalReading: fullCanonicalReading,
-                        containsFunctionWord: false,
-                        matchedInput: fullInput
-                    )
-                }
-            }
-            if !validSegments.isEmpty || composedCandidate != nil {
-                recordCommittedTurn(
-                    segments: validSegments,
-                    composed: composedCandidate,
-                    previousContext: prevScheduledCommit
-                )
-                canUndoLastCommitMemory = true
-            } else {
+            if isPureEnglishCommit {
                 canUndoLastCommitMemory = false
-            }
-            if !isMandarinLookupMode, deferredCommitBuffer == nil, !lastCommittedTraditional.isEmpty {
-                schedulePredictions(after: lastCommittedTraditional, removing: nil)
+            } else {
+                let nonEmojiSegments = allSegments.filter { !$0.isEmoji && !$0.matchedInput.isEmpty && $0.kind != .english }
+                let lexEngine = engine as? NaviLexiconEngine
+                let expectedKind: CandidateKind = isMandarinMode ? .mandarin : .lexicon
+                var composedCandidate: Candidate?
+                if allSegments.count >= 2,
+                   (2...5).contains(fullTraditional.count),
+                   !allSegments.contains(where: { $0.isEmoji || $0.kind != expectedKind || $0.reading.isEmpty || $0.containsFunctionWord }),
+                   allSegments.allSatisfy({ lexEngine?.isFunctionWordCluster($0.traditionalText) != true }),
+                   lexEngine?.isFunctionWordCluster(fullTraditional) != true {
+                    let fullInput = allSegments.map(\.matchedInput).joined()
+                    let fullDisplayReading = allSegments.map(\.reading).joined(separator: " ")
+                    let fullCanonicalReading = allSegments.map { $0.canonicalReading ?? $0.reading }.joined(separator: " ")
+                    if fullCanonicalReading.split(separator: " ").count == fullTraditional.count {
+                        composedCandidate = Candidate(
+                            text: finalText,
+                            traditionalText: fullTraditional,
+                            reading: fullDisplayReading,
+                            canonicalReading: fullCanonicalReading,
+                            containsFunctionWord: false,
+                            matchedInput: fullInput,
+                            kind: expectedKind
+                        )
+                    }
+                }
+                if !nonEmojiSegments.isEmpty || composedCandidate != nil {
+                    recordCommittedTurn(
+                        segments: nonEmojiSegments,
+                        composed: composedCandidate,
+                        previousContext: prevScheduledCommit
+                    )
+                    canUndoLastCommitMemory = overrideOutput == nil
+                } else {
+                    canUndoLastCommitMemory = false
+                }
+                if overrideOutput == nil, deferredCommitBuffer == nil, !lastCommittedTraditional.isEmpty {
+                    schedulePredictions(after: lastCommittedTraditional, removing: candidate.isEmoji ? candidate.text : nil)
+                }
             }
         } else {
             var removedSamples: [Int: KeyTouchSample] = [:]
@@ -583,18 +913,27 @@ public final class InputSession {
                 touchSamples = shifted
             }
             rawInput.removeFirst(consumed)
-            syllableLockSnapshots = syllableLockSnapshots.compactMap { snap in
-                guard snap.prefixLength >= consumed else { return nil }
-                var shifted = snap
-                shifted.prefixLength -= consumed
-                return shifted
+            var consumedLocks: [LockedSyllableSnapshot] = []
+            var remainingLocks: [LockedSyllableSnapshot] = []
+            for snap in syllableLockSnapshots {
+                if snap.prefixLength + snap.insertedLength <= consumed {
+                    consumedLocks.append(snap)
+                } else if snap.prefixLength >= consumed {
+                    var shifted = snap
+                    shifted.prefixLength -= consumed
+                    remainingLocks.append(shifted)
+                }
             }
+            syllableLockSnapshots = remainingLocks
+            // 對齊 iOS 原生行為：根據光標位置選好前段候選字後，光標自動跳回整串組字最末尾，繼續處理剩餘後綴拼音
+            composingCursorIndex = nil
             isSelectingSyllable = false
             highlightedSyllableIndex = 0
             segmentSnapshots.append(
                 SelectedSegmentSnapshot(
                     remainingInputCountAtSelection: rawInput.count,
-                    removedTouchSamples: removedSamples
+                    removedTouchSamples: removedSamples,
+                    consumedLockSnapshots: consumedLocks
                 )
             )
             selectedSegments.append(candidate)
@@ -602,18 +941,32 @@ public final class InputSession {
         }
     }
 
-    /// 空格：九鍵選拼音聚焦態下鎖定當前高亮讀音；一般組字中選首選；否則輸出空格。
+    /// 空格：九鍵選拼音聚焦態下鎖定當前高亮讀音；內嵌光標位於中間時選定光標前首選並跳回末尾；一般組字中選首選；否則輸出空格。
     public func space() {
         if isComposing {
             if isSelectingSyllable, highlightedSyllableIndex < syllableOptions.count {
                 selectSyllableOption(syllableOptions[highlightedSyllableIndex])
+            } else if let cur = composingCursorIndex {
+                if cur <= 0 {
+                    composingCursorIndex = nil
+                    refresh()
+                    commitBest()
+                } else {
+                    ensureFreshCandidates()
+                    if let first = candidates.first(where: { !$0.isEmoji }) ?? candidates.first {
+                        select(first)
+                    } else {
+                        composingCursorIndex = nil
+                        commitBest()
+                    }
+                }
             } else {
                 commitBest()
             }
         } else {
             canUndoLastCommitMemory = false
             clearPredictions()
-            output?.insert(" ")
+            activeOutput?.insert(" ")
             onDidInsertLiteral?(" ")
         }
     }
@@ -622,9 +975,12 @@ public final class InputSession {
     public func returnKey() {
         canUndoLastCommitMemory = false
         if isComposing {
+            composingCursorIndex = nil
             let committedSegments = selectedSegments
             let literalTail = resolvedComposingRomanizationTail()
-            lastCommittedTraditional = ""
+            if overrideOutput == nil {
+                lastCommittedTraditional = ""
+            }
             commit(preeditSelectedText + literalTail)
             if !committedSegments.isEmpty {
                 onDidCommitSegments?(committedSegments)
@@ -634,7 +990,7 @@ public final class InputSession {
             }
         } else {
             clearPredictions()
-            output?.insert("\n")
+            activeOutput?.insert("\n")
             onDidInsertLiteral?("\n")
         }
     }
@@ -643,19 +999,23 @@ public final class InputSession {
     public func forceNewline() {
         canUndoLastCommitMemory = false
         if isComposing {
+            composingCursorIndex = nil
             let committedSegments = selectedSegments
             let formattedRaw = resolvedComposingRomanizationTail()
             let literalTail = formattedRaw + "\n"
             let text = preeditSelectedText + formattedRaw + "\n"
-            lastCommittedTraditional = ""
+            if overrideOutput == nil {
+                lastCommittedTraditional = ""
+            }
             reset()
-            if isMarking || (output?.supportsMarkedText ?? false) {
-                output?.setMarkedText(text)
-                output?.unmarkText()
+            if isMarking || (activeOutput?.supportsMarkedText ?? false) {
+                activeOutput?.setMarkedText(text)
+                activeOutput?.unmarkText()
                 isMarking = false
                 lastMarkedText = ""
+                lastMarkedCursorOffset = nil
             } else {
-                output?.insert(text)
+                activeOutput?.insert(text)
             }
             if !committedSegments.isEmpty {
                 onDidCommitSegments?(committedSegments)
@@ -663,17 +1023,17 @@ public final class InputSession {
             onDidInsertLiteral?(literalTail)
         } else {
             clearPredictions()
-            if output?.supportsMarkedText == true {
-                output?.setMarkedText("\n")
-                output?.unmarkText()
+            if activeOutput?.supportsMarkedText == true {
+                activeOutput?.setMarkedText("\n")
+                activeOutput?.unmarkText()
             } else {
-                output?.insert("\n")
+                activeOutput?.insert("\n")
             }
             onDidInsertLiteral?("\n")
         }
     }
 
-    /// 收起上屏後的聯想候選（切回工具列）。
+    /// 收起上屏後的聯想候選與保留 Emoji（切回工具列）。
     public func clearPredictions() {
         guard !isComposing else { return }
         // 作廢尚未送達的上屏聯想，避免收起後又被背景結果重新填上
@@ -709,7 +1069,7 @@ public final class InputSession {
     /// 字元鍵按下瞬間（尚未抬起）預熱背景查詞快取：利用手指按下到抬起的 40–80ms 空檔提前在引擎佇列算好 `LookupResult` 並存入 `lookupBox`，
     /// 令隨後緊接的「抬起」或「抬起＋秒按空白鍵」直接 O(1) 命中完整結果，避免同一按鍵重複跑兩遍計算。
     public func prefetchLookup(appending suffix: String, touchSample: KeyTouchSample? = nil) {
-        guard usesAsyncLookup, !suffix.isEmpty else { return }
+        guard usesAsyncLookup, !suffix.isEmpty, composingCursorIndex == nil else { return }
         let prospectiveInput = rawInput + suffix
         let limit = candidateLimit
         let context = activeComposingContext
@@ -767,6 +1127,7 @@ public final class InputSession {
     public func reset() {
         invalidatePendingLookup()
         lookupBox.clearPrefetch()
+        composingCursorIndex = nil
         rawInput = ""
         segmentSnapshots.removeAll(keepingCapacity: true)
         syllableLockSnapshots.removeAll(keepingCapacity: true)
@@ -779,10 +1140,19 @@ public final class InputSession {
         preeditReading = ""
     }
 
+    /// 清空當前組字狀態與內嵌暫定文字（不提交上屏），供切換輸入模式或開關詞典搜尋欄時安全重設。
+    public func clearComposing() {
+        touchSamples.removeAll(keepingCapacity: true)
+        canUndoLastCommitMemory = false
+        reset()
+        clearMarkedText()
+    }
+
     /// 當宿主輸入框在外部被清空（例如用戶點擊搜尋框右側 `×` 清除鈕或切換至空白欄位）時，同步重置組字與標記狀態，不再向宿主回寫多餘的空 `markedText`。
     public func handleExternalHostClear() {
         isMarking = false
         lastMarkedText = ""
+        lastMarkedCursorOffset = nil
         deferredCommitBuffer = nil
         canUndoLastCommitMemory = false
         lastCommittedTraditional = ""
@@ -812,15 +1182,19 @@ public final class InputSession {
     }
 
     private func commitBest() {
+        if composingCursorIndex != nil {
+            composingCursorIndex = nil
+            refresh()
+        }
         ensureFreshCandidates()
-        if let first = candidates.first {
+        if let first = candidates.first(where: { !$0.isEmoji }) ?? candidates.first {
             select(first)
             // 若仍有剩餘拼音，繼續用首選直到用盡（附加進度防護，確保異常候選絕不導致主線程死循環）
             while isComposing {
                 let prevRawCount = rawInput.count
                 let prevSegCount = selectedSegments.count
                 ensureFreshCandidates()
-                guard let next = candidates.first else { break }
+                guard let next = candidates.first(where: { !$0.isEmoji }) ?? candidates.first else { break }
                 select(next)
                 if isComposing, rawInput.count >= prevRawCount, selectedSegments.count == prevSegCount {
                     break
@@ -847,12 +1221,13 @@ public final class InputSession {
         if isMarking {
             // 用「替換暫定文字再確定」的方式一次性上屏，避免部分 App 對 insertText 替換 marked text 的不一致行為，
             // 亦避免同批次同時觸發 setMarkedText+unmarkText 與 insertText 導致標點跑到候選字前面。
-            output?.setMarkedText(text)
-            output?.unmarkText()
+            activeOutput?.setMarkedText(text)
+            activeOutput?.unmarkText()
             isMarking = false
             lastMarkedText = ""
+            lastMarkedCursorOffset = nil
         } else if !text.isEmpty {
-            output?.insert(text)
+            activeOutput?.insert(text)
         }
     }
 
@@ -872,6 +1247,57 @@ public final class InputSession {
         }
     }
 
+    /// 根據光標前方查詢所得的分詞字串（`headPreedit`）合成完整顯示用 `preeditReading` 與對應的 `markedText` 內 UTF-16 光標位置。
+    private func updateDisplayPreedit(headPreedit: String?) {
+        guard !rawInput.isEmpty else {
+            preeditReading = ""
+            return
+        }
+        if let cur = composingCursorIndex {
+            let clamped = min(max(cur, 0), rawInput.count)
+            if clamped <= 0 {
+                preeditReading = usesAsyncLookup ? engine.fastPreeditDisplay(for: rawInput) : engine.preeditDisplay(for: rawInput)
+                return
+            }
+            if clamped < rawInput.count {
+                let headRaw = String(rawInput.prefix(clamped))
+                let tailRaw = String(rawInput.dropFirst(clamped))
+                let resolvedHead = headPreedit ?? (usesAsyncLookup ? engine.fastPreeditDisplay(for: headRaw) : engine.preeditDisplay(for: headRaw))
+                let resolvedTail = usesAsyncLookup ? engine.fastPreeditDisplay(for: tailRaw) : engine.preeditDisplay(for: tailRaw)
+                let sep = (resolvedHead.isEmpty || resolvedTail.isEmpty || resolvedHead.hasSuffix("'")) ? "" : " "
+                preeditReading = resolvedHead + sep + resolvedTail
+                return
+            }
+        }
+        let queryInput = effectiveLookupInput
+        preeditReading = headPreedit ?? (usesAsyncLookup ? engine.fastPreeditDisplay(for: queryInput) : engine.preeditDisplay(for: queryInput))
+    }
+
+    private func currentMarkedCursorUTF16Offset(for text: String) -> Int? {
+        guard let cur = composingCursorIndex else { return nil }
+        let clamped = min(max(cur, 0), rawInput.count)
+        if clamped <= 0 {
+            return preeditSelectedText.utf16.count
+        }
+        if clamped >= rawInput.count {
+            return nil
+        }
+        let headRaw = String(rawInput.prefix(clamped))
+        let tailRaw = String(rawInput.dropFirst(clamped))
+        let tailDisplay = usesAsyncLookup ? engine.fastPreeditDisplay(for: tailRaw) : engine.preeditDisplay(for: tailRaw)
+        if !tailDisplay.isEmpty, preeditReading.hasSuffix(tailDisplay) {
+            var headLen = preeditReading.count - tailDisplay.count
+            let rdgChars = Array(preeditReading)
+            if headLen > 0, rdgChars[headLen - 1] == " " {
+                headLen -= 1
+            }
+            let headPart = String(rdgChars[0..<max(0, headLen)])
+            return min((preeditSelectedText + headPart).utf16.count, text.utf16.count)
+        }
+        let fallbackHead = engine.fastPreeditDisplay(for: headRaw)
+        return min((preeditSelectedText + fallbackHead).utf16.count, text.utf16.count)
+    }
+
     private func refresh() {
         lookupGeneration &+= 1
         lookupBox.setLatestGeneration(lookupGeneration)
@@ -884,12 +1310,21 @@ public final class InputSession {
             return
         }
         let queryInput = effectiveLookupInput
+        if queryInput.isEmpty {
+            // 光標移至未選拼音最左端（0）時，保留完整預編輯顯示並收起光標前候選
+            updateDisplayPreedit(headPreedit: "")
+            syncMarkedText()
+            candidates = []
+            applySyllableOptions([])
+            appliedGeneration = lookupGeneration
+            return
+        }
         let preservesSyllableBar = (activeHighlightedSyllableOption != nil)
-        let querySamples = preservesSyllableBar ? [:] : touchSamples
+        let querySamples = effectiveTouchSamples
         let context = activeComposingContext
         // 按下瞬間已預熱完成時，主線程直接 O(1) 無鎖命中完整結果：同一幀內一次性同步更新精確分詞與候選列，消除「先變拼音、慢一幀才跳候選」的兩段式延遲
         if let hit = lookupBox.matchingPrefetch(input: queryInput, limit: candidateLimit, samples: querySamples, context: context) {
-            preeditReading = hit.preedit ?? (usesAsyncLookup ? engine.fastPreeditDisplay(for: queryInput) : engine.preeditDisplay(for: queryInput))
+            updateDisplayPreedit(headPreedit: hit.preedit)
             syncMarkedText()
             candidates = hit.candidates
             if !preservesSyllableBar {
@@ -899,11 +1334,7 @@ public final class InputSession {
             return
         }
         // 預熱尚未完成或極速連打時，拼音與暫定文字立即以純記憶體分詞更新（不搶詞庫鎖、不查 SQLite），確保主線程零阻塞
-        if usesAsyncLookup {
-            preeditReading = engine.fastPreeditDisplay(for: queryInput)
-        } else {
-            preeditReading = engine.preeditDisplay(for: queryInput)
-        }
+        updateDisplayPreedit(headPreedit: nil)
         syncMarkedText()
 
         if usesAsyncLookup {
@@ -916,14 +1347,23 @@ public final class InputSession {
     /// 同步查詢當前輸入並套用。
     private func applyLookupNow() {
         let queryInput = effectiveLookupInput
+        guard !queryInput.isEmpty else {
+            candidates = []
+            applySyllableOptions([])
+            appliedGeneration = lookupGeneration
+            return
+        }
         let preservesSyllableBar = (activeHighlightedSyllableOption != nil)
-        let querySamples = preservesSyllableBar ? [:] : touchSamples
+        let querySamples = effectiveTouchSamples
         let context = activeComposingContext
         let result = lookupBox.matchingPrefetch(input: queryInput, limit: candidateLimit, samples: querySamples, context: context)
             ?? engine.lookupCandidates(queryInput, limit: candidateLimit, touchSamples: querySamples, composingContext: context)
-        if let preedit = result.preedit, !rawInput.isEmpty, preedit != preeditReading {
-            preeditReading = preedit
-            syncMarkedText()
+        if let preedit = result.preedit, !rawInput.isEmpty {
+            let prev = preeditReading
+            updateDisplayPreedit(headPreedit: preedit)
+            if preeditReading != prev {
+                syncMarkedText()
+            }
         }
         candidates = result.candidates
         if !preservesSyllableBar {
@@ -933,6 +1373,8 @@ public final class InputSession {
     }
 
     /// 需要依賴最新候選的操作（空格上屏首選、標點先提交等）前調用。
+    /// 非同步模式下先等引擎佇列上已排隊的工作跑完：若其中正好是當前輸入的查詢（快打後立刻按空格的常見情況），
+    /// 直接取用其結果；只有佇列裏沒有當前輸入的查詢（被合併跳過）時才同步補算。
     private func ensureFreshCandidates() {
         guard !rawInput.isEmpty, appliedGeneration != lookupGeneration else { return }
         if usesAsyncLookup {
@@ -947,9 +1389,12 @@ public final class InputSession {
     }
 
     private func applyLookupResult(_ result: LookupResult, generation: Int) {
-        if let preedit = result.preedit, !rawInput.isEmpty, preedit != preeditReading {
-            preeditReading = preedit
-            syncMarkedText()
+        if let preedit = result.preedit, !rawInput.isEmpty {
+            let prev = preeditReading
+            updateDisplayPreedit(headPreedit: preedit)
+            if preeditReading != prev {
+                syncMarkedText()
+            }
         }
         candidates = result.candidates
         if activeHighlightedSyllableOption == nil {
@@ -962,6 +1407,7 @@ public final class InputSession {
 
     /// 原子記錄單輪上屏片段與自組詞。非同步模式下排入單一 `engineQueue` 任務（先於之後的任何查詢執行），上屏瞬間主線程不等鎖、不寫檔。
     private func recordCommittedTurn(segments: [Candidate], composed: Candidate?, previousContext: String?) {
+        guard overrideOutput == nil else { return }
         let engine = self.engine
         lookupBox.clearPrefetch()
         guard usesAsyncLookup else {
@@ -978,6 +1424,7 @@ public final class InputSession {
 
     /// 選錯後立即按退格：回滾剛才上屏一輪寫入的自組詞或上下文記憶。
     private func undoLastCommittedMemory() {
+        guard overrideOutput == nil else { return }
         let engine = self.engine
         lookupBox.clearPrefetch()
         guard usesAsyncLookup else {
@@ -1015,7 +1462,7 @@ public final class InputSession {
         }
         let box = lookupBox
         engineQueue.async { [weak self] in
-            // 若排隊期間用戶已按下新字母，直接跳過過時的聯想查詢，讓新按鍵查詞零等待執行
+            // 若排隊期間用戶已按下新字母，直接跳過過時的聯想查詢與向量解碼，讓新按鍵查詞零等待執行
             guard box.latestGeneration == generation else { return }
             var preds = NaviSignpost.measure("predict") { engine.predictions(after: context, limit: 24) }
             guard box.latestGeneration == generation else { return }
@@ -1059,7 +1506,7 @@ public final class InputSession {
     /// 背景查詢：透過 `lookupBox.pendingQuery` 自動將排隊期間的多鍵輸入折疊為最新一鍵，跑完立即經主線程 RunLoop 套用。
     private func scheduleLookup() {
         let queryInput = effectiveLookupInput
-        let querySamples = (activeHighlightedSyllableOption != nil) ? [:] : touchSamples
+        let querySamples = effectiveTouchSamples
         lookupBox.setPendingQuery(
             generation: lookupGeneration,
             input: queryInput,
@@ -1110,25 +1557,28 @@ public final class InputSession {
     public var inlinePreeditText: String { preeditSelectedText + preeditReading }
 
     private func syncMarkedText() {
-        guard let output else { return }
+        guard let targetOutput = activeOutput else { return }
         if !isComposing {
             clearMarkedText()
-        } else if usesInlinePreedit, output.supportsMarkedText {
+        } else if usesInlinePreedit, targetOutput.supportsMarkedText {
             let text = inlinePreeditText
-            if !isMarking || text != lastMarkedText {
-                output.setMarkedText(text)
+            let cursorOffset = currentMarkedCursorUTF16Offset(for: text)
+            if !isMarking || text != lastMarkedText || cursorOffset != lastMarkedCursorOffset {
+                targetOutput.setMarkedText(text, selectedUTF16Offset: cursorOffset)
                 isMarking = true
                 lastMarkedText = text
+                lastMarkedCursorOffset = cursorOffset
             }
         }
     }
 
     private func clearMarkedText() {
         guard isMarking else { return }
-        output?.setMarkedText("")
-        output?.unmarkText()
+        activeOutput?.setMarkedText("")
+        activeOutput?.unmarkText()
         isMarking = false
         lastMarkedText = ""
+        lastMarkedCursorOffset = nil
     }
 }
 

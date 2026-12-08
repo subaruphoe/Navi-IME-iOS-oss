@@ -307,4 +307,56 @@ struct IPadKeyboardTests {
         model.handle(.nextKeyboard)
         #expect(nextKeyboardCount == 1)
     }
+
+    @MainActor
+    @Test func padFullWidthOverridesT9PreferenceInEngineAndRecognizesEnglish() throws {
+        let engine = try NaviLexiconEngine(
+            databaseURL: try #require(NaviLexiconData.databaseURL),
+            t9DatabaseURL: NaviLexiconData.t9DatabaseURL,
+            memory: UserMemoryStore(defaults: nil)
+        )
+        let out = BufferTextOutput()
+        let session = InputSession(engine: engine, output: out)
+        let model = KeyboardViewModel(session: session)
+        model.feedback = SilentKeyFeedback()
+        model.enhancedTypoCorrection = true
+        model.letterLayout = .t9
+
+        // 1. 緊湊狀態下維持九鍵
+        #expect(model.usesT9Grid)
+        #expect(model.effectiveLetterLayout == .t9)
+        #expect(engine.options.letterLayout == .t9)
+        #expect(!model.effectiveEnhancedTypoCorrection)
+
+        // 2. 切換至 iPad 豎屏全寬：UI 與引擎必須同步降級為 26 鍵 QWERTY 並恢復增強糾錯與 R4 英語識別
+        model.layoutClass = .padPortrait
+        #expect(!model.usesT9Grid)
+        #expect(model.letterLayout == .t9)
+        #expect(model.effectiveLetterLayout == .qwerty)
+        #expect(engine.options.letterLayout == .qwerty)
+        #expect(model.effectiveEnhancedTypoCorrection == model.enhancedTypoCorrection)
+
+        for ch in "apple" { session.type(String(ch)) }
+        #expect(session.candidates.first?.kind == .english)
+        #expect(session.candidates.first?.text == "apple")
+        session.clearComposing()
+
+        // 3. 橫屏全寬下切換至普通話模式同樣正確識別 R4 英語（"wifi" -> "WiFi"）
+        model.layoutClass = .padLandscape
+        #expect(model.effectiveLetterLayout == .qwerty)
+        #expect(engine.options.letterLayout == .qwerty)
+        model.setMandarinMode(true)
+        for ch in "wifi" { session.type(String(ch)) }
+        #expect(session.candidates.first?.kind == .english)
+        #expect(session.candidates.first?.text == "WiFi")
+        session.clearComposing()
+        model.setMandarinMode(false)
+
+        // 4. 捏合退回浮動小鍵盤 (.compact) 時無縫恢復九鍵與停用 26 鍵增強糾錯
+        model.layoutClass = .compact
+        #expect(model.usesT9Grid)
+        #expect(model.effectiveLetterLayout == .t9)
+        #expect(engine.options.letterLayout == .t9)
+        #expect(!model.effectiveEnhancedTypoCorrection)
+    }
 }

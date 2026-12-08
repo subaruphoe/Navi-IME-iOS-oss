@@ -66,7 +66,7 @@ Navi IME incorporates and builds upon lexical datasets, phonetic schemas, open-s
 - **Repository**: https://github.com/BYVoid/OpenCC
 - **Author**: Carbo Kuo (BYVoid) and OpenCC contributors.
 - **License**: **Apache License 2.0 (`Apache-2.0`)** — https://www.apache.org/licenses/LICENSE-2.0
-- **Usage in Navi IME**: Traditional-to-Simplified Chinese character and phrase conversion tables (`Data/sources/opencc/TSCharacters.txt`, `TSPhrases.txt`).
+- **Usage in Navi IME**: Traditional-to-Simplified and Simplified-to-Traditional Chinese character and phrase conversion tables (`Data/sources/opencc/TSCharacters.txt`, `TSPhrases.txt`, `STCharacters.txt`, `STPhrases.txt`).
 
 ### 2.3 THUOCL 清華大學開放中文詞庫 & Rime `shushu_mysticism`
 - **Website**: http://thuocl.thunlp.org/
@@ -78,7 +78,13 @@ Navi IME incorporates and builds upon lexical datasets, phonetic schemas, open-s
 - **Repositories & Sources**:
   - https://github.com/iDvel/rime-ice (**GPL-3.0**) — Author: iDvel and contributors
   - https://en.wiktionary.org/ (**CC BY-SA 4.0**) — Wikimedia Foundation and Wiktionary contributors
-- **Usage in Navi IME**: Reference word lists for common Chinese four-character idioms (`Data/extra/idioms.tsv`), internet slang (`Data/domains/slang.tsv`), linguistics terminology (`Data/domains/linguistics.tsv`), and Wu Chinese alternative character spellings (`Data/extra/lexical_variants.tsv`), phonologically mapped and verified against Shanghainese readings.
+- **Usage in Navi IME**: Primary modern Mandarin character frequencies and conversational/written vocabulary weights (`Data/sources/rime/rime_ice_8105.dict.yaml`, `rime_ice_base.tsv`, `rime_ice_nouns.tsv`), reference word lists for common Chinese four-character idioms (`Data/extra/idioms.tsv`), internet slang (`Data/domains/slang.tsv`), linguistics terminology (`Data/domains/linguistics.tsv`), and Wu Chinese alternative character spellings (`Data/extra/lexical_variants.tsv`), phonologically mapped and verified against Shanghainese readings.
+
+### 2.5 AOSP LatinIME English Wordlist (`platform/packages/inputmethods/LatinIME`)
+- **Repository**: https://android.googlesource.com/platform/packages/inputmethods/LatinIME/+/main/dictionaries/en_US_wordlist.combined.gz
+- **Authors**: The Android Open Source Project (AOSP) contributors.
+- **License**: **Apache License 2.0 (`Apache-2.0`)** — https://www.apache.org/licenses/LICENSE-2.0
+- **Usage in Navi IME**: Top-15,000 frequency-ranked English vocabulary subset (`Data/sources/english/en_us_freq.tsv`) powering lightweight conflict-safe English word recognition (`english` table in `navi.sqlite`).
 
 ---
 

@@ -76,6 +76,10 @@ open class NaviInputViewController: UIInputViewController {
         }
         keyboardModel.onDismissKeyboard = { [weak self] in self?.dismissKeyboard() }
         keyboardModel.onOpenSettings = { [weak self] in self?.openContainerAppSettings() }
+        keyboardModel.onAttachVoiceWebView = { [weak self] wv in
+            guard let self else { return }
+            self.keyboardModel.voiceWebEngine.attachWebViewIfUnparented(into: self.view)
+        }
         keyboardModel.onPreferredHeightChange = { [weak self] height in
             guard let self, let constraint = self.heightConstraint, abs(constraint.constant - height) > 0.01 else { return }
             constraint.constant = height
@@ -124,11 +128,12 @@ open class NaviInputViewController: UIInputViewController {
         ClipboardHistoryStore.shared.startMonitoring()
         // 每次鍵盤出現時重新讀取 App Group 設定，讓 App 內的修改即時生效（排入引擎佇列套用，主線程不爭用引擎鎖）
         var options = EngineOptions.load()
-        options.isMandarinReverseLookup = keyboardModel.isMandarinReverseLookup
+        options.isMandarinMode = keyboardModel.isMandarinMode
         session.updateEngineOptions { $0 = options }
         session.reloadEngineMemoryIfNeeded()
         keyboardModel.script = options.script
         keyboardModel.reloadPreferences()
+        keyboardModel.hasHostFullAccess = hasFullAccess
         let initialWidth = view.bounds.width > 0 ? view.bounds.width : (view.window?.bounds.width ?? 0)
         syncLayoutClass(for: initialWidth)
         let defaults = NaviSettingsStore.defaults
@@ -144,6 +149,9 @@ open class NaviInputViewController: UIInputViewController {
         HapticKeyFeedback.shared.reloadSettings()
         HapticKeyFeedback.shared.prepare()
         syncReturnKeyType()
+        #if canImport(WebKit)
+        keyboardModel.attachVoiceCaptureIfPermitted(into: view)
+        #endif
     }
 
     open override func viewDidAppear(_ animated: Bool) {
@@ -151,6 +159,9 @@ open class NaviInputViewController: UIInputViewController {
         isHostConnected = true
         keyboardModel.showsNextKeyboardKey = needsInputModeSwitchKey
         disableSystemGestureTouchDelayIfNeeded()
+        #if canImport(WebKit)
+        keyboardModel.attachVoiceCaptureIfPermitted(into: view)
+        #endif
     }
 
     open override func viewDidLayoutSubviews() {
@@ -180,7 +191,7 @@ open class NaviInputViewController: UIInputViewController {
     open override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         isHostConnected = false
-        keyboardModel.clearAllKeyPressStates()
+        keyboardModel.handleKeyboardWillDisappear()
         ClipboardHistoryStore.shared.stopMonitoring()
         // 打字記憶平時延遲存檔；鍵盤收起時排入背景存檔佇列立即寫入，不阻塞主線程收起動畫
         (session.engine as? NaviLexiconEngine)?.memory.flushAsync()
@@ -190,7 +201,10 @@ open class NaviInputViewController: UIInputViewController {
 
     open override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
-        session.trimEngineMemory()
+        keyboardModel.trimVoiceEngineMemoryIfLoaded()
+        if !session.isComposing && keyboardModel.voiceBigBangState.phase == .idle {
+            session.trimEngineMemory()
+        }
     }
 
     open override func viewWillLayoutSubviews() {
@@ -234,7 +248,7 @@ open class NaviInputViewController: UIInputViewController {
 
     open override func textDidChange(_ textInput: (any UITextInput)?) {
         super.textDidChange(textInput)
-        if session.isComposing {
+        if session.isComposing && session.overrideOutput == nil {
             let now = ProcessInfo.processInfo.systemUptime
             let proxy = textDocumentProxy
             let isProxyCompletelyEmpty = !proxy.hasText
@@ -246,7 +260,7 @@ open class NaviInputViewController: UIInputViewController {
                 keyboardModel.clearAllKeyPressStates()
             }
         }
-        if !session.isComposing {
+        if !session.isComposing && session.overrideOutput == nil {
             ClipboardHistoryStore.shared.notifyHostInteraction()
         }
         syncReturnKeyType()
@@ -336,11 +350,16 @@ final class ProxyTextOutput: TextOutput {
     var supportsMarkedText: Bool { true }
 
     func setMarkedText(_ text: String) {
+        setMarkedText(text, selectedUTF16Offset: nil)
+    }
+
+    func setMarkedText(_ text: String, selectedUTF16Offset: Int?) {
         recordMutation()
         performOrDefer { [weak self] in
             self?.recordMutation()
-            // 光標放在暫定文字末尾
-            self?.controller?.textDocumentProxy.setMarkedText(text, selectedRange: NSRange(location: (text as NSString).length, length: 0))
+            let maxLen = (text as NSString).length
+            let loc = min(max(selectedUTF16Offset ?? maxLen, 0), maxLen)
+            self?.controller?.textDocumentProxy.setMarkedText(text, selectedRange: NSRange(location: loc, length: 0))
         }
     }
 
@@ -408,6 +427,30 @@ final class ProxyTextOutput: TextOutput {
     func adjustCursor(by offset: Int) {
         guard offset != 0 else { return }
         controller?.textDocumentProxy.adjustTextPosition(byCharacterOffset: offset)
+    }
+
+    @discardableResult
+    func replaceTrailingText(expectedSuffix: String, with replacement: String) -> Bool {
+        guard !expectedSuffix.isEmpty, let proxy = controller?.textDocumentProxy else { return false }
+        // 校驗宿主游標前的可見尾端是否仍與剛上屏的語音句尾一致
+        if let before = proxy.documentContextBeforeInput, !before.isEmpty {
+            let checkLen = min(before.count, expectedSuffix.count)
+            if checkLen > 0, before.suffix(checkLen) != expectedSuffix.suffix(checkLen) {
+                return false
+            }
+        }
+        recordMutation()
+        performOrDefer { [weak self] in
+            guard let self, let p = self.controller?.textDocumentProxy else { return }
+            self.recordMutation()
+            for _ in 0..<expectedSuffix.count {
+                p.deleteBackward()
+            }
+            if !replacement.isEmpty {
+                p.insertText(replacement)
+            }
+        }
+        return true
     }
 }
 #endif

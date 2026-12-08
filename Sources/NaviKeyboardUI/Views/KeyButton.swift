@@ -1,5 +1,8 @@
 import NaviCore
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// 單個按鍵視覺視圖（仿 iOS 26/27 原生系統鍵盤：連續圓角 8.5pt、45pt 鍵高、統一鍵帽底色、藍色動作回車鍵）。
 /// - iOS 觸控由外層單一原生 `KeyboardTouchSurface` 統一接管；此視圖純粹負責無狀態渲染與 VoiceOver 無障礙導航。
@@ -95,7 +98,7 @@ struct KeyButton: View {
                 ? NaviI18n.text("選拼音", script: model.uiScript)
                 : "。"
         case .t9EnglishMode: "ABC"
-        case .exitEnglishMode: NaviI18n.text("上海閑話", script: model.uiScript)
+        case .exitEnglishMode: NaviI18n.text(model.isMandarinMode ? "普通話" : "上海閑話", script: model.uiScript)
         case .emojiKeyboard: NaviI18n.text("表情", script: model.uiScript)
         case .tallReturnBottom: ""
         case .kaomoji: "顏文字"
@@ -198,6 +201,7 @@ private struct KeyCapBackground: View {
                     .padding(.top, pressed ? 0.9 : 0)
                     .padding(.bottom, pressed ? 0 : 1.0)
             }
+
         }
     }
 
@@ -214,7 +218,6 @@ private struct KeyLabelView: View {
     var isFlickingDown: Bool = false
 
     @Environment(\.naviKeyboardTheme) private var theme
-    @Environment(\.colorScheme) private var colorScheme
 
     private var isProminentReturnKey: Bool {
         spec.action == .returnKey && model.isReturnKeyProminent
@@ -321,15 +324,11 @@ private struct KeyLabelView: View {
                 Text("ABC")
                     .font(.system(size: 16.5, weight: .regular))
             case .exitEnglishMode:
-                Text(model.script == .traditional ? "滬" : "沪")
+                Text(model.isMandarinMode ? "普" : (model.script == .traditional ? "滬" : "沪"))
                     .font(theme.functionFont)
             case .emojiKeyboard:
                 let emojiIconSize: CGFloat = theme.layoutClass == .padLandscape ? 23.0 : (theme.layoutClass == .padPortrait ? 21.5 : 20.0)
-                Image(colorScheme == .dark ? "EmojiKeyDark" : "EmojiKeyLight", bundle: .module)
-                    .renderingMode(.template)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .frame(width: emojiIconSize, height: emojiIconSize)
+                AdaptiveEmojiKeySymbol(size: emojiIconSize)
             case .tallReturnBottom:
                 EmptyView()
             case .kaomoji:
@@ -349,16 +348,28 @@ private struct KeyLabelView: View {
                 Image(systemName: "delete.left")
                     .font(theme.symbolFont)
             case .space:
-                if model.usesT9Grid && model.session.isComposing {
-                    Text(model.spaceTitle)
-                        .font(.system(size: 16.5, weight: .regular))
-                } else {
-                    Color.clear.overlay(alignment: .bottomTrailing) {
-                        Text(model.isEnglish ? "ABC" : model.script == .traditional ? "滬" : "沪")
-                            .font(.system(size: 15))
-                            .foregroundStyle(Color.primary.opacity(0.24))
-                            .padding(.trailing, 10)
-                            .padding(.bottom, 5)
+                ZStack {
+                    if model.usesT9Grid && model.session.isComposing {
+                        Text(model.spaceTitle)
+                            .font(.system(size: 16.5, weight: .regular))
+                    } else {
+                        Color.clear.overlay(alignment: .bottomTrailing) {
+                            Text(model.spaceModeBadgeText)
+                                .font(.system(size: 15))
+                                .foregroundStyle(Color.primary.opacity(0.24))
+                                .padding(.trailing, 10)
+                                .padding(.bottom, 5)
+                                .opacity(model.usesT9Grid && model.spaceModeFlashText != nil ? 0 : 1)
+                        }
+                    }
+                    if !(model.usesT9Grid && model.session.isComposing) {
+                        SpaceModeFlashOverlay(
+                            text: model.spaceModeFlashText,
+                            opacity: model.spaceModeFlashOpacity,
+                            token: model.spaceModeFlashToken,
+                            textColor: theme.characterTextColor
+                        )
+                        .allowsHitTesting(false)
                     }
                 }
             case .returnKey:
@@ -398,6 +409,141 @@ private struct KeyLabelView: View {
     }
 }
 
+/// 空白鍵中央模式切換閃現文字（以原生 UIKit `UILabel` 淡出，不受外層 SwiftUI `.transaction { $0.animation = nil }` 抹除，且完全不攔截觸控）。
+private struct SpaceModeFlashOverlay: View {
+    let text: String?
+    let opacity: Double
+    let token: Int
+    let textColor: Color?
+
+    var body: some View {
+        #if canImport(UIKit)
+        NativeSpaceModeFlashLabel(text: text, opacity: opacity, token: token, textColor: textColor)
+            .allowsHitTesting(false)
+        #else
+        if let text, opacity > 0 {
+            Text(text)
+                .font(.system(size: 16, weight: .regular))
+                .foregroundStyle((textColor ?? .primary).opacity(0.72))
+                .opacity(opacity)
+                .allowsHitTesting(false)
+        }
+        #endif
+    }
+}
+
+#if canImport(UIKit)
+private struct NativeSpaceModeFlashLabel: UIViewRepresentable {
+    let text: String?
+    let opacity: Double
+    let token: Int
+    let textColor: Color?
+
+    func makeUIView(context: Context) -> SpaceModeFlashContainerView {
+        SpaceModeFlashContainerView()
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: SpaceModeFlashContainerView, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? 120, height: proposal.height ?? 42)
+    }
+
+    func updateUIView(_ view: SpaceModeFlashContainerView, context: Context) {
+        let resolvedColor = (textColor.map { UIColor($0) } ?? .label).withAlphaComponent(0.72)
+        view.update(text: text, opacity: opacity, token: token, textColor: resolvedColor)
+    }
+}
+
+/// 填滿空白鍵鍵帽並直接透過 Core Animation `CABasicAnimation` 執行淡出的容器視圖：
+/// - 絕不依賴 `UIView.animate`（外層 `KeyLabelView`／`KeyboardKeysView` 設有 `.transaction { $0.animation = nil }`，
+///   在無隱式動畫的更新週期內 `UIView.animate` 會忽略 `delay` 與 `duration` 並於第 0 幀同步將 `alpha` 歸零）；
+/// - 即使切換模式同時改變 `showsToneKey` 導致空白鍵列下標搬移並重建視圖，在 `opacity > 0` 停留期內亦保證 100% 恆亮顯示。
+@MainActor
+private final class SpaceModeFlashContainerView: UIView {
+    private static let fadeAnimationKey = "navi.spaceModeFlash.fade"
+
+    private let label = UILabel()
+    private var displayedToken: Int = 0
+    private var isFadingOut: Bool = false
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        backgroundColor = .clear
+
+        label.isUserInteractionEnabled = false
+        label.textAlignment = .center
+        label.font = .systemFont(ofSize: 16, weight: .regular)
+        label.adjustsFontSizeToFitWidth = true
+        label.minimumScaleFactor = 0.72
+        label.isHidden = true
+        label.layer.opacity = 0
+        addSubview(label)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        label.frame = bounds.insetBy(dx: 8, dy: 0)
+    }
+
+    func update(text: String?, opacity: Double, token: Int, textColor: UIColor) {
+        label.textColor = textColor
+
+        guard let text, !text.isEmpty else {
+            label.layer.removeAnimation(forKey: Self.fadeAnimationKey)
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            label.layer.opacity = 0
+            label.isHidden = true
+            label.text = nil
+            CATransaction.commit()
+            displayedToken = token
+            isFadingOut = false
+            return
+        }
+
+        if opacity > 0 {
+            label.layer.removeAnimation(forKey: Self.fadeAnimationKey)
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            if label.text != text {
+                label.text = text
+            }
+            label.isHidden = false
+            label.layer.opacity = Float(opacity)
+            CATransaction.commit()
+            displayedToken = token
+            isFadingOut = false
+            return
+        }
+
+        // opacity <= 0 且 text 仍存在：700ms 停留期結束，啟動獨立於 SwiftUI Transaction 的 Core Animation 淡出
+        if !isFadingOut, !label.isHidden {
+            isFadingOut = true
+            let startOpacity = label.layer.presentation()?.opacity ?? label.layer.opacity
+            label.layer.removeAnimation(forKey: Self.fadeAnimationKey)
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            label.layer.opacity = 0
+            CATransaction.commit()
+
+            if startOpacity > 0.01 {
+                let fade = CABasicAnimation(keyPath: "opacity")
+                fade.fromValue = startOpacity
+                fade.toValue = Float(0)
+                fade.duration = 0.32
+                fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                label.layer.add(fade, forKey: Self.fadeAnimationKey)
+            }
+        }
+    }
+}
+#endif
+
 /// 僅在緊湊模式開啟放大氣泡且該字符鍵處於按壓狀態時顯示（iPad 全寬鍵盤不彈放大氣泡）。
 private struct KeyCalloutOverlay: View {
     let character: String
@@ -410,6 +556,20 @@ private struct KeyCalloutOverlay: View {
             KeyCallout(text: model.displayText(for: character), keyWidth: keyWidth)
                 .allowsHitTesting(false)
         }
+    }
+}
+
+/// 隨鍵盤淺／深色模式自適應切換原生線框款（`EmojiKeyLight`）與反白實心款（`EmojiKeyDark`）的 Emoji 按鍵圖標。
+private struct AdaptiveEmojiKeySymbol: View {
+    let size: CGFloat
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        Image(colorScheme == .dark ? "EmojiKeyDark" : "EmojiKeyLight", bundle: .module)
+            .renderingMode(.template)
+            .resizable()
+            .aspectRatio(contentMode: .fit)
+            .frame(width: size, height: size)
     }
 }
 

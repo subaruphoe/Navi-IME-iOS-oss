@@ -419,4 +419,84 @@ struct InlinePreeditTests {
         model.pressEnded(tokA, action: .character("a"))
         #expect(output.text == " a")
     }
+
+    @Test func inlineComposingCursorMovesQueriesPrefixEditsAtCursorAndJumpsToEndOnSelect() throws {
+        let output = BufferTextOutput(text: "前")
+        let session = InputSession(output: output)
+        let model = KeyboardViewModel(session: session)
+        model.feedback = SilentKeyFeedback()
+
+        for c in "nonhau" { session.type(String(c)) }
+        #expect(session.rawInput == "nonhau")
+        #expect(session.composingCursorIndex == nil)
+        #expect(output.markedText == "nonhau")
+        #expect(output.markedCursorOffset == 6)
+
+        // 1. 按住空白鍵移動游標到 "non|hau" (index 3)：候選切為前綴 "non"，放開不提前上屏
+        #expect(model.beginSpacePress() == false)
+        model.moveCursor(by: -3)
+        #expect(model.isTrackpadMode)
+        #expect(session.composingCursorIndex == 3)
+        #expect(session.candidates.first?.text == "儂")
+        #expect(session.candidates.first?.matchedInput == "non")
+        #expect(output.markedText == "non hau")
+        #expect(output.markedCursorOffset == 3)
+        model.endSpacePress()
+        #expect(!model.isTrackpadMode)
+        #expect(session.isComposing)
+        #expect(output.text == "前")
+
+        // 2. 向左滑過開頭 0（且無已選分段）：鉗制在 0，不觸動已上屏文字「前」
+        #expect(session.canMoveComposingCursor(by: -1))
+        session.moveCursor(by: -4)
+        #expect(session.composingCursorIndex == 0)
+        #expect(!session.canMoveComposingCursor(by: -1))
+        #expect(session.candidates.isEmpty)
+        #expect(output.markedCursorOffset == 0)
+        session.deleteBackward()
+        #expect(output.text == "前")
+        #expect(session.rawInput == "nonhau")
+
+        // 3. 向右移到 "no|nhau" (index 2)，插入字元再退格，驗證游標與原碼即時跟隨
+        session.moveCursor(by: 2)
+        #expect(session.composingCursorIndex == 2)
+        session.type("n")
+        #expect(session.rawInput == "nonnhau")
+        #expect(session.composingCursorIndex == 3)
+        session.deleteBackward()
+        #expect(session.rawInput == "nonhau")
+        #expect(session.composingCursorIndex == 2)
+
+        // 4. 移至 index 3 選取前綴詞「儂」：游標自動跳回剩餘拼音 "hau" 末尾 (nil)
+        session.moveCursor(by: 1)
+        #expect(session.composingCursorIndex == 3)
+        let non = try #require(session.candidates.first { $0.text == "儂" && $0.matchedInput == "non" })
+        session.select(non)
+        #expect(session.selectedSegments.map(\.text) == ["儂"])
+        #expect(session.rawInput == "hau")
+        #expect(session.composingCursorIndex == nil)
+        #expect(output.markedText == "儂hau")
+        #expect(output.markedCursorOffset == 4)
+
+        // 5. 從 "儂hau" 末尾左移跨越邊界還原「儂」回 "nonhau"（游標落於 index 3）
+        session.moveCursor(by: -1)
+        #expect(session.composingCursorIndex == 2)
+        session.moveCursor(by: -2)
+        #expect(session.composingCursorIndex == 0)
+        #expect(session.canMoveComposingCursor(by: -1))
+        session.moveCursor(by: -1)
+        #expect(session.selectedSegments.isEmpty)
+        #expect(session.rawInput == "nonhau")
+        #expect(session.composingCursorIndex == 3)
+
+        // 6. 移回末尾並抬起空白鍵上屏 "儂好"
+        session.moveCursor(by: 3)
+        #expect(session.composingCursorIndex == nil)
+        #expect(model.beginSpacePress() == false)
+        model.endSpacePress()
+        #expect(!session.isComposing)
+        #expect(output.markedText.isEmpty)
+        #expect(output.markedCursorOffset == nil)
+        #expect(output.text == "前儂好")
+    }
 }

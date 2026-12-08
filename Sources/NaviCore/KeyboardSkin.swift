@@ -20,8 +20,8 @@ public enum KeyboardSkinID: String, CaseIterable, Identifiable, Sendable {
 
     public var subtitle: String {
         switch self {
-        case .system: "跟牢 iOS Liquid Glass，乾淨清爽"
-        case .tanakh: "素雅古卷羊皮紙，配書卷襯線搭朱砂印章"
+        case .system: "跟牢 iOS Liquid Glass，乾淨清爽。"
+        case .tanakh: "素雅古卷羊皮紙，配書卷襯線搭朱砂印章。"
         }
     }
 

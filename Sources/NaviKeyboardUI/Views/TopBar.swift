@@ -18,21 +18,48 @@ struct TopBar: View {
         model.showsKaomoji || (!model.isEnglish && (session.isComposing || (!session.candidates.isEmpty && model.activePanel == nil)))
     }
 
+    private var voiceTopStatusText: String? {
+        if model.voiceBigBangState.showsTopStatusCapsule {
+            return model.voiceBigBangState.statusText
+        }
+        return nil
+    }
+
+    private var showsVoiceStatusBar: Bool {
+        voiceTopStatusText != nil
+    }
+
+    private var showsVoiceMirrorBar: Bool {
+        !showsVoiceStatusBar && !showsCandidateBar && model.activePanel == nil && model.voiceMirrorSession != nil
+    }
+
     var body: some View {
         ZStack {
             toolbarContent
-                .opacity(showsCandidateBar ? 0 : 1)
-                .allowsHitTesting(!showsCandidateBar)
-                .accessibilityHidden(showsCandidateBar)
+                .opacity((showsVoiceStatusBar || showsCandidateBar || showsVoiceMirrorBar) ? 0 : 1)
+                .allowsHitTesting(!showsVoiceStatusBar && !showsCandidateBar && !showsVoiceMirrorBar)
+                .accessibilityHidden(showsVoiceStatusBar || showsCandidateBar || showsVoiceMirrorBar)
 
             candidateBar
-                .opacity(showsCandidateBar ? 1 : 0)
-                .allowsHitTesting(showsCandidateBar)
-                .accessibilityHidden(!showsCandidateBar)
+                .opacity((!showsVoiceStatusBar && showsCandidateBar) ? 1 : 0)
+                .allowsHitTesting(!showsVoiceStatusBar && showsCandidateBar)
+                .accessibilityHidden(showsVoiceStatusBar || !showsCandidateBar)
+
+            if let mirror = model.voiceMirrorSession, showsVoiceMirrorBar {
+                VoiceMirrorTopBarContent(model: model, mirror: mirror)
+            }
         }
         .transaction { $0.animation = nil }
         .padding(.horizontal, theme.horizontalPadding)
         .frame(height: theme.topBarHeight)
+        .overlay {
+            if let statusLabel = voiceTopStatusText {
+                VoiceIntelligenceSweepCapsule(text: statusLabel)
+                    .padding(.horizontal, 8)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            }
+        }
+        .animation(.easeOut(duration: 0.18), value: showsVoiceStatusBar)
     }
 
     // MARK: - Composing & Post-Commit Predictions
@@ -119,6 +146,14 @@ struct TopBar: View {
             ) {
                 model.togglePanel(.dictionary)
             }
+            ToolbarIcon(
+                systemImage: "square.on.square.intersection.dashed",
+                label: NaviI18n.text("普通話切換", script: model.uiScript),
+                isActive: model.isMandarinMode,
+                badgeText: "beta"
+            ) {
+                model.toggleMandarinMode()
+            }
             Spacer(minLength: 0)
             ToolbarIcon(systemImage: "arrow.down.circle", label: NaviI18n.text("收起鍵盤", script: model.uiScript)) {
                 model.feedback.uiTap()
@@ -158,12 +193,14 @@ struct CandidateStrip: View {
     @Environment(\.naviKeyboardTheme) private var theme
 
     var body: some View {
-        let showsMandarinBadge = !model.isMandarinReverseLookup
+        let showsMandarinBadge = !model.isMandarinMode
+        let showsWuReading = model.showWuReadingInMandarin
         #if canImport(UIKit)
         NativeCandidateStripView(
             candidates: model.displayedCandidates,
             highlightsPrimary: highlightsPrimary,
             showsMandarinBadge: showsMandarinBadge,
+            showsWuReading: showsWuReading,
             isPanelExpanded: model.isCandidatePanelExpanded,
             skinID: theme.skinID,
             onSelect: { candidate in model.select(candidate) },
@@ -188,7 +225,8 @@ struct CandidateStrip: View {
                             CandidateChip(
                                 candidate: candidate,
                                 isPrimary: candidate.id == primaryID,
-                                showsMandarinBadge: showsMandarinBadge
+                                showsMandarinBadge: showsMandarinBadge,
+                                showsWuReading: showsWuReading
                             )
                         }
                         .buttonStyle(.plain)
@@ -222,13 +260,31 @@ struct CandidateStrip: View {
 enum CandidateMetrics {
     #if canImport(UIKit)
     static let textFont = UIFont.systemFont(ofSize: 21, weight: .regular)
+    static let stripStackedTextFont = UIFont.systemFont(ofSize: 17.5, weight: .regular)
+    static let panelStackedTextFont = UIFont.systemFont(ofSize: 18.5, weight: .regular)
     static let badgeFont = UIFont.systemFont(ofSize: 11, weight: .regular)
+    static let wuReadingFont: UIFont = {
+        let base = UIFont.systemFont(ofSize: 10.5, weight: .regular)
+        if let desc = base.fontDescriptor.withDesign(.default)?.withSymbolicTraits(.traitCondensed) {
+            return UIFont(descriptor: desc, size: 10.5)
+        }
+        return base
+    }()
     #elseif canImport(AppKit)
     static let textFont = NSFont.systemFont(ofSize: 21, weight: .regular)
+    static let stripStackedTextFont = NSFont.systemFont(ofSize: 17.5, weight: .regular)
+    static let panelStackedTextFont = NSFont.systemFont(ofSize: 18.5, weight: .regular)
     static let badgeFont = NSFont.systemFont(ofSize: 11, weight: .regular)
+    static let wuReadingFont = NSFont.systemFont(ofSize: 10.5, weight: .regular)
     #endif
 
+    static let maxStripWuReadingWidth: CGFloat = 112
+    static let maxPanelWuReadingWidth: CGFloat = 104
+
     private static var cache: [String: CGFloat] = [:]
+    private static var stackedStripCache: [String: CGFloat] = [:]
+    private static var stackedPanelCache: [String: CGFloat] = [:]
+    private static var wuReadingCache: [String: CGFloat] = [:]
 
     static func textWidth(_ text: String) -> CGFloat {
         if let cached = cache[text] { return cached }
@@ -242,6 +298,61 @@ enum CandidateMetrics {
         return width
     }
 
+    static func stripStackedTextWidth(_ text: String) -> CGFloat {
+        if let cached = stackedStripCache[text] { return cached }
+        #if canImport(UIKit) || canImport(AppKit)
+        let width = ceil((text as NSString).size(withAttributes: [.font: stripStackedTextFont]).width)
+        #else
+        let width = CGFloat(text.count) * 17.5
+        #endif
+        if stackedStripCache.count > 4000 { stackedStripCache.removeAll(keepingCapacity: true) }
+        stackedStripCache[text] = width
+        return width
+    }
+
+    static func panelStackedTextWidth(_ text: String) -> CGFloat {
+        if let cached = stackedPanelCache[text] { return cached }
+        #if canImport(UIKit) || canImport(AppKit)
+        let width = ceil((text as NSString).size(withAttributes: [.font: panelStackedTextFont]).width)
+        #else
+        let width = CGFloat(text.count) * 18.5
+        #endif
+        if stackedPanelCache.count > 4000 { stackedPanelCache.removeAll(keepingCapacity: true) }
+        stackedPanelCache[text] = width
+        return width
+    }
+
+    static func wuReadingWidth(_ wuReading: String) -> CGFloat {
+        guard !wuReading.isEmpty else { return 0 }
+        if let cached = wuReadingCache[wuReading] { return cached }
+        #if canImport(UIKit) || canImport(AppKit)
+        let width = ceil((wuReading as NSString).size(withAttributes: [.font: wuReadingFont]).width)
+        #else
+        let width = CGFloat(wuReading.count) * 6.0
+        #endif
+        if wuReadingCache.count > 4000 { wuReadingCache.removeAll(keepingCapacity: true) }
+        wuReadingCache[wuReading] = width
+        return width
+    }
+
+    /// 僅對非 Emoji 的 `.mandarin` 候選顯示上海話讀音標註；`.english` 與 Emoji 嚴格抑制。
+    static func displayWuReading(for candidate: Candidate, showsWuReading: Bool) -> String? {
+        guard showsWuReading,
+              candidate.kind == .mandarin,
+              !candidate.isEmoji,
+              let wu = candidate.wuReading,
+              !wu.isEmpty else {
+            return nil
+        }
+        return wu
+    }
+
+    /// 是否採雙行排版：普通話模式一律雙行；上海話模式僅「普」混打候選帶滬音時雙行（其餘滬語候選維持單行）。
+    static func isStacked(_ candidate: Candidate, showsMandarinBadge: Bool, showsWuReading: Bool) -> Bool {
+        guard showsWuReading else { return false }
+        return !showsMandarinBadge || displayWuReading(for: candidate, showsWuReading: true) != nil
+    }
+
     static let badgeWidth: CGFloat = {
         #if canImport(UIKit) || canImport(AppKit)
         ceil(("普" as NSString).size(withAttributes: [.font: badgeFont]).width)
@@ -250,8 +361,13 @@ enum CandidateMetrics {
         #endif
     }()
 
-    /// 候選列 chip 寬度：左右各 11pt 內距；普通話混打候選後附 4pt 間距 +「普」小字。
-    static func stripChipWidth(_ candidate: Candidate, showsMandarinBadge: Bool = true) -> CGFloat {
+    /// 候選列 chip 寬度：左右各 11pt 內距；普通話混打候選後附 4pt 間距 +「普」小字；普通話模式附滬音時改為雙行緊湊排版寬度。
+    static func stripChipWidth(_ candidate: Candidate, showsMandarinBadge: Bool = true, showsWuReading: Bool = false) -> CGFloat {
+        if let wu = displayWuReading(for: candidate, showsWuReading: showsWuReading) {
+            let textW = stripStackedTextWidth(candidate.text) + (showsMandarinBadge ? 3 + badgeWidth : 0)
+            let wuW = min(wuReadingWidth(wu), maxStripWuReadingWidth)
+            return ceil(11 + max(textW, wuW) + 11)
+        }
         let text = textWidth(candidate.text)
         if showsMandarinBadge, candidate.kind == .mandarin {
             return ceil(11 + text + 4 + badgeWidth + 11)
@@ -259,8 +375,13 @@ enum CandidateMetrics {
         return ceil(11 + text + 11)
     }
 
-    /// 展開面板格子的理想寬度：左右各 10pt 內距；普通話混打候選後附 3pt 間距 +「普」小字。
-    static func panelCellWidth(_ candidate: Candidate, showsMandarinBadge: Bool = true) -> CGFloat {
+    /// 展開面板格子的理想寬度：左右各 10pt 內距；普通話混打候選後附 3pt 間距 +「普」小字；普通話模式附滬音時採雙行置中排版寬度。
+    static func panelCellWidth(_ candidate: Candidate, showsMandarinBadge: Bool = true, showsWuReading: Bool = false) -> CGFloat {
+        if let wu = displayWuReading(for: candidate, showsWuReading: showsWuReading) {
+            let textW = panelStackedTextWidth(candidate.text) + (showsMandarinBadge ? 3 + badgeWidth : 0)
+            let wuW = min(wuReadingWidth(wu), maxPanelWuReadingWidth)
+            return ceil(10 + max(textW, wuW) + 10)
+        }
         let text = textWidth(candidate.text)
         if showsMandarinBadge, candidate.kind == .mandarin {
             return ceil(10 + text + 3 + badgeWidth + 10)
@@ -274,6 +395,7 @@ private struct NativeCandidateStripView: UIViewRepresentable {
     let candidates: [Candidate]
     let highlightsPrimary: Bool
     let showsMandarinBadge: Bool
+    let showsWuReading: Bool
     let isPanelExpanded: Bool
     let skinID: KeyboardSkinID
     let onSelect: (Candidate) -> Void
@@ -298,7 +420,8 @@ private struct NativeCandidateStripView: UIViewRepresentable {
         scrollView.update(
             candidates: candidates,
             highlightsPrimary: highlightsPrimary,
-            showsMandarinBadge: showsMandarinBadge
+            showsMandarinBadge: showsMandarinBadge,
+            showsWuReading: showsWuReading
         )
         scrollView.setPanelExpanded(isPanelExpanded)
     }
@@ -318,8 +441,10 @@ private final class CandidateStripScrollView: UIScrollView, UIScrollViewDelegate
 
     private var candidates: [Candidate] = []
     private var candidateIDs: [String] = []
+    private var candidateWuReadings: [String?] = []
     private var highlightsPrimary = true
     private var showsMandarinBadge = true
+    private var showsWuReading = false
     private var skinID: KeyboardSkinID = .system
     private var queryKey = ""
     /// 已排版部分的 chip 座標（按 x 遞增）。
@@ -327,7 +452,7 @@ private final class CandidateStripScrollView: UIScrollView, UIScrollViewDelegate
     private var visibleChips: [Int: CandidateChipUIView] = [:]
     private var reusePool: [CandidateChipUIView] = []
     /// 用戶正在滑動時暫存的新資料，停下後套用。
-    private var pending: (candidates: [Candidate], highlightsPrimary: Bool, showsMandarinBadge: Bool)?
+    private var pending: (candidates: [Candidate], highlightsPrimary: Bool, showsMandarinBadge: Bool, showsWuReading: Bool)?
     private var isPanelExpanded = false
     private var lastReportedVisibleIDs: [String]?
     private weak var highlightedChip: CandidateChipUIView?
@@ -387,6 +512,7 @@ private final class CandidateStripScrollView: UIScrollView, UIScrollViewDelegate
                     pending.candidates,
                     highlightsPrimary: pending.highlightsPrimary,
                     showsMandarinBadge: pending.showsMandarinBadge,
+                    showsWuReading: pending.showsWuReading,
                     resetOffset: true
                 )
             } else if contentOffset.x != 0 {
@@ -411,10 +537,16 @@ private final class CandidateStripScrollView: UIScrollView, UIScrollViewDelegate
     func update(
         candidates newCandidates: [Candidate],
         highlightsPrimary newHighlights: Bool,
-        showsMandarinBadge newShowsBadge: Bool
+        showsMandarinBadge newShowsBadge: Bool,
+        showsWuReading newShowsWuReading: Bool
     ) {
         let newIDs = newCandidates.map(\.id)
-        if newIDs == candidateIDs, newHighlights == highlightsPrimary, newShowsBadge == showsMandarinBadge {
+        let newWuReadings: [String?] = newShowsWuReading ? newCandidates.map(\.wuReading) : []
+        if newIDs == candidateIDs,
+           newHighlights == highlightsPrimary,
+           newShowsBadge == showsMandarinBadge,
+           newShowsWuReading == showsWuReading,
+           newWuReadings == candidateWuReadings {
             candidates = newCandidates
             pending = nil
             return
@@ -422,7 +554,7 @@ private final class CandidateStripScrollView: UIScrollView, UIScrollViewDelegate
         let isNewQuery = Self.queryKey(newCandidates, highlightsPrimary: newHighlights) != queryKey
         // 手指按在候選列上：任何更新都暫存。慣性滾動中：同一輸入的補充結果暫存；換了輸入（用戶已在打下一個字）則立即套用並停下滾動。
         if isTracking || isDragging || (isDecelerating && !isNewQuery) {
-            pending = (newCandidates, newHighlights, newShowsBadge)
+            pending = (newCandidates, newHighlights, newShowsBadge, newShowsWuReading)
             return
         }
         pending = nil
@@ -430,6 +562,7 @@ private final class CandidateStripScrollView: UIScrollView, UIScrollViewDelegate
             newCandidates,
             highlightsPrimary: newHighlights,
             showsMandarinBadge: newShowsBadge,
+            showsWuReading: newShowsWuReading,
             resetOffset: isNewQuery
         )
     }
@@ -447,6 +580,7 @@ private final class CandidateStripScrollView: UIScrollView, UIScrollViewDelegate
         _ newCandidates: [Candidate],
         highlightsPrimary newHighlights: Bool,
         showsMandarinBadge newShowsBadge: Bool,
+        showsWuReading newShowsWuReading: Bool,
         resetOffset: Bool
     ) {
         let signpost = NaviSignpost.signposter.beginInterval("stripUpdate")
@@ -454,8 +588,10 @@ private final class CandidateStripScrollView: UIScrollView, UIScrollViewDelegate
 
         candidates = newCandidates
         candidateIDs = newCandidates.map(\.id)
+        candidateWuReadings = newShowsWuReading ? newCandidates.map(\.wuReading) : []
         highlightsPrimary = newHighlights
         showsMandarinBadge = newShowsBadge
+        showsWuReading = newShowsWuReading
         queryKey = Self.queryKey(newCandidates, highlightsPrimary: newHighlights)
         clearHighlightedChip()
 
@@ -487,7 +623,11 @@ private final class CandidateStripScrollView: UIScrollView, UIScrollViewDelegate
         let end = min(candidates.count, frames.count + Self.pageSize)
         if frames.count < end {
             for index in frames.count..<end {
-                let width = CandidateMetrics.stripChipWidth(candidates[index], showsMandarinBadge: showsMandarinBadge)
+                let width = CandidateMetrics.stripChipWidth(
+                    candidates[index],
+                    showsMandarinBadge: showsMandarinBadge,
+                    showsWuReading: showsWuReading
+                )
                 frames.append(CGRect(x: x, y: 2, width: width, height: Self.chipHeight))
                 x += width
             }
@@ -536,6 +676,7 @@ private final class CandidateStripScrollView: UIScrollView, UIScrollViewDelegate
                 candidate: candidates[index],
                 isPrimary: highlightsPrimary && index == 0,
                 showsMandarinBadge: showsMandarinBadge,
+                showsWuReading: showsWuReading,
                 skinID: skinID,
                 width: frames[index].width
             )
@@ -586,6 +727,7 @@ private final class CandidateStripScrollView: UIScrollView, UIScrollViewDelegate
             pending.candidates,
             highlightsPrimary: pending.highlightsPrimary,
             showsMandarinBadge: pending.showsMandarinBadge,
+            showsWuReading: pending.showsWuReading,
             resetOffset: isNewQuery
         )
     }
@@ -675,8 +817,11 @@ private final class CandidateStripScrollView: UIScrollView, UIScrollViewDelegate
 private final class CandidateChipUIView: UIView {
     private let textLabel = UILabel()
     private let badgeLabel = UILabel()
+    private let wuLabel = UILabel()
     private var lastText: String?
     private var lastIsMandarin = false
+    private var lastShowsWuReading = false
+    private var lastWuReading: String?
     private var lastIsPrimary: Bool?
     private var lastSkinID: KeyboardSkinID?
     private var lastWidth: CGFloat = 0
@@ -697,6 +842,13 @@ private final class CandidateChipUIView: UIView {
         badgeLabel.textColor = .secondaryLabel
         badgeLabel.text = "普"
         addSubview(badgeLabel)
+
+        wuLabel.font = CandidateMetrics.wuReadingFont
+        wuLabel.textColor = .secondaryLabel
+        wuLabel.textAlignment = .center
+        wuLabel.lineBreakMode = .byTruncatingTail
+        wuLabel.isHidden = true
+        addSubview(wuLabel)
 
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: Self, _) in
             if let skin = self.lastSkinID {
@@ -759,6 +911,9 @@ private final class CandidateChipUIView: UIView {
 
     private func refreshAppearance(skinID: KeyboardSkinID, isPrimary: Bool) {
         let theme = NaviKeyboardTheme.theme(for: skinID)
+        let secondaryColor = theme.characterTextColor.map { UIColor($0).withAlphaComponent(0.62) } ?? .secondaryLabel
+        badgeLabel.textColor = secondaryColor
+        wuLabel.textColor = secondaryColor
         if isTouchHighlighted {
             backgroundColor = UIColor(theme.pressedKeyFill)
             layer.borderWidth = 0
@@ -786,6 +941,7 @@ private final class CandidateChipUIView: UIView {
         candidate: Candidate,
         isPrimary: Bool,
         showsMandarinBadge: Bool,
+        showsWuReading: Bool,
         skinID: KeyboardSkinID,
         width: CGFloat
     ) {
@@ -798,15 +954,64 @@ private final class CandidateChipUIView: UIView {
             lastSkinID = skinID
             refreshAppearance(skinID: skinID, isPrimary: isPrimary)
         }
+        let activeWu = CandidateMetrics.displayWuReading(for: candidate, showsWuReading: showsWuReading)
         let isMandarin = showsMandarinBadge && candidate.kind == .mandarin
-        guard lastText != candidate.text || lastIsMandarin != isMandarin || lastWidth != width else { return }
+        guard lastText != candidate.text
+            || lastIsMandarin != isMandarin
+            || lastShowsWuReading != showsWuReading
+            || lastWuReading != activeWu
+            || lastWidth != width else { return }
         lastText = candidate.text
         lastIsMandarin = isMandarin
+        lastShowsWuReading = showsWuReading
+        lastWuReading = activeWu
         lastWidth = width
 
+        textLabel.text = candidate.text
+        if CandidateMetrics.isStacked(candidate, showsMandarinBadge: showsMandarinBadge, showsWuReading: showsWuReading) {
+            let textFont = CandidateMetrics.stripStackedTextFont
+            let wuFont = CandidateMetrics.wuReadingFont
+            textLabel.font = textFont
+            textLabel.textAlignment = .center
+            let contentW = max(1, width - 22)
+            let textHeight = ceil(textFont.lineHeight)
+            let wuHeight = ceil(wuFont.lineHeight)
+            let topY = floor((36.0 - (textHeight + wuHeight)) * 0.5)
+            let badgeExtra: CGFloat = isMandarin ? 3 + CandidateMetrics.badgeWidth : 0
+            let textW = min(CandidateMetrics.stripStackedTextWidth(candidate.text), max(1, contentW - badgeExtra))
+            let originX = 11 + floor((contentW - textW - badgeExtra) / 2)
+            if isMandarin {
+                textLabel.textAlignment = .left
+                textLabel.frame = CGRect(x: originX, y: topY, width: textW, height: textHeight)
+                let badgeFont = CandidateMetrics.badgeFont
+                badgeLabel.isHidden = false
+                badgeLabel.frame = CGRect(
+                    x: textLabel.frame.maxX + 3,
+                    y: floor(topY + textFont.ascender - badgeFont.ascender),
+                    width: CandidateMetrics.badgeWidth,
+                    height: ceil(badgeFont.lineHeight)
+                )
+            } else {
+                badgeLabel.isHidden = true
+                textLabel.frame = CGRect(x: 11, y: topY, width: contentW, height: textHeight)
+            }
+            if let activeWu {
+                wuLabel.text = activeWu
+                wuLabel.isHidden = false
+                wuLabel.frame = CGRect(x: 11, y: topY + textHeight - 0.5, width: contentW, height: wuHeight)
+            } else {
+                wuLabel.isHidden = true
+                wuLabel.text = nil
+            }
+            return
+        }
+
+        wuLabel.isHidden = true
+        wuLabel.text = nil
         let textFont = CandidateMetrics.textFont
         let badgeFont = CandidateMetrics.badgeFont
-        textLabel.text = candidate.text
+        textLabel.font = textFont
+        textLabel.textAlignment = .left
         let textWidth = CandidateMetrics.textWidth(candidate.text)
         let textHeight = ceil(textFont.lineHeight)
         let textY = floor((36.0 - textHeight) * 0.5)
@@ -832,19 +1037,38 @@ struct CandidateChip: View {
     let candidate: Candidate
     let isPrimary: Bool
     var showsMandarinBadge: Bool = true
+    var showsWuReading: Bool = false
 
     @Environment(\.naviKeyboardTheme) private var theme
 
     var body: some View {
         let showsBadge = showsMandarinBadge && candidate.kind == .mandarin
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(candidate.text)
-                .font(.system(size: 21))
-                .foregroundStyle(isPrimary ? (theme.primaryCandidateTextColor ?? .primary) : (theme.characterTextColor ?? .primary))
-            if showsBadge {
-                Text("普")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+        let activeWu = CandidateMetrics.displayWuReading(for: candidate, showsWuReading: showsWuReading)
+        Group {
+            if showsWuReading {
+                VStack(spacing: 0) {
+                    Text(candidate.text)
+                        .font(.system(size: 17.5))
+                        .foregroundStyle(isPrimary ? (theme.primaryCandidateTextColor ?? .primary) : (theme.characterTextColor ?? .primary))
+                        .lineLimit(1)
+                    Text(activeWu ?? " ")
+                        .font(.system(size: 10.5).width(.condensed))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .frame(maxWidth: CandidateMetrics.maxStripWuReadingWidth)
+                        .opacity(activeWu == nil ? 0 : 1)
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(candidate.text)
+                        .font(.system(size: 21))
+                        .foregroundStyle(isPrimary ? (theme.primaryCandidateTextColor ?? .primary) : (theme.characterTextColor ?? .primary))
+                    if showsBadge {
+                        Text("普")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
         }
         .padding(.horizontal, 11)
@@ -861,7 +1085,10 @@ struct CandidateChip: View {
             }
         }
         .contentShape(.rect)
-        .accessibilityLabel(showsBadge ? "\(candidate.text)，普通話" : candidate.text)
+        .accessibilityLabel(
+            activeWu.map { "\(candidate.text)，\($0)" }
+                ?? (showsBadge ? "\(candidate.text)，普通話" : candidate.text)
+        )
     }
 }
 #endif
@@ -879,6 +1106,8 @@ struct CandidatePanel: View {
     static let rowHeight: CGFloat = 48
 
     var body: some View {
+        let showsMandarinBadge = !model.isMandarinMode
+        let showsWuReading = model.showWuReadingInMandarin
         #if canImport(UIKit)
         let all = model.displayedCandidates
         let start = CandidatePanelRows.startIndex(candidates: all, visibleIDs: model.candidateStripVisibleIDs)
@@ -887,7 +1116,8 @@ struct CandidatePanel: View {
             columns: theme.layoutClass.candidatePanelColumns,
             rowHeight: theme.layoutClass.candidatePanelRowHeight,
             horizontalPadding: theme.horizontalPadding,
-            showsMandarinBadge: !model.isMandarinReverseLookup,
+            showsMandarinBadge: showsMandarinBadge,
+            showsWuReading: showsWuReading,
             skinID: theme.skinID,
             onSelect: { candidate in model.select(candidate) },
             onLongPressUserMemory: { candidate, globalRect in
@@ -897,13 +1127,13 @@ struct CandidatePanel: View {
         .scrollEdgeEffectHidden()
         .frame(height: theme.keysAreaHeight)
         #else
-        fallbackBody
+        fallbackBody(showsWuReading: showsWuReading)
         #endif
     }
 
     #if !canImport(UIKit)
     /// 非 UIKit（macOS 測試／預覽）：與 iOS 共用 `CandidatePanelRows.frames` 的排列。
-    private var fallbackBody: some View {
+    private func fallbackBody(showsWuReading: Bool) -> some View {
         GeometryReader { proxy in
             let width = max(proxy.size.width - theme.horizontalPadding * 2, 1)
             let all = model.displayedCandidates
@@ -913,28 +1143,49 @@ struct CandidatePanel: View {
                 items,
                 columns: theme.layoutClass.candidatePanelColumns,
                 width: width,
-                rowHeight: theme.layoutClass.candidatePanelRowHeight
+                rowHeight: theme.layoutClass.candidatePanelRowHeight,
+                showsMandarinBadge: !model.isMandarinMode,
+                showsWuReading: showsWuReading
             )
 
             ScrollView {
                 ZStack(alignment: .topLeading) {
                     ForEach(items.indices, id: \.self) { index in
+                        let cand = items[index]
+                        let activeWu = CandidateMetrics.displayWuReading(for: cand, showsWuReading: showsWuReading)
                         Button {
-                            model.select(items[index])
+                            model.select(cand)
                         } label: {
-                            Text(items[index].text)
-                                .font(.system(size: 21))
-                                .foregroundStyle(theme.characterTextColor ?? .primary)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.5)
-                                .frame(width: frames[index].width, height: frames[index].height)
-                                .contentShape(.rect)
+                            Group {
+                                if showsWuReading {
+                                    VStack(spacing: 1) {
+                                        Text(cand.text)
+                                            .font(.system(size: 18.5))
+                                            .foregroundStyle(theme.characterTextColor ?? .primary)
+                                            .lineLimit(1)
+                                            .minimumScaleFactor(0.5)
+                                        Text(activeWu ?? " ")
+                                            .font(.system(size: 10.5).width(.condensed))
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                            .opacity(activeWu == nil ? 0 : 1)
+                                    }
+                                } else {
+                                    Text(cand.text)
+                                        .font(.system(size: 21))
+                                        .foregroundStyle(theme.characterTextColor ?? .primary)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.5)
+                                }
+                            }
+                            .frame(width: frames[index].width, height: frames[index].height)
+                            .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
                         .contextMenu {
-                            if items[index].isUserMemory {
+                            if cand.isUserMemory {
                                 Button(role: .destructive) {
-                                    model.session.deleteUserMemoryCandidate(items[index])
+                                    model.session.deleteUserMemoryCandidate(cand)
                                 } label: {
                                     Label(NaviI18n.text("刪脫", script: model.uiScript), systemImage: "trash")
                                 }
@@ -986,7 +1237,8 @@ enum CandidatePanelRows {
         width: CGFloat,
         rowHeight: CGFloat,
         xOffset: CGFloat = 0,
-        showsMandarinBadge: Bool = true
+        showsMandarinBadge: Bool = true,
+        showsWuReading: Bool = false
     ) {
         guard columns > 0, width > 0, state.laidOutCount < candidates.count else { return }
         let start = state.tailRowStartIndex
@@ -999,7 +1251,8 @@ enum CandidatePanelRows {
             columns: columns,
             width: width,
             rowHeight: rowHeight,
-            showsMandarinBadge: showsMandarinBadge
+            showsMandarinBadge: showsMandarinBadge,
+            showsWuReading: showsWuReading
         )
         if start < state.frames.count {
             state.frames.removeSubrange(start..<state.frames.count)
@@ -1028,7 +1281,8 @@ enum CandidatePanelRows {
         columns: Int,
         width: CGFloat,
         rowHeight: CGFloat,
-        showsMandarinBadge: Bool = true
+        showsMandarinBadge: Bool = true,
+        showsWuReading: Bool = false
     ) -> [CGRect] {
         guard columns > 0, width > 0 else { return [] }
         let colWidth = width / CGFloat(columns)
@@ -1036,7 +1290,7 @@ enum CandidatePanelRows {
         var current: [CGFloat] = []
         var used: CGFloat = 0
         for candidate in candidates {
-            let w = min(width, max(colWidth, CandidateMetrics.panelCellWidth(candidate, showsMandarinBadge: showsMandarinBadge)))
+            let w = min(width, max(colWidth, CandidateMetrics.panelCellWidth(candidate, showsMandarinBadge: showsMandarinBadge, showsWuReading: showsWuReading)))
             if !current.isEmpty, used + w > width + 0.5 {
                 rows.append(current)
                 current = []
@@ -1069,6 +1323,7 @@ private struct NativeCandidatePanelView: UIViewRepresentable {
     let rowHeight: CGFloat
     let horizontalPadding: CGFloat
     let showsMandarinBadge: Bool
+    let showsWuReading: Bool
     let skinID: KeyboardSkinID
     let onSelect: (Candidate) -> Void
     let onLongPressUserMemory: (Candidate, CGRect) -> Void
@@ -1091,6 +1346,7 @@ private struct NativeCandidatePanelView: UIViewRepresentable {
         view.rowHeight = rowHeight
         view.horizontalPadding = horizontalPadding
         view.showsMandarinBadge = showsMandarinBadge
+        view.showsWuReading = showsWuReading
         view.update(candidates: candidates)
     }
 }
@@ -1113,9 +1369,13 @@ private final class CandidatePanelScrollView: UIScrollView {
     var showsMandarinBadge: Bool = true {
         didSet { if oldValue != showsMandarinBadge { invalidateGrid() } }
     }
+    var showsWuReading: Bool = false {
+        didSet { if oldValue != showsWuReading { invalidateGrid() } }
+    }
 
     private var candidates: [Candidate] = []
     private var candidateIDs: [String] = []
+    private var candidateWuReadings: [String?] = []
     private var skinID: KeyboardSkinID = .system
     private var layoutState = CandidatePanelRows.IncrementalState()
     private var frames: [CGRect] { layoutState.frames }
@@ -1167,7 +1427,8 @@ private final class CandidatePanelScrollView: UIScrollView {
     /// 補齊到 300 條等同一輸入的更新只延長網格、不動捲動位置；換了開頭候選（新輸入）才回到頂部。
     func update(candidates newCandidates: [Candidate]) {
         let newIDs = newCandidates.map(\.id)
-        guard newIDs != candidateIDs else {
+        let newWuReadings: [String?] = showsWuReading ? newCandidates.map(\.wuReading) : []
+        guard newIDs != candidateIDs || newWuReadings != candidateWuReadings else {
             candidates = newCandidates
             return
         }
@@ -1175,9 +1436,11 @@ private final class CandidatePanelScrollView: UIScrollView {
         let isPrefixExtension = !isNewQuery
             && newIDs.count > candidateIDs.count
             && newIDs.starts(with: candidateIDs)
+            && newWuReadings.starts(with: candidateWuReadings)
 
         candidates = newCandidates
         candidateIDs = newIDs
+        candidateWuReadings = newWuReadings
         if isPrefixExtension, gridWidth > 0 {
             // 同一輸入由 120 補齊至 300：保留已排好的行，只按需往後增量補頁
             setNeedsLayout()
@@ -1214,7 +1477,8 @@ private final class CandidatePanelScrollView: UIScrollView {
             width: width,
             rowHeight: rowHeight,
             xOffset: horizontalPadding,
-            showsMandarinBadge: showsMandarinBadge
+            showsMandarinBadge: showsMandarinBadge,
+            showsWuReading: showsWuReading
         )
         contentSize = CGSize(width: bounds.width, height: frames.last?.maxY ?? 0)
     }
@@ -1270,12 +1534,12 @@ private final class CandidatePanelScrollView: UIScrollView {
             if let existing = visibleCells[index] {
                 if existing.frame != frames[index] {
                     existing.frame = frames[index]
-                    existing.configure(candidate: candidates[index], showsMandarinBadge: showsMandarinBadge, skinID: skinID)
                 }
+                existing.configure(candidate: candidates[index], showsMandarinBadge: showsMandarinBadge, showsWuReading: showsWuReading, skinID: skinID)
             } else {
                 let cell = reusePool.popLast() ?? makeCell()
                 cell.frame = frames[index]
-                cell.configure(candidate: candidates[index], showsMandarinBadge: showsMandarinBadge, skinID: skinID)
+                cell.configure(candidate: candidates[index], showsMandarinBadge: showsMandarinBadge, showsWuReading: showsWuReading, skinID: skinID)
                 cell.isHidden = false
                 visibleCells[index] = cell
             }
@@ -1370,8 +1634,11 @@ private final class CandidatePanelCellUIView: UIView {
 
     private let textLabel = UILabel()
     private let badgeLabel = UILabel()
+    private let wuLabel = UILabel()
     private var lastText: String?
     private var lastIsMandarin = false
+    private var lastShowsWuReading = false
+    private var lastWuReading: String?
     private var lastSize: CGSize = .zero
     private var lastSkinID: KeyboardSkinID?
     private var isLongPressSinking = false
@@ -1396,6 +1663,13 @@ private final class CandidatePanelCellUIView: UIView {
         badgeLabel.text = "普"
         addSubview(badgeLabel)
 
+        wuLabel.font = CandidateMetrics.wuReadingFont
+        wuLabel.textColor = .secondaryLabel
+        wuLabel.textAlignment = .center
+        wuLabel.lineBreakMode = .byTruncatingTail
+        wuLabel.isHidden = true
+        addSubview(wuLabel)
+
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: Self, _) in
             if let skin = self.lastSkinID {
                 self.applySkin(skin, force: true)
@@ -1413,6 +1687,9 @@ private final class CandidatePanelCellUIView: UIView {
         lastSkinID = skinID
         let theme = NaviKeyboardTheme.theme(for: skinID)
         textLabel.textColor = theme.characterTextColor.map { UIColor($0) } ?? .label
+        let secondaryColor = theme.characterTextColor.map { UIColor($0).withAlphaComponent(0.62) } ?? .secondaryLabel
+        badgeLabel.textColor = secondaryColor
+        wuLabel.textColor = secondaryColor
     }
 
     func setLongPressSinking(_ sinking: Bool, animated: Bool) {
@@ -1447,27 +1724,77 @@ private final class CandidatePanelCellUIView: UIView {
         }
     }
 
-    func configure(candidate: Candidate, showsMandarinBadge: Bool, skinID: KeyboardSkinID) {
+    func configure(candidate: Candidate, showsMandarinBadge: Bool, showsWuReading: Bool, skinID: KeyboardSkinID) {
         if isLongPressSinking || transform != .identity || alpha != 1.0 {
             setLongPressSinking(false, animated: false)
         }
         applySkin(skinID)
+        let activeWu = CandidateMetrics.displayWuReading(for: candidate, showsWuReading: showsWuReading)
         let isMandarin = showsMandarinBadge && candidate.kind == .mandarin
         let size = bounds.size
-        guard lastText != candidate.text || lastIsMandarin != isMandarin || lastSize != size else { return }
+        guard lastText != candidate.text
+            || lastIsMandarin != isMandarin
+            || lastShowsWuReading != showsWuReading
+            || lastWuReading != activeWu
+            || lastSize != size else { return }
         lastText = candidate.text
         lastIsMandarin = isMandarin
+        lastShowsWuReading = showsWuReading
+        lastWuReading = activeWu
         lastSize = size
-        accessibilityLabel = isMandarin ? "\(candidate.text)，普通話" : candidate.text
+        accessibilityLabel = activeWu.map { "\(candidate.text)，\($0)" }
+            ?? (isMandarin ? "\(candidate.text)，普通話" : candidate.text)
 
+        textLabel.text = candidate.text
+        if CandidateMetrics.isStacked(candidate, showsMandarinBadge: showsMandarinBadge, showsWuReading: showsWuReading) {
+            let textFont = CandidateMetrics.panelStackedTextFont
+            let wuFont = CandidateMetrics.wuReadingFont
+            textLabel.font = textFont
+            let available = max(0, size.width - 2 * Self.padding)
+            let textHeight = ceil(textFont.lineHeight)
+            let wuHeight = ceil(wuFont.lineHeight)
+            let totalHeight = textHeight + wuHeight + 1
+            let topY = floor((size.height - totalHeight) * 0.5)
+            if isMandarin {
+                let badgeExtra = 3 + CandidateMetrics.badgeWidth
+                let textW = min(CandidateMetrics.panelStackedTextWidth(candidate.text), max(1, available - badgeExtra))
+                textLabel.textAlignment = .left
+                textLabel.frame = CGRect(x: Self.padding + floor((available - textW - badgeExtra) / 2), y: topY, width: textW, height: textHeight)
+                let badgeFont = CandidateMetrics.badgeFont
+                badgeLabel.isHidden = false
+                badgeLabel.frame = CGRect(
+                    x: textLabel.frame.maxX + 3,
+                    y: floor(topY + textFont.ascender - badgeFont.ascender),
+                    width: CandidateMetrics.badgeWidth,
+                    height: ceil(badgeFont.lineHeight)
+                )
+            } else {
+                textLabel.textAlignment = .center
+                badgeLabel.isHidden = true
+                textLabel.frame = CGRect(x: Self.padding, y: topY, width: available, height: textHeight)
+            }
+            if let activeWu {
+                wuLabel.text = activeWu
+                wuLabel.isHidden = false
+                wuLabel.frame = CGRect(x: Self.padding, y: topY + textHeight + 1, width: available, height: wuHeight)
+            } else {
+                wuLabel.isHidden = true
+                wuLabel.text = nil
+            }
+            return
+        }
+
+        wuLabel.isHidden = true
+        wuLabel.text = nil
         let textFont = CandidateMetrics.textFont
+        textLabel.font = textFont
+        textLabel.textAlignment = .left
         let badgeWidth = isMandarin ? 3 + CandidateMetrics.badgeWidth : 0
         let available = max(0, size.width - 2 * Self.padding - badgeWidth)
         let textWidth = min(CandidateMetrics.textWidth(candidate.text), available)
         let textHeight = ceil(textFont.lineHeight)
         let originX = floor((size.width - textWidth - badgeWidth) / 2)
         let textY = floor((size.height - textHeight) / 2)
-        textLabel.text = candidate.text
         textLabel.frame = CGRect(x: originX, y: textY, width: textWidth, height: textHeight)
 
         badgeLabel.isHidden = !isMandarin
@@ -1523,14 +1850,16 @@ struct ToolbarIcon: View {
     var text: String?
     let label: String
     var isActive: Bool = false
+    var badgeText: String? = nil
     let action: () -> Void
 
     @Environment(\.naviKeyboardTheme) private var theme
 
-    init(systemImage: String, label: String, isActive: Bool = false, action: @escaping () -> Void) {
+    init(systemImage: String, label: String, isActive: Bool = false, badgeText: String? = nil, action: @escaping () -> Void) {
         self.systemImage = systemImage
         self.label = label
         self.isActive = isActive
+        self.badgeText = badgeText
         self.action = action
     }
 
@@ -1557,6 +1886,8 @@ struct ToolbarIcon: View {
         case "custom.book.pages.badge.magnifyingglass":
             // 字典圖標為縱向長方形，微調至 17.5pt 平衡面積
             return 17.5
+        case "square.on.square.intersection.dashed":
+            return 17.5
         case "gearshape":
             return 18.5
         case "arrow.down.circle":
@@ -1567,20 +1898,25 @@ struct ToolbarIcon: View {
         }
     }
 
-    var body: some View {
-        let inactiveStyle: AnyShapeStyle = if let tint = theme.toolbarTintColor {
-            AnyShapeStyle(tint)
-        } else {
-            AnyShapeStyle(.secondary)
-        }
-        Button(action: action) {
+    private var extraTrailingWidth: CGFloat {
+        badgeText == nil ? 0 : 13
+    }
+
+    private var totalIconWidth: CGFloat {
+        46 + extraTrailingWidth
+    }
+
+    @ViewBuilder
+    private func iconVisual(inactiveStyle: AnyShapeStyle) -> some View {
+        ZStack(alignment: .leading) {
+            Color.primary.opacity(0.001)
+            if isActive {
+                RoundedRectangle(cornerRadius: 10)
+                    .fill(theme.capsuleFill)
+                    .frame(width: 40 + extraTrailingWidth, height: 36)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
             ZStack {
-                Color.primary.opacity(0.001)
-                if isActive {
-                    RoundedRectangle(cornerRadius: 10)
-                        .fill(theme.capsuleFill)
-                        .frame(width: 40, height: 36)
-                }
                 if let systemImage {
                     Image(systemName: systemImage)
                         .imageScale(.medium)
@@ -1598,18 +1934,134 @@ struct ToolbarIcon: View {
                         .font(.system(size: 19.5, weight: .medium))
                 }
             }
-            .foregroundStyle(isActive ? AnyShapeStyle(.primary) : inactiveStyle)
             .frame(width: 46)
             .frame(maxHeight: .infinity)
-            .contentShape(.rect)
+
+            if let badgeText {
+                Color.clear
+                    .frame(width: 40 + extraTrailingWidth, height: 36)
+                    .overlay(alignment: .bottomTrailing) {
+                        Text(badgeText)
+                            .font(.system(size: 7.5, weight: .semibold, design: .rounded))
+                            .tracking(-0.2)
+                            .padding(.trailing, 4.5)
+                            .padding(.bottom, 5)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .foregroundStyle(isActive ? AnyShapeStyle(.primary) : inactiveStyle)
+        .frame(width: totalIconWidth)
+        .frame(maxHeight: .infinity)
+        .contentShape(.rect)
+    }
+
+    var body: some View {
+        let inactiveStyle: AnyShapeStyle = if let tint = theme.toolbarTintColor {
+            AnyShapeStyle(tint)
+        } else {
+            AnyShapeStyle(.secondary)
+        }
+        #if canImport(UIKit)
+        iconVisual(inactiveStyle: inactiveStyle)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .overlay {
+                NativeToolbarTapArea(label: label, isActive: isActive, action: action)
+            }
+            .frame(width: totalIconWidth)
+            .frame(maxHeight: .infinity)
+        #else
+        Button(action: action) {
+            iconVisual(inactiveStyle: inactiveStyle)
         }
         .buttonStyle(.plain)
-        .frame(width: 46)
+        .frame(width: totalIconWidth)
         .frame(maxHeight: .infinity)
         .contentShape(.rect)
         .accessibilityLabel(label)
+        #endif
     }
 }
+
+#if canImport(UIKit)
+/// 工具列按鈕專用原生觸控熱區：
+/// - 消除 SwiftUI `Button(.plain)` 在鍵盤頂部邊緣因拇指輕微滾動（>8pt）或快速連按而被取消點擊的問題；
+/// - 自動清除祖先 `_UISystemGestureGateGestureRecognizer` 的觸控延遲，保證每次點擊 100% 即時觸發。
+private struct NativeToolbarTapArea: UIViewRepresentable {
+    let label: String
+    let isActive: Bool
+    let action: () -> Void
+
+    func makeUIView(context: Context) -> ToolbarTapControl {
+        let control = ToolbarTapControl()
+        control.configure(label: label, isActive: isActive, action: action)
+        return control
+    }
+
+    func updateUIView(_ control: ToolbarTapControl, context: Context) {
+        control.configure(label: label, isActive: isActive, action: action)
+    }
+}
+
+@MainActor
+private final class ToolbarTapControl: UIControl {
+    private var onTap: (() -> Void)?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = UIColor(white: 1, alpha: 0.001)
+        isExclusiveTouch = true
+        isAccessibilityElement = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func configure(label: String, isActive: Bool, action: @escaping () -> Void) {
+        accessibilityLabel = label
+        accessibilityTraits = isActive ? [.button, .selected] : .button
+        onTap = action
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        var current: UIView? = self
+        while let node = current {
+            for recognizer in node.gestureRecognizers ?? [] {
+                if recognizer.delaysTouchesBegan {
+                    recognizer.delaysTouchesBegan = false
+                }
+                if recognizer.delaysTouchesEnded {
+                    recognizer.delaysTouchesEnded = false
+                }
+            }
+            current = node.superview
+        }
+    }
+
+    override func beginTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
+        bounds.contains(touch.location(in: self))
+    }
+
+    override func continueTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
+        bounds.insetBy(dx: -18, dy: -22).contains(touch.location(in: self))
+    }
+
+    override func endTracking(_ touch: UITouch?, with event: UIEvent?) {
+        super.endTracking(touch, with: event)
+        guard let touch, bounds.insetBy(dx: -18, dy: -22).contains(touch.location(in: self)) else { return }
+        onTap?()
+    }
+
+    override func accessibilityActivate() -> Bool {
+        onTap?()
+        return true
+    }
+}
+#endif
 
 // MARK: - Clipboard & Dictionary Panels
 
@@ -2225,10 +2677,9 @@ enum ReverseLookupBlockRows {
     }
 }
 
-/// 詞庫速查與漢語拼音反查彈窗：
-/// - 預設狀態（增高）：最上方提供全寬度「反查」按鈕，下方保留輸入框／剪貼簿速查與結果列表；
-/// - 按下「反查」後：收起搜尋列與結果列表，恢復標準白框高度，按鈕文字變為「打漢語拼音...」，
-///   鍵盤切換為完整漢語拼音組字直接上屏，白框即時監聽選字並按用戶選詞粒度以積木塊（上標上海話讀音、下排漢字）流式排列與自動滾動。
+/// 詞庫速查與普通話注音積木彈窗：
+/// - 上海話模式：顯示搜尋列（支援內嵌拼音組字與候選條選詞）＋ 快捷查詢膠囊 ＋ 詞條結果列表；
+/// - 普通話模式：直接打開「打漢語拼音...」注音積木面板，鍵盤走完整漢語拼音組字直接上屏，白框即時監聽選字並以積木塊（上標上海話讀音、下排漢字）流式排列與自動滾動。
 struct DictionaryPopupView: View {
     let model: KeyboardViewModel
 
@@ -2254,32 +2705,12 @@ struct DictionaryPopupView: View {
     }
 
     var body: some View {
-        let isReverse = model.isMandarinReverseLookup
-        let popupHeight = theme.dictionaryHeight(isReverseLookup: isReverse)
+        let isMandarin = model.isMandarinMode
+        let popupHeight = theme.dictionaryHeight(isReverseLookup: isMandarin)
         let blockRowHeight: CGFloat = theme.layoutClass == .compact ? 42 : 46
 
         VStack(spacing: 6) {
-            if !isReverse {
-                // 最上方全寬度「反查普通話」按鈕（無邊框，與搜尋框一致的灰色文字與圖標）
-                Button {
-                    model.activateMandarinReverseLookup()
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "rectangle.and.text.magnifyingglass")
-                            .font(.system(size: 14, weight: .regular))
-                            .foregroundStyle(.secondary)
-                        Text(t("反查普通話"))
-                            .font(.system(size: 14))
-                            .foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .frame(height: theme.dictionaryReverseButtonHeight)
-                    .background(theme.capsuleFill, in: .capsule)
-                    .contentShape(.capsule)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(t("反查普通話"))
-
+            if !isMandarin {
                 // 搜尋列 + 快捷查詢膠囊
                 HStack(spacing: 6) {
                     HStack(spacing: 6) {
@@ -2287,21 +2718,26 @@ struct DictionaryPopupView: View {
                             .font(.system(size: 14, weight: .regular))
                             .foregroundStyle(.secondary)
 
-                        if model.dictionaryQuery.isEmpty {
+                        if model.dictionaryQuery.isEmpty && model.dictionaryMarkedText.isEmpty {
                             Text(t("打拼音或貼漢字速查…"))
                                 .font(.system(size: 14))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                         } else {
-                            Text(model.formattedDictionaryQuery)
+                            let committed = Text(model.formattedDictionaryQuery)
                                 .font(.system(size: 15, weight: .medium))
                                 .foregroundStyle(.primary)
+                            let marked = Text(model.dictionaryMarkedText)
+                                .font(.system(size: 15, weight: .medium))
+                                .underline()
+                                .foregroundStyle(.tint)
+                            Text("\(committed)\(marked)")
                                 .lineLimit(1)
                         }
 
                         Spacer(minLength: 0)
 
-                        if !model.dictionaryQuery.isEmpty {
+                        if !model.dictionaryQuery.isEmpty || !model.dictionaryMarkedText.isEmpty {
                             Button {
                                 model.feedback.uiTap()
                                 model.setDictionaryQuery("")
@@ -2466,13 +2902,13 @@ struct DictionaryPopupView: View {
         .background(theme.characterKeyFill, in: .rect(cornerRadius: 14))
         .shadow(color: .black.opacity(0.08), radius: 10, y: 3)
         .padding(.horizontal, theme.horizontalPadding + 2)
-        .onChange(of: model.isMandarinReverseLookup, initial: true) { _, reverse in
+        .onChange(of: model.isMandarinMode, initial: true) { _, isMandarin in
             heightShrinkTask?.cancel()
             retainedContentHeight = 0
-            shownBlocks = reverse ? model.displayedReverseLookupBlocks : []
+            shownBlocks = isMandarin ? model.displayedReverseLookupBlocks : []
         }
         .onChange(of: model.displayedReverseLookupBlocks) { _, latest in
-            guard model.isMandarinReverseLookup else { return }
+            guard model.isMandarinMode else { return }
             withAnimation(.easeInOut(duration: Self.blockFadeDuration)) {
                 shownBlocks = latest
             }

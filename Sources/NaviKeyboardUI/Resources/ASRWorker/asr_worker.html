@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <title>Navi Local WebGPU ASR Worker</title>
+</head>
+<body>
+<script type="module">
+  function post(payload) {
+    try {
+      window.webkit?.messageHandlers?.naviLocalASR?.postMessage(payload);
+    } catch (_) {}
+  }
+
+  function dbg(msg) {
+    post({ type: 'debug', message: String(msg) });
+  }
+
+  window.addEventListener('error', (ev) => {
+    dbg(`window.error: ${ev?.message || ev} (${ev?.filename || ''}:${ev?.lineno || 0})`);
+  });
+  window.addEventListener('unhandledrejection', (ev) => {
+    const r = ev?.reason;
+    dbg(`unhandledrejection: ${r?.stack || r?.message || r}`);
+  });
+
+  let engine = null;
+  let engineModulePromise = null;
+  let loadingPromise = null;
+  let inferenceRunning = false;
+
+  async function ensureEngine() {
+    if (engine) return engine;
+    if (!engineModulePromise) {
+      dbg('importing qwen3-asr-webgpu.js');
+      engineModulePromise = import('/worker/qwen3-asr-webgpu.js');
+    }
+    const mod = await engineModulePromise;
+    if (!engine) {
+      engine = new mod.Qwen3AsrWebGpuEngine();
+    }
+    return engine;
+  }
+
+  function decodeBase64Int16ToFloat32(b64) {
+    const bin = atob(b64);
+    const byteLen = bin.length;
+    const bytes = new Uint8Array(byteLen);
+    for (let i = 0; i < byteLen; i++) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    const count = (byteLen / 2) | 0;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, count * 2);
+    const f32 = new Float32Array(count);
+    const inv = 1.0 / 32768.0;
+    for (let i = 0; i < count; i++) {
+      f32[i] = view.getInt16(i * 2, true) * inv;
+    }
+    return f32;
+  }
+
+  function encodeFloat32ToBase64(f32) {
+    const bytes = new Uint8Array(f32.buffer, f32.byteOffset, f32.byteLength);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(binary);
+  }
+
+  function decodeBase64ToFloat32(b64) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    return new Float32Array(bytes.buffer);
+  }
+
+  window.naviLocalAsrBridge = {
+    async loadModel() {
+      post({ type: 'loaded', gpuKv: true });
+      return true;
+    },
+
+    async unloadModel() {
+      if (engine) {
+        engine.requestAbort();
+        await engine.unload();
+      }
+      post({ type: 'unloaded' });
+    },
+
+    abortTranscribe() {
+      if (engine) {
+        engine.requestAbort();
+      }
+    },
+
+    async encodeStage1Int16Base64(utteranceId, pcm16Base64) {
+      try {
+        const eng = await ensureEngine();
+        const pcmF32 = decodeBase64Int16ToFloat32(pcm16Base64);
+        dbg(`stage1 encode(id=${utteranceId}): samples=${pcmF32.length} (${(pcmF32.length / 16000).toFixed(2)}s)`);
+        const res = await eng.encodeAudioOnly(pcmF32, (status) => {
+          post({ type: 'loadProgress', status });
+        });
+        if (res.aborted || !res.audioEmbeds) {
+          post({ type: 'final', utteranceId, units: [] });
+          return;
+        }
+        const embedsB64 = encodeFloat32ToBase64(res.audioEmbeds);
+        dbg(`stage1 done(id=${utteranceId}): audioLen=${res.audioLen}, encMs=${res.encMs}`);
+        post({
+          type: 'stage1Encoded',
+          utteranceId,
+          embedsB64,
+          audioLen: res.audioLen,
+          audioSec: res.audioSec,
+        });
+      } catch (err) {
+        dbg(`stage1 ERROR: ${err?.stack || err?.message || err}`);
+        post({ type: 'error', utteranceId, message: `${err?.message || err}` });
+      }
+    },
+
+    async decodeStage2EmbedsBase64(utteranceId, embedsB64, audioLen, audioSec) {
+      try {
+        const eng = await ensureEngine();
+        const audioEmbeds = decodeBase64ToFloat32(embedsB64);
+        const maxTokens = Math.min(220, Math.max(48, Math.ceil(audioSec * 14)));
+        dbg(`stage2 decode(id=${utteranceId}): audioLen=${audioLen}, maxTokens=${maxTokens}`);
+        const res = await eng.decodeFromAudioEmbeds(audioEmbeds, audioLen, audioSec, {
+          language: 'auto',
+          context: '',
+          assistantPrefixIds: [],
+          maxNewTokens: maxTokens,
+          collectAlternatives: true,
+          confidenceThreshold: 0.90,
+          enableVariantLookup: false,
+          onStatus: (status) => {
+            post({ type: 'loadProgress', status });
+          },
+          onPartial: (st) => {
+            post({
+              type: 'partial',
+              utteranceId,
+              stableText: st.stableText || '',
+              tailText: st.tailText || '',
+            });
+          },
+        });
+        if (res.aborted) {
+          post({ type: 'final', utteranceId, units: [] });
+          return;
+        }
+        const units = (res.segments || [])
+          .filter((s) => s.text && s.text.length > 0)
+          .map((s) => ({
+            text: s.text,
+            prob: typeof s.prob === 'number' ? s.prob : 0.9,
+            alternatives: (s.alternatives || [])
+              .filter((a) => a.source === 'model' && a.text)
+              .slice(0, 5)
+              .map((a) => ({
+                text: a.text,
+                prob: typeof a.prob === 'number' ? a.prob : 0.08,
+              })),
+          }));
+        dbg(`stage2 done(id=${utteranceId}): text="${res.text || ''}", units=${units.length}, ms=${res.timings?.totalMs}`);
+        post({
+          type: 'final',
+          utteranceId,
+          text: res.text || '',
+          units,
+        });
+      } catch (err) {
+        dbg(`stage2 ERROR: ${err?.stack || err?.message || err}`);
+        post({ type: 'error', utteranceId, message: `${err?.message || err}` });
+      }
+    },
+  };
+
+  dbg('local WebGPU worker ready');
+  post({ type: 'ready' });
+</script>
+</body>
+</html>

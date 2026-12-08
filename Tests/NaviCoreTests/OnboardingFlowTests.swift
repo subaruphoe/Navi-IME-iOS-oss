@@ -6,7 +6,7 @@ import NaviKeyboardUI
 
 struct OnboardingFlowTests {
     @Test func readyIsAlwaysLast() {
-        #expect(OnboardingStep.allCases == [.addKeyboard, .permissions, .romanization, .phoneticReference, .ready])
+        #expect(OnboardingStep.allCases == [.addKeyboard, .permissions, .romanization, .phoneticReference, .enhancedVoice, .ready])
         #expect(OnboardingStep.addKeyboard.actionTitleKey == "接落來")
         #expect(OnboardingStep.permissions.actionTitleKey == "接落來")
         #expect(OnboardingStep.romanization.actionTitleKey == "繼續")
@@ -14,15 +14,20 @@ struct OnboardingFlowTests {
         #expect(OnboardingStep.addKeyboard.next == .permissions)
         #expect(OnboardingStep.permissions.next == .romanization)
         #expect(OnboardingStep.romanization.next == .phoneticReference)
-        #expect(OnboardingStep.phoneticReference.next == .ready)
-        #expect(OnboardingStep.romanization.skipTarget == .ready)
+        #expect(OnboardingStep.phoneticReference.next == .enhancedVoice)
+        #expect(OnboardingStep.enhancedVoice.next == .ready)
+        #expect(OnboardingStep.enhancedVoice.actionTitleKey == "接落來")
+        #expect(OnboardingStep.enhancedVoice.skipTarget == nil)
+        #expect(OnboardingStep.romanization.skipTarget == .enhancedVoice)
         #expect(OnboardingStep.phoneticReference.skipTarget == nil)
         #expect(OnboardingStep.ready.next == nil)
     }
 
     @Test func backNavigationKeepsStepTextAndSchemeName() {
-        var path: [OnboardingStep] = [.permissions, .romanization, .phoneticReference, .ready]
+        var path: [OnboardingStep] = [.permissions, .romanization, .phoneticReference, .enhancedVoice, .ready]
         #expect(path.last?.actionTitleKey == "開始使用")
+        path.removeLast()
+        #expect(path.last?.actionTitleKey == "接落來")
         path.removeLast()
         #expect(path.last?.actionTitleKey == "接落來")
         #expect(path.last?.navigationTitle(scheme: .qianNairong, script: .traditional) == "錢乃榮方案")
@@ -33,7 +38,7 @@ struct OnboardingFlowTests {
         #expect(path.last?.actionTitleKey == "接落來")
 
         // 跳過後返回應回到拼音介紹，而不是被跳過的參考表。
-        var skipped: [OnboardingStep] = [.permissions, .romanization, .ready]
+        var skipped: [OnboardingStep] = [.permissions, .romanization, .enhancedVoice]
         skipped.removeLast()
         #expect(skipped.last == .romanization)
     }

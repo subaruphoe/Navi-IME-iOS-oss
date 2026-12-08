@@ -199,7 +199,7 @@ struct EmojiKeyboardView: View {
                         dismissPopoverToken &+= 1
                         model.closeEmojiKeyboard()
                     } label: {
-                        Text(model.letterLayout == .t9 && !model.isEnglish ? (model.script == .traditional ? "滬" : "沪") : "ABC")
+                        Text(model.effectiveLetterLayout == .t9 && !model.isEnglish ? (model.isMandarinMode ? "普" : (model.script == .traditional ? "滬" : "沪")) : "ABC")
                             .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(theme.functionTextColor ?? .primary)
                             .frame(width: 42, height: 32)

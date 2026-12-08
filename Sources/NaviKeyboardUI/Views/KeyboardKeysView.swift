@@ -13,7 +13,7 @@ struct KeyGridGeometry {
         var mode: KeyboardMode
         var letterLayout: LetterLayout
         var isEnglish: Bool
-        var isMandarinReverseLookup: Bool
+        var isMandarinMode: Bool
         var isInlineDictionarySearch: Bool
         var showsNextKeyboardKey: Bool
         var showsToneKey: Bool
@@ -45,10 +45,10 @@ struct KeyGridGeometry {
             totalWidth: totalWidth,
             layoutClass: model.layoutClass,
             mode: model.mode,
-            letterLayout: model.letterLayout,
+            letterLayout: model.effectiveLetterLayout,
             isEnglish: model.isEnglish,
-            isMandarinReverseLookup: model.isMandarinReverseLookup,
-            isInlineDictionarySearch: model.activePanel == .dictionary && !model.isMandarinReverseLookup,
+            isMandarinMode: model.isMandarinMode,
+            isInlineDictionarySearch: model.isInlineDictionarySearchActive,
             showsNextKeyboardKey: model.showsNextKeyboardKey,
             showsToneKey: model.showsToneKey,
             keyHeight: theme.keyHeight,
@@ -76,7 +76,7 @@ struct KeyGridGeometry {
         }
         self.rowMaxYs = maxYs
         self.keysAreaHeight = theme.keysAreaHeight
-        if model.mode == .letters && !model.usesT9Grid && model.letterLayout != .t9 {
+        if model.mode == .letters && !model.usesT9Grid && model.effectiveLetterLayout != .t9 {
             self.resolver = KeyAmbiguityResolver(
                 rows: rows,
                 columns: cols,
@@ -203,10 +203,10 @@ struct KeyboardKeysView: View {
             totalWidth: totalWidth,
             layoutClass: model.layoutClass,
             mode: model.mode,
-            letterLayout: model.letterLayout,
+            letterLayout: model.effectiveLetterLayout,
             isEnglish: model.isEnglish,
-            isMandarinReverseLookup: model.isMandarinReverseLookup,
-            isInlineDictionarySearch: model.activePanel == .dictionary && !model.isMandarinReverseLookup,
+            isMandarinMode: model.isMandarinMode,
+            isInlineDictionarySearch: model.isInlineDictionarySearchActive,
             showsNextKeyboardKey: model.showsNextKeyboardKey,
             showsToneKey: model.showsToneKey,
             keyHeight: theme.keyHeight,
@@ -252,6 +252,8 @@ struct KeyboardKeysView: View {
                     .zIndex(row.contains(where: \.spansTwoRows) ? 2 : 0)
                 }
             }
+            .blur(radius: model.isVoiceFrostBlurred ? 1.7 : 0)
+            .animation(.easeOut(duration: 0.20), value: model.isVoiceFrostBlurred)
             .frame(width: totalWidth, height: theme.keysAreaHeight, alignment: .top)
             #if canImport(UIKit)
             .overlay {
@@ -653,30 +655,53 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
     private final class ActiveTouch {
         weak var touch: UITouch?
         var kind: TouchKind
+        let initialAction: KeyAction
         var pressedCoord: (row: Int, col: Int)
         let startLocation: CGPoint
         let beganUptime: TimeInterval
+        var voiceAnchorLocation: CGPoint
+        var maxSeenRadius: CGFloat
         var isFlickingDown = false
         var isOutsideCancelled = false
         var timerTask: Task<Void, Never>?
+        var voiceAreaReached = false
+        var voiceCancelledBySlide = false
+        var voiceHoldTimer: Timer?
 
-        init(touch: UITouch, kind: TouchKind, pressedCoord: (row: Int, col: Int), startLocation: CGPoint, beganUptime: TimeInterval) {
+        init(
+            touch: UITouch,
+            kind: TouchKind,
+            initialAction: KeyAction,
+            pressedCoord: (row: Int, col: Int),
+            startLocation: CGPoint,
+            beganUptime: TimeInterval
+        ) {
             self.touch = touch
             self.kind = kind
+            self.initialAction = initialAction
             self.pressedCoord = pressedCoord
             self.startLocation = startLocation
             self.beganUptime = beganUptime
+            self.voiceAnchorLocation = startLocation
+            self.maxSeenRadius = touch.majorRadius
         }
 
         func cancelTimer() {
             timerTask?.cancel()
             timerTask = nil
         }
+
+        func cancelVoiceHold() {
+            voiceHoldTimer?.invalidate()
+            voiceHoldTimer = nil
+        }
     }
 
     private var geometry: KeyGridGeometry?
     private weak var model: KeyboardViewModel?
     private var activeTouches: [ObjectIdentifier: ActiveTouch] = [:]
+    private weak var activeVoiceTouch: UITouch?
+    private let voiceIgniteFeedback = UIImpactFeedbackGenerator(style: .medium)
     private let pressHighlightView = UIView()
     private var nextKeyboardHighlightedCoord: (row: Int, col: Int)?
     private let nextKeyboardControl = NextKeyboardTouchControl()
@@ -804,6 +829,11 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
         disableAncestorGestureDelays()
     }
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        disableAncestorGestureDelays()
+    }
+
     /// 清除所有祖先視圖（含鍵盤擴展 `_UIHostedWindow` 及主 App 皮膚展廳 `UIWindow`）上 `_UISystemGestureGateGestureRecognizer` 的觸控起點延遲，
     /// 杜絕連按三下按鍵時被系統手勢閘門扣留或合併丟失 `touchesEnded`。
     private func disableAncestorGestureDelays() {
@@ -834,7 +864,7 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
     ) -> (action: KeyAction, row: Int, col: Int, spec: KeySpec, touchSample: KeyTouchSample?) {
         guard case .character(let s) = target.spec.action, s.count == 1, let own = s.first, own.isLetter,
               model.mode == .letters, !model.isEnglish, model.shift == .off,
-              (model.activePanel == nil || model.isMandarinReverseLookup),
+              (model.activePanel == nil || model.activePanel == .dictionary),
               let resolver = geo.resolver else {
             return (target.spec.action, target.row, target.col, target.spec, nil)
         }
@@ -858,12 +888,51 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard let geo = geometry, let model else { return }
         disableAncestorGestureDelays()
-        let fallbackUptime = touches.map(\.timestamp).min() ?? ProcessInfo.processInfo.systemUptime
-        reconcileOrphanedTouches(event: event, at: fallbackUptime)
+        if !activeTouches.isEmpty || activeVoiceTouch != nil {
+            let fallbackUptime = touches.map(\.timestamp).min() ?? ProcessInfo.processInfo.systemUptime
+            reconcileOrphanedTouches(event: event, at: fallbackUptime)
+        }
+        // 語音抬手「扗許識別...」毛玻璃期間不觸發底層隱藏鍵帽，防止在識別完成前盲按誤插字母
+        if model.voiceBigBangState.phase == .recognizing {
+            return
+        }
 
         // 按硬體觸碰時間戳由早到晚處理同批次到達的多指觸點
         let ordered = touches.sorted { $0.timestamp < $1.timestamp }
+        #if targetEnvironment(simulator)
+        // Simulator 單光標點擊絕不誤觸發大面積語音；僅當按住 Option (⌥) 產生雙觸點模擬大面積指腹按壓時才排程 330ms 大爆炸
+        if activeVoiceTouch == nil,
+           activeTouches.isEmpty,
+           ordered.count == 2,
+           model.canTriggerVoiceBigBang,
+           abs(ordered[0].timestamp - ordered[1].timestamp) < 0.008 {
+            let p0 = ordered[0].location(in: self)
+            let p1 = ordered[1].location(in: self)
+            let mid = CGPoint(x: (p0.x + p1.x) * 0.5, y: (p0.y + p1.y) * 0.5)
+            if hypot(p0.x - p1.x, p0.y - p1.y) <= 180,
+               let midHit = geo.hitTarget(at: mid),
+               Self.isMainVoiceZoneAction(midHit.spec.action) {
+                let primary = ordered[0]
+                let pid = ObjectIdentifier(primary)
+                let state = ActiveTouch(
+                    touch: primary,
+                    kind: .deleteKey, // 純佔位，不送出任何單鍵字元
+                    initialAction: midHit.spec.action,
+                    pressedCoord: (row: midHit.row, col: midHit.col),
+                    startLocation: p0,
+                    beganUptime: primary.timestamp
+                )
+                state.voiceAreaReached = true
+                activeTouches[pid] = state
+                let delayMs = Int((model.voiceHoldDelaySeconds * 1000.0).rounded())
+                scheduleVoiceHoldTask(for: state, id: pid, delayMs: delayMs, overridePoint: mid)
+                syncPressHighlightOverlay()
+                return
+            }
+        }
+        #endif
         for touch in ordered {
+            if activeVoiceTouch != nil { continue }
             let id = ObjectIdentifier(touch)
             if let stale = activeTouches.removeValue(forKey: id) {
                 finishTouchState(stale, at: touch.timestamp)
@@ -897,7 +966,6 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
             let createdState: ActiveTouch
             if let cross = spec.flickCross {
                 let coord = targetCoord
-                model.setKeyPressed(row: coord.row, col: coord.col, at: beganUptime)
                 model.beginFlickCrossKeyPress(
                     spec: cross,
                     primaryAction: spec.action,
@@ -907,9 +975,11 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
                     visualWidth: hit.column.visualWidth,
                     time: touchDate
                 )
+                model.setKeyPressed(row: coord.row, col: coord.col, at: beganUptime)
                 let state = ActiveTouch(
                     touch: touch,
                     kind: .flickCross(spec: cross, column: hit.column, longPressed: false, direction: .center),
+                    initialAction: spec.action,
                     pressedCoord: coord,
                     startLocation: loc,
                     beganUptime: beganUptime
@@ -917,6 +987,8 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
                 state.timerTask = Task { @MainActor [weak self, weak state] in
                     try? await Task.sleep(for: .milliseconds(220))
                     guard !Task.isCancelled, let self, let state, let model = self.model else { return }
+                    // 若大面積指腹已達語音門檻，不閃現九鍵十字選單，等待 330ms 直接炸開語音流光
+                    if state.voiceAreaReached && !state.voiceCancelledBySlide { return }
                     if case .flickCross(let s, let colInfo, _, let dir) = state.kind {
                         state.kind = .flickCross(spec: s, column: colInfo, longPressed: true, direction: dir)
                         if dir == .center {
@@ -928,11 +1000,12 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
                 createdState = state
             } else if !spec.variants.isEmpty {
                 let coord = targetCoord
-                model.setKeyPressed(row: coord.row, col: coord.col, at: beganUptime)
                 model.beginVariantKeyPress(spec.action, time: touchDate)
+                model.setKeyPressed(row: coord.row, col: coord.col, at: beganUptime)
                 let state = ActiveTouch(
                     touch: touch,
                     kind: .variant(spec: spec, column: hit.column, longPressed: false),
+                    initialAction: spec.action,
                     pressedCoord: coord,
                     startLocation: loc,
                     beganUptime: beganUptime
@@ -961,9 +1034,9 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
                 createdState = state
             } else if spec.action == .delete {
                 let coord = targetCoord
-                model.setKeyPressed(row: coord.row, col: coord.col, at: beganUptime)
                 _ = model.pressBegan(.delete, time: touchDate)
-                let state = ActiveTouch(touch: touch, kind: .deleteKey, pressedCoord: coord, startLocation: loc, beganUptime: beganUptime)
+                model.setKeyPressed(row: coord.row, col: coord.col, at: beganUptime)
+                let state = ActiveTouch(touch: touch, kind: .deleteKey, initialAction: spec.action, pressedCoord: coord, startLocation: loc, beganUptime: beganUptime)
                 state.timerTask = Task { @MainActor [weak self] in
                     try? await Task.sleep(for: .milliseconds(380))
                     while !Task.isCancelled {
@@ -975,11 +1048,12 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
                 createdState = state
             } else if spec.action == .space {
                 let coord = targetCoord
-                model.setKeyPressed(row: coord.row, col: coord.col, at: beganUptime)
                 let committedComposing = model.beginSpacePress(time: touchDate)
+                model.setKeyPressed(row: coord.row, col: coord.col, at: beganUptime)
                 let state = ActiveTouch(
                     touch: touch,
                     kind: .spaceKey(lastTrackpadX: loc.x),
+                    initialAction: spec.action,
                     pressedCoord: coord,
                     startLocation: loc,
                     beganUptime: beganUptime
@@ -994,9 +1068,9 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
                 createdState = state
             } else if spec.action == .returnKey && model.usesLongPressReturnForNewline {
                 let coord = targetCoord
-                model.setKeyPressed(row: coord.row, col: coord.col, at: beganUptime)
                 model.beginReturnPress(time: touchDate)
-                let state = ActiveTouch(touch: touch, kind: .returnLongPress, pressedCoord: coord, startLocation: loc, beganUptime: beganUptime)
+                model.setKeyPressed(row: coord.row, col: coord.col, at: beganUptime)
+                let state = ActiveTouch(touch: touch, kind: .returnLongPress, initialAction: spec.action, pressedCoord: coord, startLocation: loc, beganUptime: beganUptime)
                 state.timerTask = Task { @MainActor [weak self] in
                     try? await Task.sleep(for: .milliseconds(350))
                     guard !Task.isCancelled, let model = self?.model else { return }
@@ -1005,18 +1079,28 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
                 createdState = state
             } else {
                 let coord = targetCoord
-                model.setKeyPressed(row: coord.row, col: coord.col, at: beganUptime)
                 let token = model.pressBegan(resolvedForCoord.action, touchSample: resolvedForCoord.touchSample, time: touchDate)
-                createdState = ActiveTouch(
+                model.setKeyPressed(row: coord.row, col: coord.col, at: beganUptime)
+                let state = ActiveTouch(
                     touch: touch,
                     kind: .standard(token: token, spec: resolvedForCoord.spec, action: resolvedForCoord.action),
+                    initialAction: resolvedForCoord.action,
                     pressedCoord: coord,
                     startLocation: loc,
                     beganUptime: beganUptime
                 )
+                createdState = state
             }
 
             activeTouches[id] = createdState
+            if activeTouches.count > 1 {
+                // 雙指快打期間立即取消任何待命語音長按計時器，零干擾正常高速打字
+                for existing in activeTouches.values {
+                    existing.cancelVoiceHold()
+                }
+            } else {
+                maybeScheduleVoiceBigBang(for: createdState, touch: touch, spec: spec, model: model)
+            }
         }
         reconcileOrphanedTouches(event: event)
         syncPressHighlightOverlay()
@@ -1027,11 +1111,52 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
         let flickThreshold = max(18, geo.theme.keyHeight * 0.34)
 
         for touch in touches {
+            if touch === activeVoiceTouch {
+                model.updateVoiceBigBangFinger(at: touch.location(in: self))
+                continue
+            }
             let id = ObjectIdentifier(touch)
             guard let state = activeTouches[id] else { continue }
             let loc = touch.location(in: self)
             let rawDx = loc.x - state.startLocation.x
             let rawDy = loc.y - state.startLocation.y
+            let currentRadius = touch.majorRadius
+            let isRadiusExpanding = currentRadius >= state.maxSeenRadius - 1.5
+            if currentRadius > state.maxSeenRadius {
+                state.maxSeenRadius = currentRadius
+            }
+
+            if !state.voiceAreaReached,
+               !state.voiceCancelledBySlide,
+               activeTouches.count == 1,
+               model.voiceInputEnabled,
+               currentRadius >= model.voiceTouchRadiusThreshold,
+               model.canTriggerVoiceBigBang,
+               Self.isMainVoiceZoneAction(state.initialAction) {
+                // 拇指由指尖壓平至大面積指腹時電容質心會自然平移 15–32pt：於達標瞬間重新錨定質心，避免滾動位移誤取消語音；
+                // 注意：絕不在此刻提前建立 WKWebView，避免大拇指正常快速打字時觸發主線程 WebKit 初始化停頓！
+                state.voiceAreaReached = true
+                state.voiceAnchorLocation = loc
+                voiceIgniteFeedback.prepare()
+                let elapsed = max(0, touch.timestamp - state.beganUptime)
+                let remMs = Int(max(0, (model.voiceHoldDelaySeconds - elapsed) * 1000.0).rounded())
+                scheduleVoiceHoldTask(for: state, id: id, delayMs: remMs)
+            } else if !state.voiceCancelledBySlide {
+                if state.voiceAreaReached {
+                    let anchorDist = hypot(loc.x - state.voiceAnchorLocation.x, loc.y - state.voiceAnchorLocation.y)
+                    if anchorDist > 30 {
+                        state.voiceCancelledBySlide = true
+                        state.cancelVoiceHold()
+                    }
+                } else {
+                    // 尚未達指腹面積門檻前：若觸點半徑正持續壓大則放寬至 38pt 滾動容差；純指尖滑動則維持 24pt 取消門檻
+                    let slideLimit: CGFloat = isRadiusExpanding ? 38 : 24
+                    if hypot(rawDx, rawDy) > slideLimit {
+                        state.voiceCancelledBySlide = true
+                        state.cancelVoiceHold()
+                    }
+                }
+            }
 
             switch state.kind {
             case .flickCross(let cross, let column, let longPressed, let prevDirection):
@@ -1142,7 +1267,7 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
                 guard !outside else { continue }
 
                 // 3. 按住滑指修正（Slide-to-Key）：僅於 26 鍵模式啟用（九鍵模式停用觸點糾錯），且須滿足停留時間門檻
-                guard !model.usesT9Grid && model.letterLayout != .t9 else { continue }
+                guard !model.usesT9Grid && model.effectiveLetterLayout != .t9 else { continue }
                 let dwell = touch.timestamp - state.beganUptime
                 let minDwell: TimeInterval = model.showsKeyCallouts ? 0.065 : 0.095
                 let moveDistSq = rawDx * rawDx + rawDy * rawDy
@@ -1165,7 +1290,7 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
                     let nextAction = visualHit.spec.action
                     let sample: KeyTouchSample? = if case .character(let s) = nextAction, s.count == 1, let ch = s.first, ch.isLetter,
                                                      model.mode == .letters, !model.isEnglish, model.shift == .off,
-                                                     (model.activePanel == nil || model.isMandarinReverseLookup),
+                                                     (model.activePanel == nil || model.activePanel == .dictionary),
                                                      let resolver = geo.resolver {
                         resolver.resolveTouch(
                             for: ch,
@@ -1196,6 +1321,11 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         let ordered = touches.sorted { $0.timestamp < $1.timestamp }
         for touch in ordered {
+            if touch === activeVoiceTouch {
+                activeVoiceTouch = nil
+                model?.endVoiceBigBang(commit: true)
+                continue
+            }
             let id = ObjectIdentifier(touch)
             guard let state = activeTouches.removeValue(forKey: id) else { continue }
             finishTouchState(state, at: touch.timestamp)
@@ -1206,6 +1336,11 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
         for touch in touches {
+            if touch === activeVoiceTouch {
+                activeVoiceTouch = nil
+                model?.endVoiceBigBang(commit: false)
+                continue
+            }
             let id = ObjectIdentifier(touch)
             guard let state = activeTouches.removeValue(forKey: id) else { continue }
             cancelTouchState(state, at: touch.timestamp)
@@ -1216,6 +1351,7 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
 
     private func finishTouchState(_ state: ActiveTouch, at uptime: TimeInterval) {
         state.cancelTimer()
+        state.cancelVoiceHold()
         guard let model else { return }
         let flicked = state.isFlickingDown
         if flicked {
@@ -1262,12 +1398,25 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
     }
 
     private func reconcileOrphanedTouches(event: UIEvent? = nil, at uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) {
-        if !activeTouches.isEmpty {
-            let liveViewTouches: Set<UITouch>? = if let event, event.type == .touches {
-                event.touches(for: self)
+        let liveViewTouches: Set<UITouch>? = if let event, event.type == .touches {
+            event.touches(for: self)
+        } else {
+            nil
+        }
+        if let vt = activeVoiceTouch {
+            let isOrphanedVoice: Bool = if vt.window == nil || vt.phase == .ended || vt.phase == .cancelled {
+                true
+            } else if let liveViewTouches, !liveViewTouches.contains(where: { $0 === vt }) {
+                true
             } else {
-                nil
+                false
             }
+            if isOrphanedVoice {
+                activeVoiceTouch = nil
+                model?.endVoiceBigBang(commit: vt.phase != .cancelled && self.window != nil)
+            }
+        }
+        if !activeTouches.isEmpty {
             let viewStillAttached = self.window != nil
             var staleIDs: [(ObjectIdentifier, ActiveTouch, Bool)] = []
             for (id, state) in activeTouches {
@@ -1298,7 +1447,11 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
         }
     }
 
-    private func cancelAllActiveTouches() {
+    private func cancelAllActiveTouches(preservingVoiceSession: Bool = false) {
+        if !preservingVoiceSession, activeVoiceTouch != nil {
+            activeVoiceTouch = nil
+            model?.endVoiceBigBang(commit: false)
+        }
         let all = Array(activeTouches.values)
         activeTouches.removeAll()
         nextKeyboardHighlightedCoord = nil
@@ -1314,8 +1467,75 @@ private final class KeyboardTouchSurfaceView: UIView, UIInputViewAudioFeedback {
         syncPressHighlightOverlay()
     }
 
+    private static func isMainVoiceZoneAction(_ action: KeyAction) -> Bool {
+        switch action {
+        case .character(let s):
+            return s.count == 1 && (s.first?.isLetter == true)
+        case .t9Key:
+            return true
+        default:
+            return false
+        }
+    }
+
+    private func maybeScheduleVoiceBigBang(
+        for state: ActiveTouch,
+        touch: UITouch,
+        spec: KeySpec,
+        model: KeyboardViewModel
+    ) {
+        // 先判最輕量常駐欄位（零計算屬性開銷），絕大多數正常指尖敲擊在第一行即 O(1) 返回
+        guard model.voiceInputEnabled,
+              touch.majorRadius >= model.voiceTouchRadiusThreshold,
+              activeTouches.count == 1,
+              Self.isMainVoiceZoneAction(state.initialAction),
+              model.canTriggerVoiceBigBang else { return }
+
+        state.voiceAreaReached = true
+        state.voiceAnchorLocation = state.startLocation
+        voiceIgniteFeedback.prepare()
+        let delayMs = Int((model.voiceHoldDelaySeconds * 1000.0).rounded())
+        scheduleVoiceHoldTask(for: state, id: ObjectIdentifier(touch), delayMs: delayMs)
+    }
+
+    private func scheduleVoiceHoldTask(
+        for state: ActiveTouch,
+        id: ObjectIdentifier,
+        delayMs: Int,
+        overridePoint: CGPoint? = nil
+    ) {
+        state.cancelVoiceHold()
+        let interval = max(0.01, Double(delayMs) / 1000.0)
+        let expectedBegan = state.beganUptime
+        let timer = Timer(timeInterval: interval, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self,
+                      let model = self.model,
+                      self.activeTouches.count == 1,
+                      let state = self.activeTouches[id],
+                      state.beganUptime == expectedBegan,
+                      !state.voiceCancelledBySlide,
+                      !state.isFlickingDown,
+                      !state.isOutsideCancelled,
+                      model.canTriggerVoiceBigBang,
+                      let touch = state.touch,
+                      touch.phase != .ended,
+                      touch.phase != .cancelled else { return }
+
+                let ignitePoint = overridePoint ?? touch.location(in: self)
+                self.activeVoiceTouch = touch
+                self.cancelAllActiveTouches(preservingVoiceSession: true)
+                self.voiceIgniteFeedback.impactOccurred(intensity: 0.85)
+                model.beginVoiceBigBang(at: ignitePoint)
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        state.voiceHoldTimer = timer
+    }
+
     private func cancelTouchState(_ state: ActiveTouch, at uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         state.cancelTimer()
+        state.cancelVoiceHold()
         guard let model else { return }
         if state.isFlickingDown {
             model.setKeyFlickingDown(row: state.pressedCoord.row, col: state.pressedCoord.col, isFlicking: false)

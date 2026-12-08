@@ -304,9 +304,11 @@ struct T9KeyboardLayoutTests {
         model.setKeyReleased(row: 0, col: 2, at: t0 + 0.060)
         #expect(!model.pressState(row: 0, col: 2).isPressed)
 
-        // 3. 組字中按「選定」空白鍵立即上屏並回傳 true（不排入空白鍵觸控板定時器），上屏後收起選讀音欄回到閒置高度
-        let didCommitComposing = model.beginSpacePress()
-        #expect(didCommitComposing)
+        // 3. 組字中按「選定」空白鍵：按下時回傳 false（支援長按滑動移標），抬起時確認上屏，上屏後收起選讀音欄回到閒置高度
+        let didCommitOnDown = model.beginSpacePress()
+        #expect(!didCommitOnDown)
+        #expect(session.isComposing)
+        model.endSpacePress()
         #expect(!session.isComposing)
         #expect(!model.showsT9SyllableBar)
         #expect(!model.isTrackpadMode)
@@ -443,9 +445,9 @@ struct T9KeyboardLayoutTests {
         model.letterLayout = .t9
 
         // 1. 普通話反查模式下，九鍵佈局依然保持九鍵（usesT9Grid == true），並支援九鍵漢語拼音查詞與簡拼
+        model.toggleMandarinMode()
         model.togglePanel(.dictionary)
-        model.activateMandarinReverseLookup()
-        #expect(model.isMandarinReverseLookup)
+        #expect(model.isMandarinMode)
         #expect(model.usesT9Grid)
 
         // 打 "366494"（dong xi → 東西）
@@ -461,9 +463,10 @@ struct T9KeyboardLayoutTests {
         let acronymRes = engine.lookupCandidates("39", limit: 30, alternatives: [:])
         #expect(acronymRes.candidates.contains { $0.traditionalText == "東西" })
 
-        // 退出反查
+        // 退出詞典並切回上海話
         model.togglePanel(.dictionary)
-        #expect(!model.isMandarinReverseLookup)
+        model.toggleMandarinMode()
+        #expect(!model.isMandarinMode)
 
         // 2. 九鍵標點鍵（t9.1.punct）四向十字滑動（左 `，`、上 `。`、右 `？`、下 `！`）與字母鍵（ABC–WXYZ）三向／四向滑動
         let punctKey = try #require(model.layout.rows[0].first { $0.id == "t9.1.punct" })

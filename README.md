@@ -2,12 +2,13 @@
 
 # Navi IME for iOS (Open Edition)
 
-**Navi 輸入法（iOS 開源版）** 是一款為上海話／吳語打造的原生 iOS / iPadOS 輸入法（支援 26 鍵 `QWERTY` / `Dvorak` 與獨立原生九鍵 `T9`，涵蓋吳語學堂拼音、吳語協會式、錢乃榮拼音，以及漢語拼音混打與反查）。
+**Navi 輸入法（iOS 開源版）** 是一款為上海話／吳語打造的原生 iOS / iPadOS 輸入法（支援 26 鍵 `QWERTY` / `Dvorak` 與獨立原生九鍵 `T9`，涵蓋吳語學堂拼音、吳語協會式、錢乃榮拼音，以及獨立普通話「海派雙軌」模式與衝突安全英語識別）。
 
-本開源倉庫完整公開了 Navi 輸入法的**核心工程架構、低延遲原生觸控手感、獨立九鍵（`navi_t9.sqlite` Schema v2）單元格 Viterbi 引擎、內建原生分類 Emoji 鍵盤、參數化原生皮膚渲染，以及從多源上游語料建置 SQLite v4 詞庫到整句組詞的完整管線**，可直接編譯安裝至模擬器或真機使用。
+本開源倉庫完整公開了 Navi 輸入法的**核心工程架構、低延遲原生觸控手感、獨立九鍵（`navi_t9.sqlite` Schema v2）單元格 Viterbi 引擎、普通話「海派雙軌」輸入模式、衝突安全輕量英語識別、內建原生分類 Emoji 鍵盤、參數化原生皮膚渲染，以及從多源上游語料建置 SQLite v4 詞庫到整句組詞的完整管線**，可直接編譯安裝至模擬器或真機使用。
 
 - 官方網站：https://navi.noadiah.com
 - 線上詞庫：https://kasan.noadiah.com
+- 更新日誌：[CHANGELOG.md](CHANGELOG.md)
 - Android 開源倉庫：https://github.com/subaruphoe/Navi-IME-Android-oss （與本倉庫共用一致的 SQLite 詞庫架構與雙端對齊音系／組字設計）
 
 ---
@@ -108,6 +109,7 @@ Navi 輸入法的音系規則、基礎字詞讀音、口語詞頻與混打語料
 - **[rime/rime-luna-pinyin](https://github.com/rime/rime-luna-pinyin)** & **[rime/rime-essay](https://github.com/rime/rime-essay)** — Rime 明月拼音與八股文基礎語料（`LGPL-3.0`）
 - **[BYVoid/OpenCC](https://github.com/BYVoid/OpenCC)** — 開放中文繁簡轉換詞表（`Apache-2.0`）
 - **[THUOCL 清華大學開放中文詞庫](http://thuocl.thunlp.org/)** — 專業領域拓展詞庫基礎詞表（清華大學自然語言處理與社會人文計算實驗室）
-- **[iDvel/rime-ice](https://github.com/iDvel/rime-ice)** & **[Wiktionary](https://en.wiktionary.org/)** — 常用四字成語、網絡熱詞、語言學術語及吳語實詞異寫校對參考（`GPL-3.0` / `CC BY-SA 4.0`）
+- **[iDvel/rime-ice](https://github.com/iDvel/rime-ice)** & **[Wiktionary](https://en.wiktionary.org/)** — 現代普通話基礎字詞頻、常用四字成語、網絡熱詞、語言學術語及吳語實詞異寫校對參考（`GPL-3.0` / `CC BY-SA 4.0`）
+- **[AOSP LatinIME](https://android.googlesource.com/platform/packages/inputmethods/LatinIME/)** — 輕量高置信英語識別基礎詞頻表（`Apache-2.0`）
 
 完整授權聲明與條款請參閱 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

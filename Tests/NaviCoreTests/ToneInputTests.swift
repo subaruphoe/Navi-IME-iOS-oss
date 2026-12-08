@@ -215,10 +215,14 @@ struct ToneInputTests {
         model.setDictionaryQuery("")
         for ch in "thaon" { model.handle(.character(String(ch))) }
         model.handle(.character("´"))
-        #expect(model.dictionaryQuery == "thaon´")
-        #expect(model.formattedDictionaryQuery == "tháon")
+        #expect(session.rawInput == "thaon´")
+        #expect(model.dictionaryMarkedText == "tháon")
         #expect(model.dictionaryResults.contains { $0.text == "湯" && $0.reading == "tháon" })
         #expect(!model.dictionaryResults.contains { $0.text == "燙" })
+        model.handle(.returnKey)
+        #expect(model.dictionaryQuery == "tháon")
+        #expect(model.formattedDictionaryQuery == "tháon")
+        #expect(model.dictionaryResults.contains { $0.text == "湯" && $0.reading == "tháon" })
     }
 
     @Test func sonorantDevoicingAndRestoredGnieWordsWorkAcrossSchemesAndT9() throws {
@@ -328,8 +332,8 @@ struct ToneInputTests {
 
     @Test func sonorantDevoicingHonorsToneKeySwitchAndMatchesAcuteToneInput() throws {
         #expect(
-            NaviI18n.text("開啓聲調撳鈕之後，弗好再用 mh- / nh- / lh- 打次濁轉清个字，假使要指定，儂需要撳聲調撳鈕", script: .simplified)
-                == "开启声调揿钮之后，弗好再用 mh- / nh- / lh- 打次浊转清个字，假使要指定，侬需要揿声调揿钮"
+            NaviI18n.text("開啓聲調撳鈕之後，弗好再用 mh- / nh- / lh- 打次濁轉清个字，假使要指定，儂需要撳聲調撳鈕。", script: .simplified)
+                == "开启声调揿钮之后，弗好再用 mh- / nh- / lh- 打次浊转清个字，假使要指定，侬需要揿声调揿钮。"
         )
 
         let url = try #require(NaviLexiconData.databaseURL)

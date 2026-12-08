@@ -272,6 +272,16 @@ class BuiltDatabaseTests(unittest.TestCase):
         self.assertIn("aeq", r("鴨"))
         self.assertIn("kuaeq", r("刮"))
         self.assertIn("uaeq", r("挖"))
+        # 老派聲母錯位（v↔w、f↔hu）與同字多音聯動還原
+        self.assertEqual(r("滑"), {"waeq"})
+        self.assertEqual(r("滑稽"), {"waeq ci"})
+        self.assertEqual(r("豁"), {"huaeq"})
+        self.assertEqual(r("豁達"), {"huaeq daeq"})
+        self.assertEqual(r("雜"), {"zaeq", "zeq"})
+        self.assertEqual(r("嘎"), {"kaeq", "ga"})
+        self.assertEqual(r("拓"), {"thoq", "thaeq", "tsaq"})
+        self.assertEqual(r("攔"), {"lae", "laeq"})
+        self.assertEqual(r("砸"), {"zaeq"})
         # 老派表 -aq 字（含 yahwe 誤標為 -aeh 的 劃、劇、虢、柵、溼、赫、革 等）一律保持 -aq，不混入 -aeq
         self.assertIn("paq", r("百"))
         self.assertNotIn("paeq", r("百"))
@@ -285,16 +295,22 @@ class BuiltDatabaseTests(unittest.TestCase):
         self.assertNotIn("kuaeq", r("虢"))
         self.assertIn("kuaq", r("呱"))
         self.assertEqual(r("蟈蟈"), {"kuaq kuaq"})
+        self.assertEqual(r("柵"), {"saq", "tshaq"})
         self.assertEqual(r("柵欄"), {"saq lae"})
         self.assertNotIn("haeq", r("赫"))
         self.assertNotIn("kaeq", r("革"))
-        # 老派表同字兼記 -aq 與 -aeq 時不改（甲 ciaq、阿 aq、煞 saq、拉 laq）
-        self.assertIn("ciaq", r("甲"))
-        self.assertNotIn("ciaeq", r("甲"))
-        # 全庫不應出現只差 -aeq／-aq 的重複讀音
+        # 規則 1 雙留：煞 (saq/saeq)、阿 (aq/aeq)、甲 (ciaq/ciaeq + kaeq/khaeq)；拉非入聲保持 la/laq
+        self.assertTrue({"ciaq", "ciaeq", "kaeq", "khaeq"}.issubset(r("甲")))
+        self.assertIn("mo kaeq", r("馬甲"))
+        self.assertTrue({"saq", "saeq"}.issubset(r("煞")))
+        self.assertTrue({"aq", "aeq"}.issubset(r("阿")))
+        self.assertEqual(r("拉"), {"la", "laq"})
+        self.assertNotIn("laeq", r("拉"))
+        # 全庫除規則 1 顯式雙留單字（煞、阿、甲）外，不應出現只差 -aeq／-aq 的重複讀音
         dup = self.db.execute(
             "SELECT COUNT(*) FROM entry a JOIN entry b ON a.text=b.text AND a.fuzzy_key=b.fuzzy_key "
-            "AND a.reading<>b.reading WHERE replace(replace(a.reading,' ',''),'aeq','aq')=replace(replace(b.reading,' ',''),'aeq','aq')"
+            "AND a.reading<>b.reading AND a.text NOT IN ('煞','阿','甲') "
+            "WHERE replace(replace(a.reading,' ',''),'aeq','aq')=replace(replace(b.reading,' ',''),'aeq','aq')"
         ).fetchone()[0]
         self.assertEqual(dup, 0)
 
@@ -731,6 +747,33 @@ class BuiltDatabaseTests(unittest.TestCase):
             self.assertIsNotNone(self.db.execute("SELECT 1 FROM entry WHERE text = ?", (kept,)).fetchone(), kept)
         for dropped in ("香港支畜", "台灣支畜", "中的", "最重要的", "要不的", "下載地址", "百度貼吧", "點擊率"):
             self.assertIsNone(self.db.execute("SELECT 1 FROM entry WHERE text = ?", (dropped,)).fetchone(), dropped)
+
+    def test_mandarin_haipai_and_english_tables(self):
+        for word, expected_py in [
+            ("殟塞", "wo se"),
+            ("軋鬧猛", "ga nao meng"),
+            ("弄堂", "long dang"),
+            ("銅鈿", "dong di"),
+            ("難爲情", "nan wei jing"),
+            ("物事", "me si"),
+            ("物事", "wu shi"),
+            ("辰光", "zen guang"),
+            ("十三點", "ze san di"),
+        ]:
+            row = self.db.execute(
+                "SELECT score FROM mandarin WHERE text = ? AND pinyin = ?",
+                (word, expected_py),
+            ).fetchone()
+            self.assertIsNotNone(row, f"Missing Haipai {word} ({expected_py})")
+        for word, forbidden_py in [("物事", "me shi"), ("冊那", "che na"), ("十三點", "shi san di")]:
+            self.assertIsNone(
+                self.db.execute("SELECT 1 FROM mandarin WHERE text = ? AND pinyin = ?", (word, forbidden_py)).fetchone()
+            )
+        self.assertGreaterEqual(self.db.execute("SELECT COUNT(*) FROM english").fetchone()[0], 10_000)
+        self.assertEqual(
+            self.db.execute("SELECT COALESCE(text, key) FROM english WHERE key = 'iphone'").fetchone(),
+            ("iPhone",),
+        )
 
 
 if __name__ == "__main__":

@@ -164,3 +164,5 @@ text	reading	action	weight	note
 言語行爲	yie gniu ghan we	drop		「行爲」取 yin we，排除行走音 ghan
 進行體	tsin ghaon thi	drop		「進行」取 tsin yin，排除行業音 ghaon
 進行體	tsin ghan thi	drop		「進行」取 tsin yin，排除行走音 ghan
+好耶		drop_word		審核：可由單字與算法組出，刪除 essay 低頻合成詞免搶「好呀」
+自家	zy cia	drop		審核：保留唯一標準音 zy ka（打 zy cia 仍可選字並自動記憶）

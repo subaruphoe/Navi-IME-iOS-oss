@@ -1050,6 +1050,11 @@
 "fuzzy": "hua"
 },
 {
+"in": "huaeq",
+"index": "huaeq",
+"fuzzy": "huaq"
+},
+{
 "in": "huaon",
 "index": "huaon",
 "fuzzy": "huan"
@@ -2850,6 +2855,11 @@
 "fuzzy": "shia"
 },
 {
+"in": "shiaeq",
+"index": "shiaeq",
+"fuzzy": "shiaq"
+},
+{
 "in": "shian",
 "index": "shian",
 "fuzzy": "shian"
@@ -4208,6 +4218,11 @@
 "in": "wa",
 "index": "wa",
 "fuzzy": "wa"
+},
+{
+"in": "waeq",
+"index": "waeq",
+"fuzzy": "waq"
 },
 {
 "in": "wan",

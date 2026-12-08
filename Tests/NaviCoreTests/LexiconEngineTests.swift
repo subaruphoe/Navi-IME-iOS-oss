@@ -319,9 +319,9 @@ struct LexiconEngineTests {
     }
 
     @Test func accentDescriptionsHaveRequestedSimplifiedText() {
-        #expect(NaviI18n.text("-aeq 搭 -aq 合併，譬如「八」「百」", script: .simplified) == "-aeq 搭 -aq 合并，譬如「八」「百」")
-        #expect(NaviI18n.text("-oq 搭 -ueq 合併，譬如「國」「骨」", script: .simplified) == "-oq 搭 -ueq 合并，譬如「国」「骨」")
-        #expect(NaviI18n.text("擦音後 -oe 搭 -e 有條件合併，譬如「歲 se」「最 tse」「脆 tshe」", script: .simplified) == "擦音后 -oe 搭 -e 有条件合并，譬如「岁 se」「最 tse」「脆 tshe」")
+        #expect(NaviI18n.text("-aeq 搭 -aq 合併，譬如「八」「百」。", script: .simplified) == "-aeq 搭 -aq 合并，譬如「八」「百」。")
+        #expect(NaviI18n.text("-oq 搭 -ueq 合併，譬如「國」「骨」。", script: .simplified) == "-oq 搭 -ueq 合并，譬如「国」「骨」。")
+        #expect(NaviI18n.text("擦音後 -oe 搭 -e 有條件合併，譬如「歲 se」「最 tse」「脆 tshe」。", script: .simplified) == "擦音后 -oe 搭 -e 有条件合并，譬如「岁 se」「最 tse」「脆 tshe」。")
     }
 
     @Test func newLeqLaonDefaultAndLegacyVaqPreference() throws {
@@ -1318,7 +1318,7 @@ struct OnboardingRomanizationExampleTests {
             let localEngine = try NaviLexiconEngine(databaseURL: dbURL, options: opts)
             let res = localEngine.lookup("wocao", limit: 10)
             #expect(res.candidates.first?.kind == .mandarin, "\(scheme)")
-            #expect(["我草", "我操"].contains(res.candidates.first?.text ?? ""), "\(scheme)")
+            #expect(["我草", "我操", "臥槽"].contains(res.candidates.first?.text ?? ""), "\(scheme)")
             #expect(!res.candidates.contains { $0.text == "還哈丫" }, "\(scheme)")
             #expect(res.preedit == "wo cao", "\(scheme)")
 

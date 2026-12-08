@@ -69,12 +69,12 @@ def stratum_pair(a, b):
 STRATA = os.path.join(EXTRA, "strata.tsv")
 
 
-def read_strata():
+def read_strata(path=STRATA):
     """人工確認的單字文白層：(字, 讀音) → 白／文。"""
     out = {}
-    if not os.path.exists(STRATA):
+    if not os.path.exists(path):
         return out
-    with open(STRATA, encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         header = None
         for line in f:
             line = line.rstrip("\r\n")
@@ -89,10 +89,12 @@ def read_strata():
     return out
 
 
-def read_keys(path):
+def read_review_state(path):
+    """回傳 (keys_set, dropped_words_set)。"""
     keys = set()
+    dropped_words = set()
     if not os.path.exists(path):
-        return keys
+        return keys, dropped_words
     with open(path, encoding="utf-8") as f:
         header = None
         for line in f:
@@ -103,27 +105,46 @@ def read_keys(path):
             if header is None:
                 header = cols
                 continue
-            row = dict(zip(header, cols))
-            keys.add((row.get("text", ""), row.get("reading", "")))
+            row = dict(zip(header, cols + [""] * (len(header) - len(cols))))
+            text = row.get("text", "")
+            reading = row.get("reading", "")
+            action = row.get("action", "")
+            if action == "drop_word" and text:
+                dropped_words.add(text)
+            keys.add((text, reading))
+    return keys, dropped_words
+
+
+def read_keys(path):
+    keys, _ = read_review_state(path)
     return keys
 
 
-def main():
-    db = sqlite3.connect(DB)
-    reviewed = read_keys(OVERRIDES) | read_keys(REJECTED)
-    strata = read_strata()
-    words = collections.defaultdict(list)
-    for text, reading, score, source in db.execute(
-            "SELECT text, reading, score, source FROM entry WHERE syllable_count >= 2"):
-        words[text].append((reading, score, source))
+def mine_candidates(db_path=DB, overrides_path=OVERRIDES, rejected_path=REJECTED, strata_path=STRATA, min_score=MIN_SCORE):
+    db = sqlite3.connect(db_path)
+    try:
+        override_keys, dropped_words = read_review_state(overrides_path)
+        rejected_keys, _ = read_review_state(rejected_path)
+        reviewed = override_keys | rejected_keys
+        strata = read_strata(strata_path)
+        words = collections.defaultdict(list)
+        for text, reading, score, source in db.execute(
+                "SELECT text, reading, score, source FROM entry WHERE syllable_count >= 2"):
+            words[text].append((reading, score, source))
+    finally:
+        db.close()
 
     out = []
     for text, readings in words.items():
-        if max(s for _, s, _ in readings) < MIN_SCORE:
+        if text in dropped_words:
+            continue
+        if max(s for _, s, _ in readings) < min_score:
             continue
         for i in range(len(readings)):
             for j in range(i + 1, len(readings)):
                 (ra, sa, srca), (rb, sb, srcb) = readings[i], readings[j]
+                if (text, ra) in reviewed or (text, rb) in reviewed:
+                    continue
                 a, b = ra.split(), rb.split()
                 if len(a) != len(b):
                     continue
@@ -146,19 +167,26 @@ def main():
                 strength = lambda r, s, src: (SOURCE_RANK.get(src, 0), s)
                 ka, kb = strength(ra, sa, srca), strength(rb, sb, srcb)
                 if ka == kb:
-                    continue
-                keep, drop = ((ra, sa, srca), (rb, sb, srcb)) if ka > kb else ((rb, sb, srcb), (ra, sa, srca))
-                if (text, drop[0]) in reviewed:
-                    continue
-                clear = SOURCE_RANK.get(keep[2], 0) > SOURCE_RANK.get(drop[2], 0) or keep[1] - drop[1] > 1500
-                layer = lambda r: "白" if r.split()[k] == white else "文"
-                note = (f"{rule}：「{char or '?'}」{white} 白／{literary} 文；"
-                        f"建議留{layer(keep[0])}讀" + ("" if clear else "（需判斷）"))
+                    # 同源同分文白對：預設把白讀排為 keep、文讀排為 drop，並標記「同源同分（需判斷）」交由人工審核
+                    keep, drop = ((ra, sa, srca), (rb, sb, srcb)) if a[k] == white else ((rb, sb, srcb), (ra, sa, srca))
+                    clear = False
+                    note = f"{rule}：「{char or '?'}」{white} 白／{literary} 文；同源同分（需判斷）"
+                else:
+                    keep, drop = ((ra, sa, srca), (rb, sb, srcb)) if ka > kb else ((rb, sb, srcb), (ra, sa, srca))
+                    clear = SOURCE_RANK.get(keep[2], 0) > SOURCE_RANK.get(drop[2], 0) or keep[1] - drop[1] > 1500
+                    layer = lambda r: "白" if r.split()[k] == white else "文"
+                    note = (f"{rule}：「{char or '?'}」{white} 白／{literary} 文；"
+                            f"建議留{layer(keep[0])}讀" + ("" if clear else "（需判斷）"))
                 evidence = f"留 {keep[0]}[{keep[2]} {keep[1]}]　刪 {drop[0]}[{drop[2]} {drop[1]}]"
                 out.append((0 if clear else 1, -max(sa, sb), text,
                             [text, drop[0], "drop", "", note, keep[0], evidence]))
 
     out.sort()
+    return out
+
+
+def main():
+    out = mine_candidates()
     with open(CANDIDATES, "w", encoding="utf-8") as f:
         f.write("# 讀音修正候選（mine_reading_strata.py 產生，勿手改）。用 review_suggestions.py --readings 審核。\n")
         f.write("\t".join(HEADER) + "\n")

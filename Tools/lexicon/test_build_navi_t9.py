@@ -76,6 +76,76 @@ class BuildNaviT9Tests(unittest.TestCase):
                 (sh_qian_init,),
             ).fetchall()
             self.assertIn("上海", [r[0] for r in qian_rows])
+
+            # R1 / R2 同步驗證：好耶已移除、好 (428) 與 呀 (42) 保留、自家僅存 zy ka (9952) 無 zy cia (99242)、大家 da ka 分數高於 da cia
+            self.assertIsNone(conn.execute("SELECT 1 FROM t9_entry WHERE text = '好耶'").fetchone())
+            self.assertIsNotNone(
+                conn.execute(
+                    "SELECT 1 FROM t9_entry WHERE k_wugniu = ? AND text = '好'",
+                    (pack_t9_int64("428"),),
+                ).fetchone()
+            )
+            self.assertIsNotNone(
+                conn.execute(
+                    "SELECT 1 FROM t9_entry WHERE k_wugniu = ? AND text = '呀'",
+                    (pack_t9_int64("42"),),
+                ).fetchone()
+            )
+            zijia_rows = conn.execute(
+                "SELECT k_wugniu, score FROM t9_entry WHERE text = '自家'"
+            ).fetchall()
+            self.assertEqual([r[0] for r in zijia_rows], [pack_t9_int64("9952")])
+            self.assertIsNone(
+                conn.execute(
+                    "SELECT 1 FROM t9_entry WHERE k_wugniu = ? AND text = '自家'",
+                    (pack_t9_int64("99242"),),
+                ).fetchone()
+            )
+            da_ka_score = conn.execute(
+                "SELECT score FROM t9_entry WHERE k_wugniu = ? AND text = '大家'",
+                (pack_t9_int64("3252"),),
+            ).fetchone()
+            da_cia_score = conn.execute(
+                "SELECT score FROM t9_entry WHERE k_wugniu = ? AND text = '大家'",
+                (pack_t9_int64("32242"),),
+            ).fetchone()
+            self.assertIsNotNone(da_ka_score)
+            self.assertIsNotNone(da_cia_score)
+            self.assertGreater(da_ka_score[0], da_cia_score[0])
+
+            # F6 / F7 九鍵同步驗證：單字（个、㑚、𡍲、𠲎、嫑、𡢿）、多音詞、海派詞條（殟塞、軋鬧猛）均進入 t9_mandarin
+            for ch in ("个", "㑚", "𡍲", "𠲎", "嫑", "𡢿"):
+                self.assertIsNotNone(
+                    conn.execute("SELECT 1 FROM t9_mandarin WHERE text = ? LIMIT 1", (ch,)).fetchone(),
+                    f"Missing single char {ch} in t9_mandarin",
+                )
+            for py, expected_word in [
+                ("shuijiao", "睡覺"),
+                ("shenme", "什麼"),
+                ("juese", "角色"),
+                ("wose", "殟塞"),
+                ("ganaomeng", "軋鬧猛"),
+                ("chaitou", "差頭"),
+            ]:
+                k = pack_t9_int64(to_t9_digits(py))
+                rows = [
+                    r[0]
+                    for r in conn.execute(
+                        "SELECT text FROM t9_mandarin WHERE k_py = ? ORDER BY score DESC LIMIT 10",
+                        (k,),
+                    ).fetchall()
+                ]
+                self.assertIn(expected_word, rows, f"Missing {expected_word} in t9_mandarin for {py}")
+
+            for blocked in ("伊面", "了去", "了話", "但在", "回覆日期"):
+                self.assertIsNone(
+                    conn.execute("SELECT 1 FROM t9_mandarin WHERE text = ? LIMIT 1", (blocked,)).fetchone(),
+                    f"Blocked item {blocked} leaked into t9_mandarin",
+                )
+            self.assertIsNone(
+                conn.execute("SELECT 1 FROM t9_mandarin WHERE text = '樓主' AND dom_id IS NULL LIMIT 1").fetchone(),
+                "Forum noise 樓主 leaked into default (non-domain) t9_mandarin",
+            )
         finally:
             conn.close()
 
