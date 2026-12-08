@@ -4,7 +4,7 @@ import Observation
 /// 端側 `Qwen3-ASR-0.6B (WebGPU)` 模型與 ONNX Runtime WebGPU JSEP 執行期資產管理器（內建中國大陸網路多鏡像競速與位元組級 `Range` 斷點續傳）。
 ///
 /// - **中國大陸網路深度優化**：
-///   1. 啟動下載前對「Navi 官方源 (`kasan.noadiah.com`) / 中國大陸高速鏡像 (`hf-mirror.com`、阿里雲 `registry.npmmirror.com`、`cdn.jsdmirror.com`) / 海外官方源 (`huggingface.co`、`cdn.jsdelivr.net`)」執行 `3.5s` 並行延遲競速（Race Probe），在中國大陸直連環境下毫秒級自動切入國內鏡像，絕不卡死於被阻斷之海外域名。
+///   1. 啟動下載前對「中國大陸高速鏡像 (`hf-mirror.com`、阿里雲 `registry.npmmirror.com`、`cdn.jsdmirror.com`) / 海外官方源 (`huggingface.co`、`cdn.jsdelivr.net`)」執行 `3.5s` 並行延遲競速（Race Probe），在中國大陸直連環境下毫秒級自動切入國內鏡像，絕不卡死於被阻斷之海外域名。
 ///   2. 每個檔案皆保留多條國內外鏡像備援鏈，單一線路波動或超時自動無縫切換下一鏡像。
 ///   3. 支援 `.part` 暫存檔 **`HTTP Range: bytes=<offset>-` 位元組級斷點續傳**：即使 `344MB` 大權重檔在行動網路下中斷，重試時直接從已下載位元組處接續寫入，絕不從零重抓。
 @MainActor
@@ -39,7 +39,6 @@ public final class VoiceModelManager {
         case failed(String)
     }
 
-    public nonisolated static let naviOfficialVoiceBase = "https://kasan.noadiah.com/voice"
     public nonisolated static let hfChinaMirrorBase = "https://hf-mirror.com/danyalmalik/Qwen3-ASR-0.6B-ONNX-WebGPU/resolve/main"
     public nonisolated static let hfGlobalBase = "https://huggingface.co/danyalmalik/Qwen3-ASR-0.6B-ONNX-WebGPU/resolve/main"
 
